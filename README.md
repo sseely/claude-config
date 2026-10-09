@@ -13,7 +13,7 @@ added `disallowedTools:` on read-only agents, and added `memory: user` on
 select agents.
 
 Several skills (`changelog-generator`, `video-downloader`, `file-organizer`,
-`internal-comms`, `webapp-testing`) are adapted from
+`webapp-testing`) are adapted from
 [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills).
 Modifications include: fixed macOS compatibility issues, corrected skill `name`
 fields to match directory names, trimmed preamble and padding sections, removed

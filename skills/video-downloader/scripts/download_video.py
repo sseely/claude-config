@@ -11,13 +11,20 @@ import subprocess
 import json
 
 
-def check_yt_dlp():
-    """Check if yt-dlp is installed, install if not."""
+def check_yt_dlp(install: bool = False) -> None:
+    """Check if yt-dlp is installed; install only when install=True."""
     try:
         subprocess.run(["yt-dlp", "--version"], capture_output=True, check=True)
         return
     except (subprocess.CalledProcessError, FileNotFoundError):
         pass
+
+    if not install:
+        print(
+            "yt-dlp is not installed. Install it with: pipx install yt-dlp "
+            "(or re-run with --install-yt-dlp)"
+        )
+        sys.exit(1)
 
     print("yt-dlp not found. Installing...")
     if shutil.which("pipx"):
@@ -160,6 +167,11 @@ def _build_arg_parser():
         action="store_true",
         help="Download only audio as MP3"
     )
+    parser.add_argument(
+        "--install-yt-dlp",
+        action="store_true",
+        help="Install yt-dlp if it is missing (otherwise exit with a hint)"
+    )
     return parser
 
 
@@ -167,6 +179,7 @@ def main():
     parser = _build_arg_parser()
     args = parser.parse_args()
 
+    check_yt_dlp(install=args.install_yt_dlp)
     success = download_video(
         url=args.url,
         output_path=args.output,
