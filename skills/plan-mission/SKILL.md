@@ -6,7 +6,7 @@ description: >
   architecture decisions, and generates a filled-in mission brief.
   Accepts a feature description as $ARGUMENTS.
 disable-model-invocation: false
-allowed-tools: Bash, Read, Grep, Glob, Agent, Write, Edit, TodoWrite
+allowed-tools: Bash, Read, Grep, Glob, Agent, Write, Edit, TodoWrite, WebFetch, WebSearch
 ---
 <!-- Re-run `wc -l skills/plan-mission/SKILL.md` before trusting a line count in this comment; do not hardcode one. -->
 
@@ -28,7 +28,7 @@ in the project root. This mirrors the resume-gate pattern in
 `skills/self-improve/SKILL.md` Phase 0.
 
 If it exists:
-- Read it. It records, for each phase (1 through 7), whether that
+- Read it. It records, for each phase (1 through 8), whether that
   phase's output is `pending`, `in-progress`, or `confirmed` — and for
   phases 2-6 it embeds the confirmed content itself (file table,
   architecture decisions, operational-readiness answers, task
@@ -84,7 +84,11 @@ Look in this order:
 1. `docs/architecture/overview.md`
 2. `architecture/overview.md` (top-level)
 
-If found, read it and skip to Phase 2. If neither exists, tell the user:
+If found, read it, then check staleness: if
+`git log -1 --format=%ct -- <overview path>` is more than 30 days older
+than HEAD's commit time, or `git rev-list --count <last-overview-commit>..HEAD`
+exceeds 50, tell the user and offer the lightweight scan instead;
+otherwise reuse it and skip to Phase 2. If neither exists, tell the user:
 
 > No architecture overview found. Run `/explore` first for the
 > best results, or I can do a lighter-weight scan now.
@@ -176,6 +180,8 @@ Example:
 Present all decisions together and ask the user to approve or
 override each one. These become the "Architecture Decisions
 (pre-made)" section of the brief.
+
+For library, framework, or service choices, verify current versions/behavior against official docs with WebFetch/WebSearch (`rules/research-sources.md` tiers) before recommending; do not decide from training data alone.
 
 When invoking Opus for this phase: "Return only the architecture decisions. Format: numbered ADR list, one sentence
 each for Context / Decision / Consequences. No prose introduction or trailing summary."
@@ -288,6 +294,7 @@ Also propose push-forward conditions (things the AI should decide
 on its own).
 
 Present both lists. Ask: **"Any stop conditions to add or remove?"**
+Wait for the user's explicit confirmation of both lists before Phase 7.
 
 ## Phase 7 — Generate the mission brief and project settings
 
@@ -331,7 +338,11 @@ Before handing off, verify:
 - [ ] Any Irreversible change has explicit user acknowledgement
       recorded in `decisions.md`
 
-Report results. If anything fails, fix it or flag it.
+Report results. If anything fails, fix it or flag it. If the test or lint
+baseline is red: stop, show the failing output, and ask the user to (1) fix
+first, or (2) record it as a known baseline in `decisions.md` with the exact
+failing test names so the executor's gate can tell old from new failures.
+Never proceed silently.
 
 Print the path to the generated brief and tell the user:
 
@@ -340,7 +351,7 @@ Print the path to the generated brief and tell the user:
 > 1. `~/.claude/hooks/autonomous-toggle.sh on .`
 > 2. "Execute the mission brief at plans/[name]/README.md"
 > Recommended execution model: `fable` (long-horizon, native 1M context). Enable with `~/.claude/hooks/autonomous-toggle.sh on`.
-> Note: the interactive planning phases you just went through (Phases 1-6, 8) ran on Opus 5, the session's default `opus` alias — this recommendation covers autonomous mission execution only.
+> Note: the interactive planning phases you just went through (Phases 1-6, 8) ran on this session's `opus` model — this recommendation covers autonomous mission execution only.
 
 ## Rules
 
@@ -380,22 +391,7 @@ generation:
 | Phase 5 | Task decomposition | Opus + adaptive thinking |
 | Phase 7 | Brief file generation (mechanical writing) | Sonnet |
 
-> **Known tension, retained deliberately.** PerspectiveGap (arXiv:2606.08878,
-> preprint, not peer-reviewed) scores `claude-opus-4-8` at 13.9% on
-> orchestration-prompt composition — the Phase 3 and Phase 5 tasks above.
-> Not worst-in-family: `claude-haiku-4-5` scores 5.7%. But Table 8 does test
-> two Claude 5 models, and both roughly double it — `fable` 31.4%,
-> `claude-sonnet-5` 25.7% — while `claude-opus-4-7` (19.1%) outscores 4.8.
-> Opus 5 itself is untested, which is what `opus` resolves to on v2.1.219+,
-> so the routing stands. Revisit if Opus 5 orchestration data appears.
+Phase 3/5 routing rationale and its open evidence question: see `~/.claude/rules/model-routing.md`.
 
 Request extended thinking for Phase 3 and 5 explicitly:
 "Think through the trade-offs before recommending an approach."
-
-**Brevity constraints for Opus phases** (operational heuristic — see the
-scale-aware brevity section of `~/.claude/rules/prompting-quality.md` for what
-arxiv:2604.00025 does and does not establish; it did not test planning tasks):
-- Phase 3: "Return only the architecture decisions. Format: numbered ADR list, one sentence
-  each for Context / Decision / Consequences. No prose introduction or trailing summary."
-- Phase 5: "Return only the task breakdown. Format: numbered task list with write-set,
-  read-set, and acceptance criteria per task. No prose introduction or trailing summary."

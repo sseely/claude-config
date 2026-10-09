@@ -25,19 +25,19 @@ Model pinning (an absent `model` key means the entry runs at whatever model the 
 | haiku | 3 |
 | opus | 3 |
 
-### Skills: 24 total
+### Skills: 23 total
 
 Model pinning (same unset semantics as agents above):
 
 | Model | Count |
 |---|---|
-| unset | 24 |
+| unset | 23 |
 
 Permission blast radius (`allowed-tools` pre-approves tools for the invoking turn only — it is a blast-radius signal, never a capability restriction; see FD-1):
 
 | Blast radius | Count |
 |---|---|
-| none | 10 |
+| none | 9 |
 | narrow (1-3) | 1 |
 | moderate (4-7) | 4 |
 | broad (8+) | 9 |
@@ -173,11 +173,10 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 | `skills/explore/SKILL.md` | explore | unset | none | 0 |
 | `skills/file-organizer/SKILL.md` | file-organizer | unset | none | 0 |
 | `skills/fix/SKILL.md` | fix | unset | none | 0 |
-| `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 8 |
+| `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 9 |
 | `skills/i18n-setup/SKILL.md` | i18n-setup | unset | broad (8+) | 8 |
-| `skills/internal-comms/SKILL.md` | internal-comms | unset | none | 0 |
 | `skills/payments-setup/SKILL.md` | payments-setup | unset | broad (8+) | 8 |
-| `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 8 |
+| `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 10 |
 | `skills/powerpoint-addin-setup/SKILL.md` | powerpoint-addin-setup | unset | broad (8+) | 8 |
 | `skills/project-bootstrap/SKILL.md` | project-bootstrap | unset | moderate (4-7) | 6 |
 | `skills/review-pr/SKILL.md` | review-pr | unset | none | 0 |
