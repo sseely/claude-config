@@ -42,7 +42,6 @@ plus a rollback drill proving the previous model version is restorable.
 - `~/.claude/rules/observability.md`
 - `~/.claude/rules/retry-idempotency.md`
 - `~/.claude/rules/security.md`
-- `~/.claude/rules/environment.md`
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 
 Read the referenced rule file before relying on it — subagents do not auto-load rules/.

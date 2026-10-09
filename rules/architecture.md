@@ -20,11 +20,9 @@ is far more dangerous than one that touches 30 files internally.
 
 ## Architecture Decision Records (ADRs)
 
-Write an ADR for a decision that affects multiple services/teams,
-changes a data model or API contract, introduces a new dependency, is
-expensive to reverse, or contradicts an existing pattern. Format
-(Status/Context/Decision/Consequences) and a 1-page-max guideline:
-`docs/reference/architecture.md`.
+Write an ADR when a decision affects multiple services/teams, changes a
+data model or API contract, adds a dependency, is expensive to reverse,
+or contradicts an existing pattern. Format: `docs/reference/architecture.md`.
 
 ## Fitness functions
 
@@ -44,18 +42,13 @@ Mark irreversible decisions explicitly:
 // IRREVERSIBLE: once deployed, existing records cannot be migrated back.
 // See ADR-042 for the decision rationale.
 ```
-
-Irreversible changes require an ADR, an explicit rollback plan
-documented in the PR, and staged rollout (dark launch or feature flag)
-where possible.
+Irreversible changes require an ADR, a rollback plan in the PR, and
+staged rollout (dark launch or feature flag) where possible.
 
 ## Backwards compatibility and migrations
 
-Non-breaking vs. breaking-change taxonomy, versioning guidance, the
-migration-pattern table (strangler fig, expand-contract, feature flag,
-blue-green, dark launch), and backfill requirements (batch size,
-resumability, abort switch) are in `docs/reference/architecture.md`.
-Choose the pattern and write the rollback path before the forward path.
+Choose the migration pattern and write the rollback path before the
+forward path. Taxonomy and patterns: `docs/reference/architecture.md`.
 
 ## Evolutionary architecture
 

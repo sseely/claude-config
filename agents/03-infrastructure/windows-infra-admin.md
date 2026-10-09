@@ -46,8 +46,6 @@ Design and execute safe, repeatable infrastructure changes — always run `-What
 ## Required Rules
 - `~/.claude/rules/security.md` — ACLs, delegation, least-privilege for AD
   objects and service accounts
-- `~/.claude/rules/environment.md` — config export/backup conventions before
-  changes
 - `~/.claude/rules/architecture.md` — change management, rollback planning,
   backward compatibility
 - `~/.claude/rules/error-handling.md` — safe failure handling for automation

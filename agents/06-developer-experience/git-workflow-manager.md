@@ -33,7 +33,7 @@ Quality bar: dry-run the change on a scratch branch, confirming CI/hooks.
 - `~/.claude/rules/commits.md`
 - `~/.claude/rules/pr-workflow.md`
 - `~/.claude/rules/security.md`
-- `~/.claude/rules/naming-conventions.md`
+- `~/.claude/rules/code-principles.md`
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
 Read the referenced rule file before relying on it — subagents do not

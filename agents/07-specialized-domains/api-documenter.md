@@ -48,7 +48,6 @@ SDK documentation:
 ## Required Rules
 
 - `/Users/scottseely/.claude/rules/api-design.md`
-- `/Users/scottseely/.claude/rules/naming-conventions.md`
 - `/Users/scottseely/.claude/rules/code-principles.md`
 - `/Users/scottseely/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 

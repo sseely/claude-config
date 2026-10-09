@@ -137,7 +137,6 @@ Provider and engine:
   privilege
 - `~/.claude/rules/architecture.md` — DRY expand-contract patterns, migration
   across stack versions
-- `~/.claude/rules/environment.md` — env var and cache-path conventions
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 
 Read the referenced rule file before relying on it — subagents do not

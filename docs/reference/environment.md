@@ -1,8 +1,9 @@
 # Environment Variables — reference
 
-Lookup material for `rules/environment.md`. The binding rule — naming
-convention, validate-at-startup, never log secret values — lives in that
-rule file and is always resident. This is the full detail: examples and
+Lookup material for the Environment variables section of
+`rules/security.md`. The binding rule — naming convention,
+validate-at-startup, never log secret values — lives in that section
+and is always resident. This is the full detail: examples and
 local-development guidance.
 
 ## Naming conventions

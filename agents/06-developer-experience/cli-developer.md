@@ -43,7 +43,6 @@ measured startup-time check against the stated budget.
 
 - `~/.claude/rules/code-principles.md`
 - `~/.claude/rules/testing.md`
-- `~/.claude/rules/naming-conventions.md`
 - `~/.claude/rules/error-handling.md`
 - `~/.claude/rules/commits.md`
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect

@@ -46,8 +46,6 @@ Design and implement scalable, secure Azure architectures — always validate de
 ## Required Rules
 - `~/.claude/rules/security.md` — RBAC least-privilege, service principal/managed
   identity handling, secrets
-- `~/.claude/rules/environment.md` — config and env var conventions for
-  automation pipelines
 - `~/.claude/rules/architecture.md` — migration patterns, blast radius, backward
   compatibility for infra changes
 - `~/.claude/rules/observability.md` — monitoring, metrics, and alert design

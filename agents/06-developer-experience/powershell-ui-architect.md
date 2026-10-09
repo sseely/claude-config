@@ -121,7 +121,6 @@ Design WinForms, WPF, Metro-style, and TUI interfaces for automation tools — t
 
 - `~/.claude/rules/code-principles.md`
 - `~/.claude/rules/testability.md`
-- `~/.claude/rules/naming-conventions.md`
 - `~/.claude/rules/architecture.md`
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches

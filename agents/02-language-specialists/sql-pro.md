@@ -27,7 +27,7 @@ Return the query or migration with a one-line summary of the change; include the
 
 ## Required Rules
 - `~/.claude/rules/security.md` — parameterized queries, injection prevention
-- `~/.claude/rules/naming-conventions.md` — table/column/index/FK naming
+- `~/.claude/rules/code-principles.md` — table/column/index/FK naming
 - `~/.claude/rules/observability.md` — query performance metrics, wait stats
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches

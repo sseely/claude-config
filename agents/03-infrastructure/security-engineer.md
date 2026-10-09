@@ -46,7 +46,6 @@ the scanner's actual output, not an assumed pass
   symptoms
 - `~/.claude/rules/architecture.md` — zero-trust design, ADRs for
   irreversible security decisions
-- `~/.claude/rules/environment.md` — secret suffixing, redaction in logs
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 
 Read the referenced rule file before relying on it — subagents do not

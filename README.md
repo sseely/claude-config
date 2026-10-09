@@ -87,25 +87,23 @@ Instruction files loaded every session alongside `CLAUDE.md`.
 | `api-design.md` | REST/HTTP conventions — resource naming, envelopes, versioning, status codes. Stub; body in `docs/reference/api-design.md` |
 | `architecture.md` | Blast-radius analysis, ADRs, fitness functions, reversibility, migration patterns |
 | `autonomous-execution.md` | Mission-brief protocol for unattended multi-hour sessions. Stub; body in `docs/reference/autonomous-execution.md` |
-| `code-principles.md` | SOLID, no magic literals, prefer native `fetch` over HTTP libraries |
+| `code-principles.md` | SOLID, no magic literals, prefer native `fetch` over HTTP libraries (also Naming) |
 | `commits.md` | Conventional Commits spec — subject format, body criteria, `BREAKING CHANGE` footer, examples |
 | `diagnosis.md` | Diagnosis-mode protocol for observed discrepancies — mechanism, origin, causal chain, ruled-out evidence before any fix |
 | `diagrams.md` | PlantUML-by-default diagramming rubric. Stub with `paths:` frontmatter (the mission's one pilot); body in `docs/reference/diagrams.md` |
-| `environment.md` | Env-var naming, startup validation, logging redaction. Stub; body in `docs/reference/environment.md` |
 | `error-handling.md` | Throw vs. return, module-boundary wrapping, async errors, cancellation and shared-state races |
 | `extended-thinking.md` | When to request deeper reasoning, self-refine passes, the autonomous self-assessment trigger |
 | `logging.md` | Structured JSON logs, level semantics, no PII/secrets, error-log content requirements |
 | `lsp.md` | Code-navigation priority order — LSP, then ast-grep, then Grep/Glob; Serena tools for subagents |
 | `memory.md` | `.agent-notes/` session-observation discipline — what to write, what not to |
 | `model-routing.md` | Model-to-task routing table, Opus/Fable behavioral compensation, anti-patterns |
-| `naming-conventions.md` | Folder layout, file naming, symbol case, DB naming. Stub; body in `docs/reference/naming-conventions.md` |
 | `observability.md` | SLO-first design, RED metrics, distributed tracing, alerting, on-call readiness |
 | `parallelism.md` | Multi-agent planning rules — file ownership (one writer per file), agent prompt structure, when to parallelize vs. serialize |
 | `pr-workflow.md` | Branch naming, PR size, merge strategy, pre-existing-violation handling |
 | `prompting-quality.md` | Constraint keywords, specificity, agent context budget, constraint-budget ceiling, register shifting |
 | `research-sources.md` | Tier 1–5 source hierarchy and confidence-declaration rules. Stub; body in `docs/reference/research-sources.md` |
 | `retry-idempotency.md` | Retry policy (max attempts, backoff, jitter), idempotency keys; worked example in `docs/reference/retry-idempotency.md` |
-| `security.md` | Input validation, secrets management, error response hygiene, auth/authz checklist, injection prevention |
+| `security.md` | Input validation, secrets management, error response hygiene, auth/authz checklist, injection prevention (also Environment variables) |
 | `string-formatting.md` | Templates over concatenation, accumulation-in-a-loop builders; per-language verdicts in `docs/reference/string-formatting.md` |
 | `testability.md` | Pure functions, functional core/imperative shell, observe-don't-mock, eliminate temporal coupling |
 | `testing.md` | TDD (red-green-refactor), 90/90/90 coverage floor, shared test helpers in `test/helpers/` |

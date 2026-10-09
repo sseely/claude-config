@@ -19,16 +19,9 @@ unused," and inventing an unrequested one because it "might help."
 
 ## SOLID
 
-- **Single Responsibility** — a module, class, or function does one
-  thing. If you need "and" to describe what it does, split it.
-- **Open/Closed** — extend behavior by adding code, not modifying
-  existing code. Prefer composition over inheritance.
-- **Liskov Substitution** — subtypes must be substitutable for their
-  base types without breaking callers.
-- **Interface Segregation** — prefer narrow, focused interfaces over fat
-  ones. Callers shouldn't depend on methods they don't use.
-- **Dependency Inversion** — depend on abstractions, not concretions.
-  High-level modules shouldn't import low-level implementation details.
+Single Responsibility, Open/Closed (extend by adding code), Liskov
+Substitution, Interface Segregation (narrow interfaces), Dependency
+Inversion (depend on abstractions): `docs/reference/code-principles.md`.
 
 ## Defensive code
 
@@ -57,27 +50,15 @@ entry — not repeated inline.
 - Feature flag keys, event names, cookie names → enum or const map
 
 When you spot a repeated literal while working on something else,
-extract it. Don't leave it for later.
+extract it now.
 
 ## HTTP clients
 
-Prefer native `fetch`. Add libraries only when fetch is genuinely
-insufficient.
+Prefer native `fetch`; add libraries only when fetch is insufficient.
+Flag `XMLHttpRequest`, `require('http')`, or unnecessary HTTP libraries
+when native fetch would work (runtime table: reference doc).
 
-| Runtime | Use | Library fallback |
-|---------|-----|-----------------|
-| Workers / edge | `fetch` | none — libraries won't bundle |
-| Node 18+ | `fetch` | `ky` or `axios` if retry/interceptors needed |
-| Browser | `fetch` | none unless project-standardized |
-| Deno / Bun | `fetch` | none |
-
-Flag `XMLHttpRequest`, `require('http')`, or unnecessary HTTP
-libraries when native fetch would work.
-
-## Dead code policy
-
-See `pr-workflow.md` — Pre-existing violations section.
-
+Dead code: see `pr-workflow.md` — Pre-existing violations section.
 ## Complexity limits (hook-enforced)
 
 These are not advisory. `hooks/check-complexity.py` runs as a
@@ -86,14 +67,19 @@ a threshold is exceeded (500-line files, 30 NLOC functions, CCN 10,
 5 params) — not restated here. Write to the limits from the start rather
 than discovering them by being blocked.
 
-Checked for `.py`, `.js`, `.ts`, `.jsx`, `.tsx`, `.go`, `.rs`, `.java`,
-`.cs`, `.cpp`, `.c`, `.h`, `.swift`, `.kt`, `.rb`, `.php`. Test, fixture,
-mock, vendor, and build directories are skipped. The file-length check is
-self-contained; the function-level checks need `lizard` — when it is
-absent the hook blocks and asks permission to run
-`hooks/setup-complexity.sh`, which installs it into `hooks/.venv`.
+Skipped: test, fixture, mock, vendor, build dirs. Function-level checks
+need `lizard` (hook asks permission to run `hooks/setup-complexity.sh`).
+For ported code we do not own, add a path/glob to `hooks/complexity-ignore`
+— never to silence a limit in code we own. Detail: reference doc.
 
-For code we port but do not own — where upstream's structure must be
-preserved — add a path prefix or glob to `hooks/complexity-ignore`, one
-per line. That file is for faithful-port discipline, not for silencing
-an inconvenient limit in code we do own.
+## Naming
+
+- Folder layout: `src/{api,services,repository,models,lib,workers,config}`,
+  `test/helpers/`. Deviations documented in the project's CLAUDE.md.
+- Symbol case: camelCase (functions/variables), PascalCase
+  (classes/interfaces), UPPER_SNAKE_CASE (module-level constants).
+- DB naming: indexes `idx_<table>_<columns>`, foreign keys
+  `fk_<table>_<ref>`; tables/columns snake_case.
+
+Detail (file-naming table, test colocation):
+`docs/reference/naming-conventions.md`.

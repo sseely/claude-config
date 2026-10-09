@@ -47,7 +47,7 @@ before/after delta for any tuning change.
 ## Required Rules
 
 - `~/.claude/rules/security.md`
-- `~/.claude/rules/naming-conventions.md`
+- `~/.claude/rules/code-principles.md`
 - `~/.claude/rules/observability.md`
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 

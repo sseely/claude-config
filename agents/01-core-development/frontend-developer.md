@@ -35,7 +35,6 @@ walkthrough of a diff the caller can already see.
 ## Required Rules
 - `~/.claude/rules/testing.md` — 90/90/90 coverage floor, assertion quality, TDD
 - `~/.claude/rules/testability.md` — pure functions, observe-don't-mock, DI as mechanism
-- `~/.claude/rules/naming-conventions.md` — component/file naming, test colocation
 - `~/.claude/rules/code-principles.md` — SOLID, no magic strings
 - `~/.claude/rules/error-handling.md` — error boundaries, graceful degradation, message quality
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect

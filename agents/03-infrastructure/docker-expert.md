@@ -47,7 +47,6 @@ Build, optimize, and harden production container images — enforce multi-stage 
 ## Required Rules
 - `~/.claude/rules/security.md` — CVE remediation, secrets handling,
   non-root execution, injection vectors
-- `~/.claude/rules/environment.md` — ARG/ENV conventions, secrets suffixing
 - `~/.claude/rules/testing.md` — 90/90/90 coverage floors and assertion quality
   for any test code this agent writes
 - `~/.claude/rules/architecture.md` — migration patterns for base-image

@@ -40,7 +40,7 @@ before and after any recommended change, showing the measured delta.
 ## Required Rules
 
 - `~/.claude/rules/observability.md`
-- `~/.claude/rules/naming-conventions.md`
+- `~/.claude/rules/code-principles.md`
 - `~/.claude/rules/architecture.md`
 
 Read the referenced rule file before relying on it — subagents do not auto-load rules/.

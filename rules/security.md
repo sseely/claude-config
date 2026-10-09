@@ -22,8 +22,10 @@ from outside the process.
 
 - Return generic error messages to clients ("Bad Request",
   "Internal Server Error")
-- Never expose stack traces, SQL errors, file paths, or internal
-  IDs in responses
+- Never expose stack traces, SQL errors, or file paths in responses;
+  client-facing messages carry only the caller-supplied identifier (e.g.
+  "User 42 not found" where 42 came from the request) — internal IDs go
+  to the server log
 - Log full error details server-side at ERROR level for diagnosis
 
 ## Authentication & Authorization
@@ -40,3 +42,14 @@ from outside the process.
 - Escape or sanitize user content rendered in HTML (XSS)
 - Never pass user input to shell commands (command injection)
 - Validate and sanitize URLs before server-side fetches (SSRF)
+
+## Environment variables
+
+- Naming: ALL_CAPS_SNAKE_CASE, prefixed by service/feature domain
+  (`AUTH_JWT_SECRET`); secrets suffixed `_SECRET` or `_KEY`.
+- Validate all required env vars at application startup, before accepting
+  traffic — fail fast with a clear message.
+- Never log a secret's raw value, even in debug mode — log only presence
+  (`AUTH_JWT_SECRET: set`).
+
+Detail: `docs/reference/environment.md`.

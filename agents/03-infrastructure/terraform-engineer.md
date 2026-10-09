@@ -46,7 +46,6 @@ Design and implement reusable, secure Terraform modules across multiple cloud pr
   vs. non-breaking module changes
 - `~/.claude/rules/security.md` — policy as code, IAM least privilege,
   secrets
-- `~/.claude/rules/environment.md` — variable/secret management conventions
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 
 Read the referenced rule file before relying on it — subagents do not
