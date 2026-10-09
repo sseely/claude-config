@@ -39,52 +39,44 @@ phase.
 - Cross-session messaging does not relax any of the above. Two sessions
   on the same repo still need separate worktrees; messaging reports what
   landed, it does not arbitrate writes
+- Read-only agents (no Write/Edit) report observations in their hand-back;
+  the orchestrator writes them to `.agent-notes/` — they never write notes
+  themselves
 
-**Agent prompt structure:** subagents start blank — no conversation
-history, no CLAUDE.md. Assemble a self-contained prompt with, in order:
-prior observations from `.agent-notes/` that bear on the write-set,
-context, task, write-set, read-set, architecture decisions (locked;
-subagents don't auto-load `rules/` — name the file and let them read it),
-interface contracts, quality bar, boundaries (always/ask-first/never),
-and commit format. Never omit context, task, or write-set. Full
-per-section guidance: `docs/reference/agent-prompt-template.md`.
+**Agent prompt structure:** subagents start blank — no history, no
+CLAUDE.md, no auto-loaded `rules/` (name the file). Assemble a
+self-contained prompt in order: relevant `.agent-notes/` observations,
+context, task, write-set, read-set, locked architecture decisions,
+interface contracts, quality bar, boundaries, commit format. Never omit
+context, task, or write-set. Detail: `docs/reference/agent-prompt-template.md`.
 
 **Default rule:** If subtasks don't share write targets and don't depend
 on each other's output, run them in parallel. Don't serialize work that
 can be parallelized.
 
-Model routing table and Opus/Fable compensation: see `rules/model-routing.md`.
+Model routing and Opus/Fable compensation: `rules/model-routing.md`.
 
 ## Subagent spawn depth
 
-As of v2.1.219 the default nested spawn depth is **3** (was 1): a
-subagent may spawn a subagent, which may spawn another — the default is
-now the thing to watch, not the thing to raise.
+The default nested spawn depth is **3** (was 1 before v2.1.219): the
+default is the thing to watch, not to raise. Cap it with
+`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` when a run must stay predictable
+(autonomous execution, token budget, unenumerable third level); `1`
+forbids nesting.
 
-Cap it with `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` when a run must stay
-predictable — autonomous execution, a token budget, or any task where
-you can't enumerate the third level in advance. Set it to 1 to forbid
-nesting outright.
+`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (default 20) caps simultaneous
+subagents per session; lower it with the depth cap when a run must stay
+predictable.
 
 ## Resumption — terse follow-ups
 
-A subagent that receives a short follow-up ("continue", "now the tests",
-a bare filename) should treat the brevity as **intentional, not
-ambiguous**. The orchestrator has the full context and is naming the
-delta; the prior prompt still governs everything it doesn't contradict.
-Resume under the original context — don't restate the plan or ask what
-was meant, unless the follow-up genuinely conflicts with a locked
-decision.
+A subagent that receives a short follow-up ("continue", "now the tests", a
+bare filename) treats the brevity as **intentional, not ambiguous**: resume
+under the original context, don't restate the plan or ask what was meant,
+unless it conflicts with a locked decision.
 
-**Mechanism — resume, do not re-spawn.** `SendMessage` addressed to a
-subagent's name continues that agent *with its context intact*; a fresh
-`Agent` call starts blank and re-pays the entire prompt-structure cost.
-So: name every subagent you may follow up with, continue with
-`SendMessage` (names survive completion), and re-spawn only when you
-genuinely want a blank slate. `subagent_type: "fork"` is a third option:
-it inherits the parent's full context and prompt cache.
-
-`ListAgents` enumerates what is reachable, including your other local
-Claude Code sessions and, while Remote Control is connected, sessions on
-other machines — those are independent sessions, governed by the
-separate-worktrees rule above, not orchestration targets.
+Resume, do not re-spawn: name every subagent you may follow up with and
+continue it with `SendMessage` (names survive completion); a fresh `Agent`
+call starts blank. `subagent_type: "fork"` inherits the parent's context.
+Other local sessions are independent — separate worktrees, never
+orchestration targets. Detail: `docs/reference/parallelism.md`.
