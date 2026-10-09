@@ -8,17 +8,16 @@ Self-contained, readable without `SKILL.md` open, same bar as
 
 ## What Agent B additionally checks
 
-Two local, read-only comparisons — no fetch, no URL, no addition to the
-NIST-style fetch cap (this check has none; see "No new fetch budget" below):
+Two comparisons — the first needs one fetch of the deprecations page, the
+second is local and read-only (see "No new fetch budget" below):
 
-1. **Model-deprecation drift.** Read `docs/fleet/lifecycle.md`'s "Model and
-   API-surface monitoring (MANAGE 3.2)" section for its stated guidance on
-   what counts as a deprecated model or alias. Compare that guidance against
-   the pre-seeded alias table Agent B already carries
-   (`phase1-research-agents.md:42-75`) and against the `model:` frontmatter
-   field of every file under `agents/**/*.md`. A model or alias the guidance
-   marks deprecated is drift if it still appears in any agent's `model:`
-   field.
+1. **Model-deprecation drift.** Build the deprecated set defined in
+   `docs/fleet/lifecycle.md`'s "Model and API-surface monitoring (MANAGE
+   3.2)" section: every model ID or alias with status `Deprecated` or
+   `Retired` on the model-deprecations page Agent B fetches each run. Compare
+   it directly against the `model:` frontmatter field of every file under
+   `agents/**/*.md` and every model value in `settings.json`. A member of the
+   deprecated set that still appears in any of those is drift.
 2. **Unmeasured monitoring signal.** Read `docs/fleet/monitoring.md`'s five
    sections (MEASURE 1.2, MEASURE 2.4, MEASURE 3.1, MANAGE 4.1, MANAGE 4.3)
    for the metrics, gates, and cadences each one names as already defined.
@@ -37,14 +36,13 @@ NIST-style fetch cap (this check has none; see "No new fetch budget" below):
 ## The two drift conditions
 
 Each condition names its detection and the severity of the
-`code-review-tasks.md` entry it produces, mirroring the drift-condition →
-severity pattern in [nist-refresh.md](nist-refresh.md#the-three-drift-conditions):
+`code-review-tasks.md` entry it produces:
 
-1. **Deprecated model still referenced** — a model or alias
-   `docs/fleet/lifecycle.md`'s MANAGE 3.2 guidance identifies as deprecated
-   is still present in an agent's `model:` field. Detection: string compare
-   between the deprecated set (lifecycle.md guidance ∩ Agent B's alias
-   table) and every `agents/**/*.md` frontmatter `model:` value. Produces a
+1. **Deprecated model still referenced** — a member of the deprecated set
+   (status `Deprecated` or `Retired` on the model-deprecations page) is still
+   present in an agent's `model:` field or in `settings.json`. Detection:
+   string compare between the deprecated set and every `agents/**/*.md`
+   frontmatter `model:` value and `settings.json` model value. Produces a
    **Must-fix** task: update the agent's `model:` field to a current alias
    or ID, per the routing table in `rules/model-routing.md`. Must-fix because
    a deprecated model reference can fail at dispatch time, not just read as
@@ -62,20 +60,18 @@ severity pattern in [nist-refresh.md](nist-refresh.md#the-three-drift-conditions
 
 ## No new fetch budget
 
-This check is read-only against local `docs/fleet/monitoring.md` and
-`docs/fleet/lifecycle.md` plus a local `.agent-notes/` scan — no HTTP fetch,
-no WebSearch. It does not count against Agent C's 3-URL-per-run NIST fetch
-cap (`nist-refresh.md`) or Agent B's existing fetch-guard duties
-(`phase1-research-agents.md:95-98`); those caps exist to bound *external*
-network calls in a synchronization-barrier phase. Reading two files already
-in the working tree adds no latency comparable to a fetch, so it is not
-rationed the same way.
+The first check needs one fetch: the model-deprecations page. Agent B has no
+fetch cap, so this does not count against Agent C's 3-URL-per-run NIST fetch
+cap (`nist-refresh.md`); the fetch follows the "Fetch guard" in
+[phase1-research-agents.md](phase1-research-agents.md#agent-b--model-version-and-api-surface-changes).
+The second check stays local: `docs/fleet/monitoring.md` plus a local
+`.agent-notes/` scan, no HTTP fetch, no WebSearch.
 
 ## Outputs
 
 Both drift conditions fold into `.agent-notes/self-improve-phase1-B.md` —
 the same file Agent B already writes
-(`SKILL.md` Phase 1 completion note), not a new filename. AD-10 freezes
+(the "Phase 1 completion" paragraph of `skills/self-improve/SKILL.md`), not a new filename. AD-10 freezes
 `.agent-notes/self-improve-phaseN-*` names; this check adds a section to
 existing content, it never creates
 `self-improve-phase1-fleet.md` or any other new output. From there,

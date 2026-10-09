@@ -24,6 +24,12 @@ the PDF export). No later entry exists. Source:
 Playbook "will be updated after the AI RMF is revised" — the Playbook and
 the core Framework are revision-locked together.
 
+**Watch:** NIST states AI RMF 1.0 is being revised (confirmed on
+`https://www.nist.gov/itl/ai-risk-management-framework`, 2026-10-09). That
+ITL page is where a revision announcement will appear; the edition check in
+`skills/self-improve/references/nist-refresh.md` (Agent C) is the detector.
+The verified-as-of date above is unchanged.
+
 **Why 180 days, not 90 (AD-9):** the Framework's own front matter (NIST AI
 100-1, "Update Schedule and Versions") states Playbook comments are
 "reviewed and integrated on a semi-annual basis." A 90-day generic decay
