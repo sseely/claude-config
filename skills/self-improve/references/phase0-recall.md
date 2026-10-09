@@ -1,28 +1,9 @@
 # Phase 0 — Recall prior findings
 
-Full depth of Phase 0, split out of `SKILL.md` to keep it under Anthropic's
-500-line skill ceiling. The **resume stub** — the check against
-`~/.claude/.self-improve-progress.md` and which `phase-N: done` markers are
-set — lives inline in `SKILL.md`, not here: a resumed run must be able to
-learn it should skip completed phases without first reading this file. A run
-that fails to resume silently redoes Phase 1's nine agents, so the gate must
-never sit behind a hop. What follows is the full Phase 0 text, reproduced
-here for fidelity; SKILL.md keeps its own copy of the resume stub inline.
+Full Phase 0 steps 1-6. The resume stub lives inline in `SKILL.md` (a resume
+must not sit behind a hop).
 
 ---
-
-**Resume check**: Before doing anything, check `~/.claude/.self-improve-progress.md`.
-
-If it exists:
-- If `phase-1: done` is set, skip Phase 1 agents — load their outputs from
-  `.agent-notes/self-improve-phase1-A.md`, `-phase1-B.md`, `-phase1-C.md`, `-phase1-X.md`.
-- If `phase-2: done` is set, skip Phase 2 agents — load their outputs from
-  `.agent-notes/self-improve-phase2-D.md` through `-phase2-H.md`.
-- If `phase-3: done` is set, skip Phase 3 — load deduplicated findings from
-  `.agent-notes/self-improve-phase3.md`.
-- Resume from the first incomplete phase.
-
-Continue with Phase 0 steps 1–6 regardless — they are fast and idempotent.
 
 Before doing any new work, check what's already known:
 

@@ -33,14 +33,13 @@ written down every time, not just when the finding survives.
 
 Score each finding 0–100 using the shared rubric in
 `skills/code-review/references/scoring-rubric.md` — see the "Scoring
-rubric" heading for the 0/25/50/75/100 table, and the "Filtering rules"
-text below it for the drop/classify/cap thresholds.
+rubric" heading for the 0/25/50/75/100 table, and the "Filtering rules
+after scoring" paragraph below it for the drop/classify/cap thresholds.
 
-**Self-improve delta:** apply the rubric yourself. Unlike `/code-review`,
-this skill does **not** spawn a separate Haiku scoring agent to run it —
-Phase 3 scores its own findings inline. Do not add a scoring agent to this
-phase; that would be a contract change, not a faithful application of the
-shared rubric.
+**Self-improve delta:** apply the rubric yourself. Phase 3 scores inline; it
+does not spawn a separate scoring agent (`/code-review` spawns Sonnet scorers
+batched by file). Do not add a scoring agent to this phase; that would be a
+contract change, not a faithful application of the shared rubric.
 
 Agent I's per-file verdict table rows are not findings and are not scored or
 filtered by this procedure — they carry through to the Phase 5 appendix
