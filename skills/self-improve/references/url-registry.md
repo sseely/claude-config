@@ -10,7 +10,8 @@ update.
 This file (`research-urls.md`) is **operational metadata, not a config
 file** — updating it during the run is correct behavior. That is
 different from source files, which are read-only during review; do not
-"fix" this file's mid-run edits as if they violated that rule.
+"fix" this file's mid-run edits as if they violated that rule. A candidate
+that is not promoted is never removed.
 
 ## 1. Promotion and re-verification
 
@@ -52,11 +53,12 @@ For every URL the fetch guard flagged as unreachable or thin:
 
 ## 4. Candidate handling
 
-If Agent A or Agent B discovered new documentation pages worth
-tracking, they will have already added entries to the **Candidate
-URLs** section.
+Agents A, B, and C list newly discovered documentation pages in a
+`## Candidate URLs (proposed)` section of their own note files and never
+write the registry.
 
-- Confirm those entries are present.
+- Merge those proposed rows into the **Candidate URLs** table, deduping the
+  URLs against both the active and the Candidate tables first.
 - Do **not** promote unfetched candidates this run — a candidate has
   not yet been fetched and verified against the thin-content bar, so
   it cannot satisfy step 1's promotion rule until a future run fetches
@@ -67,7 +69,7 @@ URLs** section.
 Update the `Last full verification:` line at the top of the file to
 today's date **only if every entry was actually checked** this run.
 
-If Agent A ran partial (blocked at the Phase 1 barrier), note
+If Agent A did not complete, note
 "Partial verification — Agent A incomplete." instead of advancing the
 date — a partial run must not be recorded as a full one.
 
