@@ -2,13 +2,10 @@
 """
 PreToolUse hook: nudge toward LSP/Serena/ast-grep on symbol-shaped Greps.
 
-Never blocks — emits `permissionDecision: allow` with `additionalContext`,
-so the tool call proceeds normally and Claude sees a reminder attached to
-the result. F090: this hook previously emitted `permissionDecision: defer`,
-which is documented (code.claude.com/docs/en/hooks, fetched 2026-09-20) to
-exit the tool call for later resumption and to *ignore* `additionalContext`
-entirely — the reminder was silently dropped on every nudge. `allow` is the
-documented value that honors `additionalContext`.
+Never blocks and never decides — emits only `additionalContext`, so the
+normal permission flow is unchanged and nothing is auto-approved. History
+(F090, S-005): the earlier `permissionDecision: defer` dropped the context,
+and the later `allow` silently auto-approved every nudged Grep.
 
 Fail-open: any exception exits 0 silently rather than disrupting a search.
 
@@ -240,7 +237,6 @@ def main() -> None:
         json.dump({
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
-                "permissionDecision": "allow",
                 "additionalContext": build_nudge(lang),
             }
         }, sys.stdout)
