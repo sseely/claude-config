@@ -28,8 +28,11 @@ do not generate an empty changelog.
 ## Phase 2 — Fetch and filter commits
 
 ```bash
-git log <range> --pretty=format:"%h %s" --no-merges
+git log <range> --no-merges --pretty=format:"%h%x09%s%n%b%x1e"
 ```
+
+A commit is "breaking" if its subject has `!` before `:` or its body has
+a `BREAKING CHANGE:` footer; route it to Breaking Changes.
 
 **Keep:** feat, fix, perf, security, breaking changes.
 **Discard:** chore, refactor, test, ci, style, docs, build commits.
@@ -62,24 +65,29 @@ Omit scope prefixes, ticket numbers, and implementation details.
 ```markdown
 ## [version or date range]
 
-### ✨ New Features
+### New Features
 - Description of feature (one line per change)
 
-### 🔧 Improvements
+### Improvements
 - ...
 
-### 🐛 Bug Fixes
+### Bug Fixes
 - ...
 
-### ⚡ Performance
+### Performance
 - ...
 
-### 🔒 Security
+### Security
 - ...
 
-### ⚠️ Breaking Changes
+### Breaking Changes
 - ...
 ```
+
+Improvements = `feat`/`perf` commits whose message says
+improve/enhance/speed up/update an existing behavior, and `refactor`/`style`
+commits only when their body names a user-visible effect; if none qualify,
+omit the section. A change already listed under New Features stays there.
 
 Omit any heading with no entries. For Breaking Changes, always include
 what to do differently.

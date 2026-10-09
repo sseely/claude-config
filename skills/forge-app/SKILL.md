@@ -7,7 +7,7 @@ description: >
   module, the @forge/* SDKs, or the forge CLI. Routes platform decisions
   through Atlassian's official Forge MCP server.
 disable-model-invocation: false
-allowed-tools: Bash, Read, Edit, Write, Grep, Glob, Agent, TodoWrite
+allowed-tools: Bash, Read, Edit, Write, Grep, Glob, Agent, TodoWrite, Monitor
 ---
 
 # Forge App
@@ -105,5 +105,6 @@ action to take and what to send back.
 - `forge lint` clean
 - The emitted bundle loads:
   `node --input-type=module -e "import('./<bundle>.js')"`
-- Remove temporary probes, and check `forge eligibility` if Marketplace
+- Remove temporary probes (record each in a TodoWrite list when added —
+  file:line and marker string — and tick them off here), and check `forge eligibility` if Marketplace
   distribution matters

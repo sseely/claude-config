@@ -56,15 +56,27 @@ non-trivial defect — send it back to the debugger to instrument
 further rather than proceeding to a fix.
 
 ## Phase 3 — Fix loop (max 5 iterations)
-<!-- Code review (2026-09-02): no maxTurns cap on iterative agents. Revisit if a /fix run exhausts turns without reporting why. -->
 
 ### Each iteration:
 
 **Step A — Implement fix**
 
-Select the language agent by file extension (same mapping as
-`/upgrade-deps` Phase 1). If fixes span languages, run agents in
-parallel with non-overlapping write-sets.
+Select the language agent by file extension. If fixes span languages,
+run agents in parallel with non-overlapping write-sets.
+
+| Extension | Agent |
+|-----------|-------|
+| `.ts` `.tsx` `.js` | `typescript-pro` |
+| `.py` | `python-pro` |
+| `.go` | `golang-pro` |
+| `.rs` | `rust-engineer` |
+| `.cs` | `csharp-developer` |
+| `.java` | `java-architect` |
+| `.kt` | `kotlin-specialist` |
+| `.rb` | `ruby-specialist` |
+| `.php` | `php-pro` |
+| `.swift` | `swift-expert` |
+| other | `general-purpose` |
 
 Agent prompt per `parallelism.md` structure with:
 - **Task:** Fix the failure. Minimum change — no refactoring.
@@ -99,7 +111,9 @@ Present to the user:
 > - Debugger's last diagnosis: [summary]
 > Please advise on how to proceed."
 
-Stop and wait for user input.
+Then offer to revert: list `git diff --stat`, and ask "Revert all changes
+from this /fix run? (`git restore <files>` / `git stash`)". Never revert
+without a yes. Stop and wait for user input.
 
 ## Phase 4 — Confirm and report
 
