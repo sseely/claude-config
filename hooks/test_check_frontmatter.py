@@ -37,6 +37,26 @@ description: broken
 # fixture
 """
 
+# S-150: documented subagent fields maxTurns (integer) and isolation (enum).
+TURNS_AGENT = """---
+name: test-fixture-agent-turns
+description: Agent using documented maxTurns and isolation fields.
+maxTurns: 40
+isolation: worktree
+---
+
+# fixture
+"""
+
+BAD_TURNS_AGENT = """---
+name: test-fixture-agent-badturns
+description: Agent with a non-integer maxTurns.
+maxTurns: forty
+---
+
+# fixture
+"""
+
 FD1_AGENT = """---
 name: test-fixture-agent-fd1
 description: Agent incorrectly carrying a skill-only key.
@@ -115,6 +135,20 @@ CASES = [
         BAD_YAML_AGENT,
         True,
         ("unparseable", "YAML"),
+    ),
+    (
+        "agent with maxTurns and isolation passes silently",
+        os.path.join(CLAUDE_DIR, "agents", ".frontmatter-test-turns.md"),
+        TURNS_AGENT,
+        False,
+        (),
+    ),
+    (
+        "agent with string maxTurns blocks naming the field",
+        os.path.join(CLAUDE_DIR, "agents", ".frontmatter-test-badturns.md"),
+        BAD_TURNS_AGENT,
+        True,
+        ("maxTurns", "invalid type"),
     ),
     (
         "agent with allowed-tools blocks citing FD-1",

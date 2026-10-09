@@ -49,6 +49,15 @@
     "memory": {
       "type": "string",
       "description": "Observed in production on agent frontmatter (e.g. 'memory: user') even though this key is also documented on the skill surface — see skill.frontmatter.schema.json. Kept optional-string on both surfaces per FD-2 (schema must validate real frontmatter as it lives in git) rather than rejecting a key already in use."
+    },
+    "maxTurns": {
+      "type": "integer",
+      "description": "Maximum agentic turns before the subagent stops and returns partial output (sub-agents.md frontmatter table). Partial marking needs Claude Code v2.1.246+."
+    },
+    "isolation": {
+      "type": "string",
+      "enum": ["worktree"],
+      "description": "'worktree' runs the subagent in a temporary git worktree branched from the DEFAULT branch, not the parent's HEAD (sub-agents.md frontmatter table). Its edits do not land in the parent working tree."
     }
   },
   "additionalProperties": false,
