@@ -1,3 +1,7 @@
+---
+paths:
+  - "**/*.{ts,tsx,js,mjs,py,go,rs,java,kt,cs,rb,php}"
+---
 # Retry and Idempotency
 
 ## Retry policy

@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/{api,routes,handlers,controllers,endpoints}/**/*"
+  - "**/*{openapi,swagger}*.{yaml,yml,json}"
+---
 # API Design Conventions
 
 Applies only to REST/HTTP API work.

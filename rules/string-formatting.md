@@ -1,3 +1,7 @@
+---
+paths:
+  - "**/*.{ts,tsx,js,mjs,py,go,rs,java,kt,cs,rb,php}"
+---
 # String Formatting
 
 ## Default: templates over concatenation
