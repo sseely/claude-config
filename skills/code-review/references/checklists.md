@@ -1,10 +1,7 @@
 # Code Review — Per-Dimension Checklists
 
-Reference for **Step 2 — Eleven parallel agents** in
-`skills/code-review/SKILL.md`. Relocated here under S2 (progressive
-disclosure) — content unchanged, only moved out of the top-level skill
-file. Each dispatched agent is given its corresponding checklist below
-verbatim, along with the full file inventory from Step 1.
+Per-dimension checklists for Step 2 of `skills/code-review/SKILL.md`; give
+each dispatched agent its own checklist verbatim.
 
 ## Per-dimension checklists
 
