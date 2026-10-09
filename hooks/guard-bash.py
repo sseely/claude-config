@@ -44,6 +44,9 @@ PROTECTED = frozenset([
     "/private", "/private/var", "/private/etc", "/private/tmp", "/tmp",
 ])
 
+# Home-relative roots whose deletion is catastrophic; children stay allowed.
+HOME_PROTECTED = frozenset(os.path.expanduser(p) for p in ("~/.claude", "~/git"))
+
 # Bare globs that expand to "everything here": rm -rf /* , rm -rf ~/*
 ROOT_GLOB = re.compile(r"^(?:/|~|\$HOME|\$\{HOME\})/?\*+$")
 
@@ -70,7 +73,7 @@ def is_dangerous_target(token: str) -> bool:
     if ROOT_GLOB.match(raw):
         return True
     target = normalize_target(token)
-    if target in PROTECTED:
+    if target in PROTECTED or target in HOME_PROTECTED:
         return True
     # The user's own home directory, however it was written.
     return target == os.path.expanduser("~")
@@ -153,10 +156,23 @@ def check_rm(cmd: str) -> str | None:
     return None
 
 
+ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+NEUTRAL_PREFIXES = frozenset(["env", "time", "command"])
+
+
+def _first_command_token(segment: str) -> str:
+    """First token after env/time/command and NAME=value prefixes, else ''."""
+    for token in segment.split():
+        if token in NEUTRAL_PREFIXES or ENV_ASSIGN.match(token):
+            continue
+        return token
+    return ""
+
+
 def check_sudo(cmd: str) -> str | None:
     """Reason string when the command escalates privileges."""
     for segment in iter_segments(cmd):
-        if segment.strip().startswith("sudo "):
+        if _first_command_token(segment) == "sudo":
             return "sudo requires project opt-in"
     return None
 
