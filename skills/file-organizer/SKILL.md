@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # File Organizer
 
-This skill acts as your personal organization assistant, helping you maintain a clean, logical file structure across your computer without the mental overhead of constant manual organization.
+Organizes folders into a clean, logical structure. Nothing is ever permanently deleted: duplicates and junk are moved to Trash.
 
 ## Instructions
 
@@ -15,135 +15,119 @@ When a user requests file organization help:
 1. **Understand the Scope**
 
    Ask clarifying questions:
-   - Which directory needs organization? (Downloads, Documents, entire home folder?)
-   - What's the main problem? (Can't find things, duplicates, too messy, no structure?)
+   - Which directory needs organization?
+   - What's the main problem? (Can't find things, duplicates, no structure?)
    - Any files or folders to avoid? (Current projects, sensitive data?)
-   - How aggressively to organize? (Conservative vs. comprehensive cleanup)
+   - How aggressively to organize? (Conservative vs. comprehensive)
+
+   **Exclusions** — never touch these unless the user names them explicitly:
+   - dotfiles and dot-directories
+   - `~/Library`
+   - any directory containing `.git` (git repos)
+   - `node_modules`
+   - app bundles (`*.app`)
+   - sandbox and system directories
 
 2. **Analyze Current State**
 
    Review the target directory:
    ```bash
-   # Get overview of current structure
-   ls -la [target_directory]
-
-   # Check file types and sizes
-   find [target_directory] -type f -exec file {} \; | head -20
-
-   # Identify largest files
-   du -sh [target_directory]/* | sort -rh | head -20
-
-   # Count file types
-   find [target_directory] -type f | sed 's/.*\.//' | sort | uniq -c | sort -rn
+   ls -la [target_directory]                       # structure
+   du -sh [target_directory]/* | sort -rh | head -20  # largest
+   find [target_directory] -type f | sed 's/.*\.//' | sort | uniq -c | sort -rn  # types
    ```
 
-   Summarize findings: total files and folders, file type breakdown, size
-   distribution, date ranges, and obvious organization issues.
+   Summarize: file counts, type breakdown, sizes, date ranges, issues.
 
 3. **Identify Organization Patterns**
 
    Based on the files, determine logical groupings:
 
-   **By Type**: Documents (PDF, DOCX, TXT), Images (JPG, PNG, SVG), Videos
-   (MP4, MOV), Archives (ZIP, TAR, DMG), Code/Projects, Spreadsheets,
-   Presentations.
+   **By Type** (documents, images, videos, archives, code, spreadsheets),
+   **By Purpose** (work vs. personal, active vs. archive, reference, scratch),
+   or **By Date** (current, previous years, archive candidates).
 
-   **By Purpose**: Work vs. Personal, Active vs. Archive, project-specific,
-   reference materials, temporary/scratch files.
-
-   **By Date**: Current year/month, previous years, very old (archive
-   candidates).
+   **Naming**: use clear, specific, hyphenated names ("client-proposals", not
+   "docs"); include dates in file names ("2024-10-17-meeting-notes.md") and
+   strip download artifacts ("document (1).pdf" becomes "document.pdf").
 
 4. **Find Duplicates**
 
-   When requested, search for duplicates:
+   When requested, search for duplicates with a size-first pass, hashing
+   only files that share a size:
    ```bash
-   # Find exact duplicates by hash (cross-platform: md5 on macOS, md5sum on Linux)
-   find [directory] -type f -exec sh -c 'command -v md5 >/dev/null && md5 "$1" || md5sum "$1"' _ {} \; | sort | uniq -d
+   # Group by size (macOS: stat -f%z; Linux: stat -c%s); keep sizes seen twice
+   find [directory] -type f -size +0 -exec stat -f '%z %N' {} + | sort -n > sizes.txt
+   awk '{print $1}' sizes.txt | uniq -d > dup-sizes.txt
 
-   # Find files with same name
-   find [directory] -type f -exec basename {} \; | sort | uniq -d
-
-   # Find similar-sized files (cross-platform: -ls works on both macOS and Linux)
-   find [directory] -type f -ls | awk '{print $7, $NF}' | sort -n
+   # Hash same-size candidates only (macOS: md5 -r; Linux: md5sum)
+   grep -F -w -f dup-sizes.txt sizes.txt | cut -d' ' -f2- | tr '\n' '\0' \
+     | xargs -0 -n 50 md5 -r | sort | awk '{c[$1]++; l[$1]=l[$1] "\n" $0} END{for(h in c) if(c[h]>1) print l[h]}'
    ```
 
-   For each duplicate set: show all file paths, display sizes and modification
-   dates, recommend which to keep (usually newest or best-named). Always ask
-   for confirmation before deleting.
-   <!-- Code review (2026-09-02): "ask before deleting" is weaker than the harness prohibition on permanent deletion. Revisit if a user reports Claude deleting files under this skill. -->
+   Write scratch files outside the target. For each duplicate set: show
+   paths, sizes and modification dates; recommend which to keep (usually
+   newest or best-named). Move to Trash only after the step 5 approval.
 
 5. **Propose Organization Plan**
 
-   Present a clear plan before making changes:
+   Present a plan before changing anything. It is shown to the user only,
+   not written to the log.
 
    ```markdown
    # Organization Plan for [Directory]
-
    ## Current State
-   - X files across Y folders
-   - [Size] total
-   - File types: [breakdown]
-   - Issues: [list problems]
+   [X files, Y folders, size, type breakdown, issues]
 
    ## Proposed Structure
-
-   [Directory]/
-   ├── Work/
-   │   ├── Projects/
-   │   ├── Documents/
-   │   └── Archive/
-   ├── Personal/
-   │   ├── Photos/
-   │   ├── Documents/
-   │   └── Media/
-   └── Downloads/
-       ├── To-Sort/
-       └── Archive/
+   [Directory tree]
 
    ## Changes I'll Make
-
    1. **Create new folders**: [list]
-   2. **Move files**:
-      - X PDFs → Work/Documents/
-      - Y images → Personal/Photos/
-      - Z old files → Archive/
+   2. **Move files**: [N type → destination, ...]
    3. **Rename files**: [any renaming patterns]
-   4. **Delete**: [duplicates or trash files]
+   4. **Move to Trash**: [duplicates or junk files]
 
    ## Files Needing Your Decision
-
-   - [List any files you're unsure about]
-
+   [Uncertain files]
    Ready to proceed? (yes/no/modify)
    ```
 
+   Wait for an explicit yes before executing.
+
 6. **Execute Organization**
 
-   Before any `mv`, write the planned moves to a manifest file
-   (`.file-organizer-log.md`, one line per move: source, destination,
-   timestamp) so the whole operation is undoable. Append to the same
-   manifest as each move actually executes, so a partial run still
-   leaves a record of what completed.
-
-   After approval, organize systematically:
+   After approval, organize systematically. The only record is one manifest,
+   `<target>/.file-organizer-log.md`: tab-separated
+   `timestamp  source  destination`, appended **after** each successful move.
+   To undo, reverse its lines bottom-up (move each destination back to its
+   source).
 
    ```bash
-   # Create folder structure
+   LOG="<target>/.file-organizer-log.md"
    mkdir -p "path/to/new/folders"
-
-   # Record the planned move before executing it
-   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ)	old/path/file.pdf	new/path/file.pdf" >> .file-organizer-log.md
-
-   # Move files with clear logging
-   mv "old/path/file.pdf" "new/path/file.pdf"
+   # -n never overwrites; on conflict skip, log SKIPPED-CONFLICT, report it
+   if [ -e "new/path/file.pdf" ]; then
+     printf '%s\tSKIPPED-CONFLICT\told/path/file.pdf\tnew/path/file.pdf\n' \
+       "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG"
+   elif mv -n "old/path/file.pdf" "new/path/file.pdf"; then
+     printf '%s\told/path/file.pdf\tnew/path/file.pdf\n' \
+       "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG"
+   fi
    ```
 
+   **Trash destination** for duplicates and junk: `~/.Trash` on macOS,
+   `~/.local/share/Trash/files` on Linux. If the target is on another volume
+   or Trash is unavailable, move to
+   `<target>/_to-delete/<original-relative-path>` instead. Use the same
+   `mv -n` and logging pattern.
+
    Rules:
-   - Always confirm before deleting anything
-   - Log all moves to `.file-organizer-log.md` for potential undo
+   - Never run `rm`, `rmdir` on non-empty dirs, `find -delete`, or empty the
+     Trash; the user does that
+   - Log every move to `<target>/.file-organizer-log.md`, after it succeeds
    - Preserve original modification dates
-   - Handle filename conflicts gracefully
+   - Never overwrite: skip conflicting moves and list them in the summary
    - Stop and ask if you encounter unexpected situations
 
 7. **Provide Summary and Maintenance Tips**
@@ -152,84 +136,15 @@ When a user requests file organization help:
 
    ```markdown
    # Organization Complete
-
    ## What Changed
-   - Created [X] new folders
-   - Organized [Y] files
-   - Freed [Z] GB by removing duplicates
-   - Archived [W] old files
+   - Created [X] folders; organized [Y] files; archived [W] old files
+   - Moved [N] duplicates to Trash ([Z] GB; empty Trash yourself to reclaim)
+   - Skipped (SKIPPED-CONFLICT): [list, or none]
 
    ## New Structure
-   [Show the new folder tree]
+   [New folder tree]
 
    ## Maintenance Tips
-   1. **Weekly**: Sort new downloads
-   2. **Monthly**: Review and archive completed projects
-   3. **Quarterly**: Check for new duplicates
-   4. **Yearly**: Archive old files
+   Weekly: sort new downloads. Monthly: archive completed projects.
+   Quarterly: check for new duplicates.
    ```
-
-## Examples
-
-### Example 1: Organizing Downloads
-
-**User**: "My Downloads folder is a mess with 500+ files. Help me organize it."
-
-**Process**:
-1. Analyzes Downloads folder
-2. Finds patterns: work docs, personal photos, installers, random PDFs
-3. Proposes structure:
-   - Downloads/
-     - Work/
-     - Personal/
-     - Installers/ (DMG, PKG files)
-     - Archive/
-     - ToSort/ (things needing decisions)
-4. Asks for confirmation
-5. Moves files intelligently based on content and names
-6. Results: 500 files → 5 organized folders
-
-### Example 2: Finding and Removing Duplicates
-
-**User**: "Find duplicate files in my Documents and help me decide which to keep."
-
-**Output**:
-```markdown
-# Found 23 Sets of Duplicates (156 MB total)
-
-## Duplicate Set 1: "proposal.pdf"
-- `/Documents/proposal.pdf` (2.3 MB, modified: 2024-03-15)
-- `/Documents/old/proposal.pdf` (2.3 MB, modified: 2024-03-15)
-- `/Desktop/proposal.pdf` (2.3 MB, modified: 2024-03-10)
-
-**Recommendation**: Keep `/Documents/proposal.pdf` (most recent in correct location)
-Delete the other 2 copies?
-
-[Continue for all duplicates...]
-```
-
-## Pro Tips
-
-1. **Start Small**: Begin with one messy folder (like Downloads) to build trust
-2. **Regular Maintenance**: Run weekly cleanup on Downloads to prevent buildup
-3. **Archive Aggressively**: Move old projects to Archive instead of deleting —
-   you can always delete later, but you can't un-delete
-
-## Best Practices
-
-### Folder Naming
-- Use clear, descriptive names
-- Avoid spaces (use hyphens or underscores)
-- Be specific: "client-proposals" not "docs"
-- Use prefixes for ordering: "01-current", "02-archive"
-
-### File Naming
-- Include dates: "2024-10-17-meeting-notes.md"
-- Be descriptive: "q3-financial-report.xlsx"
-- Avoid version numbers in names (use version control instead)
-- Remove download artifacts: "document-final-v2 (1).pdf" → "document.pdf"
-
-### When to Archive
-- Projects not touched in 6+ months
-- Completed work that might be referenced later
-- Files you're hesitant to delete (archive first, delete later)
