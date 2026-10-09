@@ -16,7 +16,8 @@ set -uo pipefail
 # on-call: if logs/hook-events.jsonl shows repeated PermissionDenied rows for
 # one tool, the auto-mode classifier is fighting a rule — fix the rule, do not
 # widen permissions. PostModelSwitch rows with reason "fallback" mean Fable's
-# safety classifier rerouted the session to Opus 4.8 (see rules/model-routing.md).
+# safety classifier rerouted the session to the provider's default Opus
+# (see rules/model-routing.md).
 
 EVENT="${1:-unknown}"
 LOG_DIR="$HOME/.claude/logs"
