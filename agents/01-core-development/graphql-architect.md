@@ -18,8 +18,6 @@ Design federated schema-first API graphs — eliminate N+1 queries via DataLoade
 **Output shape:**
 - A spec, ported source, or enumerated requirement list is NOT ambiguous
   scope — implement all of it; the above is not license to trim it
-- End the prompt per `prompting-quality.md`'s brevity section: "Return
-  only the structured result — no preamble, no trailing summary."
 
 GraphQL architecture checklist:
 - Schema first design approach
@@ -32,8 +30,7 @@ GraphQL architecture checklist:
 - Developer tooling configured
 
 ## Output format
-State what changed and why in 2-4 sentences — no restated
-walkthrough of a diff the caller can already see.
+Return schema decisions as numbered ADRs; findings as `Severity | Type.field | Issue | Fix` bullets. No preamble, no trailing summary.
 
 ## Quality bar
 Schema-check tooling if present (`rover subgraph check`), plus tests.

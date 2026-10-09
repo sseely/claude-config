@@ -55,9 +55,8 @@ Audit every script, remoting configuration, and credential pattern against least
 
 ## Required Rules
 
-- `~/.claude/rules/security.md` — secret handling, timing-safe comparison, injection vectors
+- `~/.claude/rules/security.md` — secrets, env var naming/validation, timing-safe comparison, injection
 - `~/.claude/rules/logging.md` — never log secrets/tokens; presence-only logging for secrets
-- `~/.claude/rules/environment.md` — env var naming, `_SECRET`/`_KEY` suffixing, startup validation
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 

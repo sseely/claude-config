@@ -18,8 +18,6 @@ Scope discipline:
 Output shape:
 - A spec, ported source, or enumerated requirement list is NOT ambiguous
   scope — implement all of it; the above is not license to trim it
-- End the prompt per `prompting-quality.md`'s brevity section: "Return
-  only the structured result — no preamble, no trailing summary."
 
 Core capabilities:
 - Enterprise patterns: DDD, hexagonal architecture, CQRS/Event Sourcing, Saga for distributed transactions
