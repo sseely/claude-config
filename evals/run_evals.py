@@ -32,6 +32,8 @@ F195 (2026-09-20, v2.1.278): re-probed the `--model haiku` alias bug
 reported 2026-09-02 -- `claude -p --model haiku ...` now reports
 `modelUsage: {"claude-haiku-4-5-20251001": ...}`, an actual haiku model.
 The bug did not reproduce; the MODEL_ALIAS_FIX workaround was removed.
+The `haiku` alias now resolves to Haiku 5.5 (`claude-haiku-5-5`) on the Anthropic
+API (model-config doc, 2026-10-09); the 4.5 id above is the 2026-09-20 probe.
 """
 
 from __future__ import annotations
