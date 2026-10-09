@@ -54,7 +54,7 @@ Output: structured table with columns:
   File | Line | Pattern | Replacement | Auto-fixable
 ```
 
-If `ts5to6` can handle any findings, note it — Phase 4 will run it
+If `ts5to6` can handle any findings, note it — Phase 3B will run it
 before the manual `typescript-pro` agent pass.
 
 If no TS5 patterns are found, skip this and proceed normally.
