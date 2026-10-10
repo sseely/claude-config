@@ -11,11 +11,26 @@ Model routing: Sonnet for implementation steps; WebFetch verification steps need
 # /testing-setup
 
 Scaffold testing infrastructure into a Cloudflare Workers + Neon PostgreSQL +
-React/Vite project. Installs Vitest with the Workers testing plugin, 90/90/90
-coverage thresholds, Istanbul coverage (v8 is incompatible with Workerd), ESLint with
+React/Vite project. Installs Vitest with the Workers testing plugin, a 90%
+backend coverage target (CI-enforced when `COVERAGE_ENFORCE=1`), Istanbul coverage (v8 is incompatible with Workerd), ESLint with
 TypeScript and React Hooks rules, Prettier, husky pre-commit hooks, shared
 test helpers with fixture builders, Docker Compose for local services, and a
 GitHub Actions CI workflow.
+
+## Phases
+
+The skill runs in two phases so other setup skills can write tests against
+`test/helpers/db.ts` before CI exists:
+
+- **foundation** — Steps 1 (reduced), 1b, 2, 3, 4, 5, 6, 7: vitest config,
+  `test/globalSetup.ts`, `test/helpers/db.ts`, `docker-compose.yml`.
+- **ci-coverage** — Steps 8–13: ESLint, Prettier/husky, scripts, CI workflow,
+  bootstrap test, verify. Also asks the CI-only input questions (Q5, Q6).
+
+Skill argument: `foundation`, `ci`, or nothing (= both, foundation first).
+`project-bootstrap` runs `foundation` first and `ci` last. With a single
+phase argument, run only that phase's steps and skip the other's steps (leave
+them unchecked in the progress file).
 
 ---
 
@@ -31,7 +46,12 @@ Step 1. Follow the protocol's step execution policy for every step.
 
 ## Step 1 — Gather inputs
 
-Ask all of the following before doing any work:
+Ask the questions for the phase being run before doing any work. When invoked
+by `project-bootstrap`, take answers from its collected inputs and selection
+(Stripe = yes iff `payments-setup` selected, KV = yes iff `auth-setup`
+selected, i18n = yes iff `i18n-setup` selected) instead of asking.
+
+**Foundation phase:**
 
 1. **Does the project use PostgreSQL?** (Neon or otherwise) — determines
    whether `globalSetup.ts` and Docker Compose are needed. Yes/No.
@@ -44,20 +64,25 @@ Ask all of the following before doing any work:
    isolates storage per test file by default, so no config is needed for the
    common case. If yes, do any tests need to *share* DO or KV state across
    test files (not just within one file)? Yes/No.
+7. **What env vars need test values?** List any project-specific bindings
+   beyond the standard ones (DB, Stripe, KV). Provide placeholder values if
+   secrets — they can be filled in later.
+9. **DB credentials for local dev** — used in Docker Compose, `globalSetup.ts`,
+   and the `DATABASE_URL` default. (default: user=dev, password=devpass,
+   db=myapp — confirm or change)
+
+**ci-coverage phase:**
+
 5. **Is there a Python service?** — determines whether the CI workflow needs
    a `python-tests` job. If yes, what is the path to the service and its
    `requirements.txt`?
 6. **Has `i18n-setup` been run?** — determines whether the `i18n-audit`
    CI job is included. Yes/No.
-7. **What env vars need test values?** List any project-specific bindings
-   beyond the standard ones (DB, Stripe, KV). Provide placeholder values if
-   secrets — they can be filled in later.
-8. **What tables exist in the schema?** — used to write the `TRUNCATE`
-   statement in `truncateAll()`. Provide the table names in dependency order
-   (children before parents), or say "read it from the schema file".
-9. **DB credentials for local dev** — used in Docker Compose, `globalSetup.ts`,
-   and the `DATABASE_URL` default. (default: user=dev, password=devpass,
-   db=myapp — confirm or change)
+
+(Question numbers are stable ids referenced by later steps; Q8, the table
+list, no longer exists — `truncateAll()` discovers tables itself.) If the
+ci-coverage phase runs alone, also read the foundation answers from the
+progress file `## Inputs`.
 
 After all questions are answered, write `.testing-setup-progress.md` in the
 working directory before doing any further work:
@@ -72,11 +97,13 @@ collected_inputs: true
 <record each collected input as a key: value line>
 
 ## Steps
+### foundation
 - [ ] install-dependencies
 - [ ] vitest-config
 - [ ] global-test-setup
 - [ ] test-helpers
 - [ ] docker-compose
+### ci-coverage
 - [ ] eslint
 - [ ] prettier-and-husky
 - [ ] package-json-scripts
@@ -84,12 +111,17 @@ collected_inputs: true
 - [ ] bootstrap-test-file
 ```
 
+The progress file persists across phases: when `ci` runs after `foundation`,
+reuse the existing file and answer only Q5–Q6. Record the chosen exact vitest
+version `<V>` (Step 3) in `## Inputs`.
+
 ---
 
 ## Step 1b — Verify Vitest and the Cloudflare Workers testing plugin against current docs
 
 Vitest's config surface and `@cloudflare/vitest-plugin` drift together, and
-the plugin tracks Workers runtime changes closely. Before templating config,
+the plugin tracks Workers runtime changes closely (Step 3 pins the exact
+vitest version from `npm view`). Before templating config,
 WebFetch the current docs and confirm the plugin package name, the
 `cloudflareTest()` entry point, the `miniflare` options block, and the
 coverage provider settings the templates use:
@@ -124,11 +156,16 @@ understand what's already installed and what env var names to use.
 ## Step 3 — Install dependencies
 
 ```bash
-# Test runner and Workers testing plugin. Both @cloudflare/vitest-plugin and
-# its predecessor peer on vitest ^4.1.0 — vitest 5 is not yet supported by
-# either, so pin the major explicitly rather than letting a bare `vitest`
-# install pull in a newer major.
-npm install --save-dev vitest@^4.1.0 @cloudflare/vitest-plugin @vitest/coverage-istanbul
+# Test runner and Workers testing plugin. @vitest/coverage-istanbul peers on
+# its own exact vitest version, so install vitest and the coverage package
+# at ONE shared exact version <V>. Pick <V> = the latest `npm view vitest
+# version` for which BOTH checks hold, then record it in the progress file
+# `## Inputs` (and the decision journal when running under a mission):
+#   npm view @vitest/coverage-istanbul@<V> peerDependencies   # { vitest: '<V>' }
+#   npm view @cloudflare/vitest-plugin peerDependencies       # range accepts <V>
+# (Checked 2026-10-09: <V> = 5.0.3; plugin 1.4.0 accepts ^4.1.0 || ^5.0.0.)
+npm install --save-dev --save-exact vitest@<V> @vitest/coverage-istanbul@<V>
+npm install --save-dev @cloudflare/vitest-plugin
 
 # ESLint
 npm install --save-dev eslint typescript-eslint eslint-plugin-react-hooks
@@ -170,6 +207,11 @@ adapting:
 - Update the `DATABASE_URL` default to match the credentials from step 1 Q9
   and the `TEST_PG_PORT` chosen in Step 7 (default 5432). Same for
   `STRIPE_BASE_URL` and `TEST_STRIPE_MOCK_PORT` (default 12111).
+- Coverage scope is `src/**/*.ts` (the Worker backend) — leave the `include`
+  as is. The frontend needs a jsdom/browser vitest project (out of scope);
+  the template carries a commented ADAPT line for adding `ui/src`.
+- Thresholds are conditional: the template only sets 90/90/90/90 when
+  `COVERAGE_ENFORCE=1`. Keep that shape.
 - Add `@cloudflare/vitest-plugin/types` to the project's `tsconfig.json`
   `compilerOptions.types` array, alongside `@cloudflare/workers-types` —
   this provides the ambient `cloudflare:test` module types that the
@@ -186,6 +228,8 @@ Write `test/globalSetup.ts` from `test/globalSetup.ts`, adapting:
 - Update the `DATABASE_URL` default string to match step 1 Q9 credentials
   and the `TEST_PG_PORT` chosen in Step 7 (default 5432).
 - Remove `stripe-mock` from the `docker compose up` command if step 1 Q2 was No.
+- Every `psql` call runs with `-v ON_ERROR_STOP=1` via `runPsql`, so a bad
+  migration throws with the file name and psql's stderr. Keep that.
 - Update the sentinel table name in the schema-check query if the project
   doesn't have a `users` table.
 - Update the schema file path if it's not at `src/db/schema.sql`.
@@ -201,16 +245,17 @@ Write `test/helpers/db.ts` from `test/helpers/db.ts`, adapting:
 
 - Update `DATABASE_URL` default to match step 1 Q9 credentials and the
   `TEST_PG_PORT` chosen in Step 7 (default 5432).
-- Update the `TRUNCATE` table list (and order) using the tables from step 1 Q8.
-  If the user said "read it from the schema file", read the schema now and
-  extract all table names, ordering children before parents.
+- `truncateAll()` discovers tables from `pg_tables` — no list to maintain.
+  Add reference/seed tables that must survive to `TRUNCATE_EXCLUDE`.
 - Update `createUser` columns to match the actual users table:
   - Remove `linkedin_id` if not using LinkedIn auth (`auth-setup` not run
     or LinkedIn not chosen).
   - Add any project-specific user columns that tests will need.
-- Remove `createSessionPack` if `payments-setup` has not been run.
-- Remove `createUserWithSession` and the `storeSession` import if `auth-setup`
-  has not been run.
+- `db.ts` is core only (`BASE_URL`, `query`, `truncateAll`, `createUser`) and
+  imports no auth or payments output, so it compiles before those skills run.
+  If `auth-setup` / `payments-setup` have been or will be run, they copy
+  `fixtures_auth.ts` / `fixtures_payments.ts` themselves — do not copy them
+  here.
 - Add any additional fixture builders needed for the project's domain entities.
 
 Mark `- [x] test-helpers`.
@@ -333,6 +378,8 @@ Write `.github/workflows/ci.yml` from `github/ci.yml`, adapting:
 - Update the `DATABASE_URL` strings in the workflow to match.
 - Remove the `stripe-mock` service block if step 1 Q2 was No.
 - Remove the `STRIPE_BASE_URL` env var from the test step if step 1 Q2 was No.
+- Keep the `COVERAGE_ENFORCE: ${{ vars.COVERAGE_ENFORCE }}` env line; both
+  `psql` invocations keep `-v ON_ERROR_STOP=1`.
 - Remove the `i18n-audit` job if step 1 Q6 was No.
 - Remove the `python-tests` job if step 1 Q5 was No. If Yes, update:
   - `working-directory` to the Python service path.
@@ -384,8 +431,9 @@ completed step).**
 1. `npm run lint` — confirm no ESLint errors.
 2. `npm run format:check` — confirm no Prettier violations.
 3. `npm run test` — confirm vitest finds the test file, runs it, and passes.
-4. `npm run test:coverage` — confirm coverage report generates; if below
-   90/90/90, note which files need tests (don't fail the setup).
+4. `npm run test:coverage` — confirm the coverage report generates. Coverage
+   below the 90% target is reported (list files needing tests), not a
+   failure: thresholds are off unless `COVERAGE_ENFORCE=1`.
 5. Offer to commit the changes. Push only with explicit user approval — confirm
    the CI workflow triggers and passes after push.
 
@@ -397,19 +445,23 @@ completed step).**
 ## testing-setup complete
 
 Test runner:   Vitest + @cloudflare/vitest-plugin
-Coverage:      Istanbul, 90/90/90 thresholds (lines / functions / branches)
+Coverage:      Istanbul, backend (src/**) only; 90% target, CI-enforced when
+               repo variable COVERAGE_ENFORCE=1 (off by default, so CI is green
+               on first push)
 Linter:        ESLint with typescript-eslint + react-hooks
 Formatter:     Prettier, enforced via husky pre-commit
 CI jobs:       test (coverage) <, i18n-audit> <, python-tests>
 Local services: docker-compose.yml (postgres <, stripe-mock>)
 
 Test helpers:
-  test/helpers/db.ts — BASE_URL, truncateAll(), createUser(), <createUserWithSession()>, <createSessionPack()>
-  test/globalSetup.ts — Docker probe, schema apply, migrations
+  test/helpers/db.ts — BASE_URL, query(), truncateAll() (table-discovering), createUser()
+  (auth/payments fixtures: fixtures_auth.ts / fixtures_payments.ts, copied by those skills)
+  test/globalSetup.ts — Docker probe, schema apply, migrations (fail loudly, ON_ERROR_STOP)
 
 Next steps:
   - Run: docker compose up -d --wait postgres <stripe-mock>
   - Run: npm test
+  - When the suite is ready: set repo variable COVERAGE_ENFORCE=1 to turn the CI coverage gate on
   - Write integration tests alongside each route file (TDD: red → green → refactor)
 ```
 
