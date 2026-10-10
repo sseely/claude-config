@@ -86,8 +86,8 @@ before relying on them.
 ## Step 2 — Install dependencies
 
 ```bash
-cd ui && npm install i18next@26.4.2 react-i18next@17.0.14
-npm install --save-dev @anthropic-ai/sdk@0.127.0 tsx@4.23.15
+cd ui && npm install i18next@26.4.2 react-i18next@17.0.16
+npm install --save-dev @anthropic-ai/sdk@0.133.0 tsx@4.23.15
 ```
 
 `@anthropic-ai/sdk` and `tsx` are dev-only — used only by the translate script.
@@ -177,6 +177,9 @@ Read `~/.claude/skills/i18n-setup/scripts/translate.ts` → write to
 `ui/scripts/translate.ts`.
 - Update the `NAMESPACES` array to match Step 1.
 - Update the `SYSTEM_PROMPT` app description to match the project name and purpose.
+- Also copy `~/.claude/skills/i18n-setup/scripts/translate.test.ts` →
+  `ui/scripts/translate.test.ts` (stub-client tests for `requestTranslation`;
+  needs the project's Vitest — skip the copy if none is installed).
 
 Read `~/.claude/skills/i18n-setup/scripts/check-namespaces.ts` → write to
 `ui/scripts/check-namespaces.ts`. No adaptation needed — it re-parses
@@ -230,6 +233,10 @@ Mark `- [x] backend-language-route`.
 ---
 
 ## Step 8b — Test the language endpoint (if server-side persistence is yes)
+
+Requires testing-setup's foundation phase (`test/helpers/db.ts`). If it does
+not exist, skip this step, leave `language-route-test` unchecked, and say so
+in the summary.
 
 Write a test for `handlePatchLanguage` using the project's existing test
 framework (e.g. Vitest with the Workers pool). Cover at minimum:
