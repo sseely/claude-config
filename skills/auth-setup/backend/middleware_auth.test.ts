@@ -4,7 +4,8 @@
 // testing-setup's test/helpers/db.ts (e.g. test/middleware/auth.test.ts).
 import { describe, it, expect, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
-import { truncateAll, createUserWithSession } from '../helpers/db';
+import { truncateAll } from '../helpers/db';
+import { createUserWithSession } from '../helpers/fixtures_auth';
 import { requireAuth } from '../../src/middleware/auth';
 import { COOKIE } from '../../src/constants';
 
