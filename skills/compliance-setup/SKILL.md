@@ -169,11 +169,6 @@ Apply substitutions:
 
 ### 3e. Register routes
 
-// IRREVERSIBLE: the DELETE /api/me route triggers permanent account deletion.
-// Once executed, user data cannot be recovered (recovery window: 30 days via backup).
-// Require explicit user acknowledgement in the UI before calling this endpoint.
-// Log deletion events with timestamp and hashed user ID for audit trail.
-
 Add these entries to the fetch handler in `src/index.ts` (adapt to the project's
 routing pattern):
 
@@ -193,6 +188,10 @@ In the scheduled handler, add a cleanup block that hard-deletes users whose
 `recovery_backup_expires_at` has passed and `has_recovery_backup = true`:
 
 ```sql
+-- IRREVERSIBLE: this hard-deletes accounts soft-deleted via DELETE /api/me.
+-- Once executed, user data cannot be recovered (recovery window: 30 days via backup).
+-- Require explicit user acknowledgement in the UI before calling DELETE /api/me.
+-- Log deletion events with timestamp and hashed user ID for audit trail.
 DELETE FROM users
 WHERE deleted_at IS NOT NULL
   AND recovery_backup_expires_at < NOW()
@@ -283,15 +282,40 @@ VITE_CANNY_APP_ID=       # optional
 VITE_CANNY_FEEDBACK_URL= # optional
 ```
 
-Add to `wrangler.toml` / `wrangler.jsonc` vars:
+Add to `wrangler.toml` / `wrangler.jsonc` vars (non-secret values only):
 
 ```toml
 TERMS_VERSION   = "YYYY-MM"   # bump when ToS changes
 PRIVACY_VERSION = "YYYY-MM"   # bump when Privacy Policy changes
 R2_ENDPOINT     = ""
-R2_ACCESS_KEY_ID = ""
-R2_SBOM_BUCKET  = ""
-SENDGRID_API_KEY = ""
+R2_BUCKET       = ""
+```
+
+**Secrets** — never declare these in `[vars]` (a var and a secret must not
+share a name). Set them per deployed Worker with:
+
+```bash
+npx wrangler secret put R2_ACCESS_KEY_ID
+npx wrangler secret put R2_SECRET_ACCESS_KEY
+npx wrangler secret put SENDGRID_API_KEY
+```
+
+For local dev, write `.dev.vars.example` next to the Wrangler config, listing
+the names with empty values; developers copy it to `.dev.vars` and fill it in:
+
+```
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+SENDGRID_API_KEY=
+```
+
+`.dev.vars` must never be committed. Check the project `.gitignore`; if it does
+not already ignore it, add these lines (the negation keeps the example tracked):
+
+```
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 ```
 
 Add R2 binding for user backup data:
@@ -323,6 +347,10 @@ Read `~/.claude/skills/compliance-setup/i18n/en_auth_consent.json` and
      encoding style (some store non-ASCII as `\uXXXX`) and match it.
 3. Do not overwrite existing keys — only add the missing ones.
 
+This skill is the single owner of `login.footer.{privacy,terms,cookies}`;
+auth-setup and brand-knowvah reference these keys and never define them. The
+`login.footer.feedback` key also lives here.
+
 Mark `- [x] i18n-keys`.
 
 ---
@@ -350,8 +378,14 @@ Mark `- [x] ci-jobs`.
 
 ## Step 6b — Write tests
 
-Using testing-setup's Vitest helpers (`test/helpers/db.ts` — `truncateAll`,
-`createUserWithSession`, `query`), write:
+Requires testing-setup's foundation phase (`test/helpers/db.ts`). If it does
+not exist, skip this step, leave `write-tests` unchecked, and say so in the
+summary.
+
+If `test/helpers/fixtures_auth.ts` does not exist, copy
+`~/.claude/skills/testing-setup/test/helpers/fixtures_auth.ts` there (it exports
+`createUserWithSession`). Tests use `truncateAll`, `query`, `createUser` from
+`test/helpers/db.ts` and `createUserWithSession` from `fixtures_auth.ts`. Write:
 
 - `~/.claude/skills/compliance-setup/backend/routes_me.test.ts` →
   `test/routes/me.test.ts`: export returns 200 with the expected payload
@@ -361,9 +395,18 @@ Using testing-setup's Vitest helpers (`test/helpers/db.ts` — `truncateAll`,
   `has_recovery_backup` / `recovery_backup_expires_at`.
 - `~/.claude/skills/compliance-setup/backend/routes_sbom.test.ts` →
   `test/routes/sbom.test.ts`: a first request returns 201; a second request
-  inside the 30-day window returns 429; the status endpoint reflects the
-  most recent request.
+  inside the 30-day window returns 429; a request 31 days later returns 201;
+  two concurrent requests for one user yield one 201, one 429 and one row; the
+  status endpoint reflects the most recent request.
+- `~/.claude/skills/compliance-setup/backend/routes_feedback.test.ts` →
+  `test/routes/feedback.test.ts`: valid rating → 201 and a row; rating 0 / 6 /
+  non-number → 400 and no row; invalid JSON → 400; the same `(user, poll_id)`
+  twice → one row with the second rating. **ADAPT** `createPoll` to your
+  session/item table.
 - **Consent gate test**: call a data endpoint without consent cookie — assert the appropriate gate response.
+
+`sbom_cron.ts` and `services_audit.ts` are not covered; the coverage gate is
+opt-in per testing-setup `COVERAGE_ENFORCE`.
 
 Mark `- [x] write-tests`.
 
@@ -376,14 +419,19 @@ and re-run (Step 0 will resume from this step).**
 1. Run `npx tsc --noEmit` — fix any type errors before proceeding.
 2. Run `npm run build` (or equivalent) and confirm TypeScript compiles cleanly.
 3. If compliance test files exist (`test/routes/me.test.ts`,
-   `test/feedback.test.ts`, `test/routes/sbom.test.ts`), run them.
+   `test/routes/feedback.test.ts`, `test/routes/sbom.test.ts`), run them.
 4. Confirm `generateR2PresignedUrl` has been replaced with a real
    implementation before this project's first production SBOM delivery —
    the template throws until it is.
 5. Summarise:
    - What was created
    - What ADAPT comments remain and need manual attention
-   - What env vars / secrets need to be set before the feature is live
+   - Vars to set in `wrangler.toml` (`TERMS_VERSION`, `PRIVACY_VERSION`,
+     `R2_ENDPOINT`, `R2_BUCKET`) and secrets to set with `wrangler secret put`
+     (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SENDGRID_API_KEY`) before
+     the feature is live
+   - Not covered by tests: `sbom_cron.ts`, `services_audit.ts` (coverage gate
+     is opt-in per testing-setup `COVERAGE_ENFORCE`)
    - Whether the i18n:check script is missing (action required)
 
 Mark `- [x] verify`.
@@ -402,7 +450,7 @@ Mark `- [x] verify`.
 - SBOM generation cron fails → requests never fulfilled; detected by sbom_requests rows stuck in pending state > 24h; mitigation: check cron binding in wrangler.toml
 - Consent flag not persisted → users re-prompted on every session; detected by repeated consent events per user; mitigation: verify DB write in handlePostConsent
 
-**Rollback classification:** Mixed — consent/export/feedback routes are reversible. Account deletion (Step 3f) is irreversible once executed — deleted user data cannot be recovered. See IRREVERSIBLE note at Step 3e.
+**Rollback classification:** Mixed — consent/export/feedback routes are reversible. Account deletion (Step 3f) is irreversible once executed — deleted user data cannot be recovered. See IRREVERSIBLE note at Step 3f.
 
 ---
 

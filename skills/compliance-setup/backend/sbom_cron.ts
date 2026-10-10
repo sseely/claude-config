@@ -2,8 +2,9 @@
 // It processes pending sbom_requests by generating presigned R2 URLs and
 // emailing them via SendGrid.
 //
-// Required env vars: R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
-//                    R2_BUCKET, SENDGRID_API_KEY
+// Required vars (wrangler.toml [vars]): R2_ENDPOINT, R2_BUCKET
+// Required secrets (`wrangler secret put`; `.dev.vars` locally):
+//   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, SENDGRID_API_KEY
 //
 // ADAPT markers below — search for "ADAPT" to find the three substitution points.
 
