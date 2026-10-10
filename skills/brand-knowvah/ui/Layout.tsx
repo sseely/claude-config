@@ -3,7 +3,9 @@
 //
 // ADAPT: update the i18n namespace if 'auth' is named differently.
 // ADAPT: update footer links if your app has different policy pages or no Canny.
-// ADAPT: remove CANNY_FEEDBACK_URL if compliance-setup was not run.
+// ADAPT: if compliance-setup was not run, remove CANNY_FEEDBACK_URL, the Canny
+//        link, AND the three policy <Link>s (PRIVACY_POLICY, TERMS, COOKIE_POLICY)
+//        plus the useTranslation import if unused; those routes are removed too.
 
 import { useState, useCallback } from 'react';
 import { Outlet, Link } from 'react-router-dom';
