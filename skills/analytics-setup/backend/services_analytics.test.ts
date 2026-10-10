@@ -4,6 +4,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { captureEvent } from './services_analytics';
 import { Env } from '../types';
+import { POSTHOG_TIMEOUT_MS } from '../shared/constants_analytics';
 
 function makeEnv(overrides: Partial<Env> = {}): Env {
   return {
@@ -70,5 +71,27 @@ describe('captureEvent', () => {
     await vi.waitFor(() =>
       expect(console.warn).toHaveBeenCalledWith('[posthog]', 'test_event', 'network down')
     );
+  });
+
+  it('aborts a hung fetch after POSTHOG_TIMEOUT_MS and does not throw', async () => {
+    // AbortSignal.timeout ignores fake timers, so drive the signal by hand.
+    const controller = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(new DOMException('timed out', 'TimeoutError'))
+          );
+        })
+    );
+
+    expect(() => captureEvent(makeEnv(), 'user-1', 'test_event', true)).not.toThrow();
+    expect(timeoutSpy).toHaveBeenCalledWith(POSTHOG_TIMEOUT_MS);
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
+    expect(init.signal).toBe(controller.signal);
+
+    controller.abort();
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalledTimes(1));
   });
 });

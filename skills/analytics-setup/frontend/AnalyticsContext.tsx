@@ -1,11 +1,13 @@
 // Frontend PostHog analytics context.
 // ADAPT: remove the Termly consent gate if compliance-setup has not been run.
-//        In that case, initialize PostHog directly in the useEffect.
+//        In that case, call applyConsent(true) directly in the useEffect.
 // ADAPT: update the consent-category key below if using a different CMP than
 //        Termly, or a different Termly consent category than "analytics".
 
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import posthog from 'posthog-js';
+import { registerCapture } from './analytics_bridge';
+import { syncConsent } from '../../shared/consent_sync';
 
 const POSTHOG_KEY  = import.meta.env['VITE_POSTHOG_API_KEY'] as string | undefined;
 const POSTHOG_HOST = (import.meta.env['VITE_POSTHOG_HOST'] as string | undefined)
@@ -17,9 +19,9 @@ interface AnalyticsContextValue {
   reset:    () => void;
 }
 
-// Termly's client-side Event API. Verified against Termly's own support
-// docs (see the skill's README/commit note for the exact URLs and
-// confidence level) — `window.Termly` exists only once the CMP embed
+// Termly's client-side Event API (consent state + 'consent' event), see
+// https://support.termly.io/en/articles/9211494-how-to-use-the-termly-consent-api
+// — `window.Termly` exists only once the CMP embed
 // script (added by compliance-setup) has finished loading, so every
 // access below is guarded.
 interface TermlyConsentState {
@@ -43,6 +45,7 @@ const AnalyticsContext = createContext<AnalyticsContextValue>({
 
 export function AnalyticsProvider({ children }: { children: ReactNode }) {
   const initialized = useRef(false);
+  const granted = useRef(false); // last known analytics consent
 
   useEffect(() => {
     function init() {
@@ -55,15 +58,23 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
       initialized.current = true;
     }
 
+    // Apply a consent state: init on first grant, opt in/out afterwards so
+    // withdrawal stops capture immediately and clears the identity.
+    function applyConsent(next: boolean) {
+      if (next && !initialized.current) init();
+      else if (initialized.current) syncConsent(posthog, next, granted.current);
+      granted.current = next && initialized.current;
+    }
+
     // ADAPT: if not using Termly (compliance-setup not run), replace this block with:
-    //   init();
+    //   applyConsent(true);
     // and remove checkAndSubscribe/the polling fallback below.
     function checkAndSubscribe(): boolean {
       const termly = (window as Window & { Termly?: TermlyGlobal }).Termly;
       if (!termly?.on) return false;
-      if (termly.getConsentState?.().analytics === true) init();
+      applyConsent(termly.getConsentState?.().analytics === true);
       termly.on('consent', (data) => {
-        if (data?.consentState?.analytics === true) init();
+        applyConsent(data?.consentState?.analytics === true);
       });
       return true;
     }
@@ -80,11 +91,11 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
 
   const value: AnalyticsContextValue = {
     capture(event, properties) {
-      if (!initialized.current) return;
+      if (!initialized.current || !granted.current) return;
       posthog.capture(event, properties);
     },
     identify(userId, traits) {
-      if (!initialized.current) return;
+      if (!initialized.current || !granted.current) return;
       posthog.identify(userId, traits);
     },
     reset() {
@@ -92,6 +103,14 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
       posthog.reset();
     },
   };
+
+  // Expose capture to plain modules (api client) via the bridge.
+  const captureRef = useRef(value.capture);
+  captureRef.current = value.capture;
+  useEffect(() => {
+    registerCapture((event, properties) => captureRef.current(event, properties));
+    return () => registerCapture(null);
+  }, []);
 
   return (
     <AnalyticsContext.Provider value={value}>

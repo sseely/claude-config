@@ -3,9 +3,10 @@
 // single-event capture endpoint.
 // Safe to call from any route handler: exits immediately if POSTHOG_API_KEY is
 // unset, or if the caller has not confirmed analytics consent.
-// ADAPT: update the Env import path to match your project layout.
+// ADAPT: update the Env and constants import paths to match your project layout.
 
 import { Env } from '../types';
+import { POSTHOG_TIMEOUT_MS } from '../shared/constants_analytics';
 
 // Per posthog.com/docs/api/capture — the documented path for a single event.
 // (/batch/ is the separate documented path for multiple events.)
@@ -49,6 +50,7 @@ export function captureEvent(
   const host = env.POSTHOG_HOST ?? 'https://us.i.posthog.com';
   const req = fetch(`${host}${CAPTURE_PATH}`, {
     method:  'POST',
+    signal:  AbortSignal.timeout(POSTHOG_TIMEOUT_MS),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       api_key:     env.POSTHOG_API_KEY,
