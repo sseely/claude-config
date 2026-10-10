@@ -21,31 +21,10 @@ it for review, then implements it.
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.analytics-setup-progress.md` exists
-in the working directory.
-
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs (and the
-   approved event plan, if recorded) — do not re-ask or re-derive them.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Step 1 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
-
-**Step execution policy (applies to Steps 2–14):**
-After completing each step, mark its checkbox `[x]` in
-`.analytics-setup-progress.md`. If a step's verify check fails, stop and report
-the full error — do not continue to the next step. The user resolves the issue
-and resumes (Step 0 picks up from the first unchecked step on the next run).
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.analytics-setup-progress.md`. On resume, skip Step 1 and jump
+to the first unchecked step. Also reuse the approved event plan if one is recorded. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
 ---
 
@@ -460,7 +439,4 @@ Next steps:
 
 ## Cleanup
 
-After the final summary is printed, delete `.analytics-setup-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.analytics-setup-progress.md` per the progress protocol.

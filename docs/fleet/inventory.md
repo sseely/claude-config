@@ -39,8 +39,8 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 |---|---|
 | none | 9 |
 | narrow (1-3) | 1 |
-| moderate (4-7) | 4 |
-| broad (8+) | 9 |
+| moderate (4-7) | 3 |
+| broad (8+) | 10 |
 
 ## Agents
 
@@ -165,11 +165,11 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 |---|---|---|---|---|
 | `skills/analytics-setup/SKILL.md` | analytics-setup | unset | broad (8+) | 8 |
 | `skills/auth-setup/SKILL.md` | auth-setup | unset | broad (8+) | 8 |
-| `skills/brand-knowvah/SKILL.md` | brand-knowvah | unset | moderate (4-7) | 6 |
+| `skills/brand-knowvah/SKILL.md` | brand-knowvah | unset | moderate (4-7) | 7 |
 | `skills/changelog-generator/SKILL.md` | changelog-generator | unset | none | 0 |
 | `skills/code-review/SKILL.md` | code-review | unset | none | 0 |
 | `skills/commit/SKILL.md` | commit | unset | narrow (1-3) | 1 |
-| `skills/compliance-setup/SKILL.md` | compliance-setup | unset | moderate (4-7) | 6 |
+| `skills/compliance-setup/SKILL.md` | compliance-setup | unset | moderate (4-7) | 7 |
 | `skills/explore/SKILL.md` | explore | unset | none | 0 |
 | `skills/file-organizer/SKILL.md` | file-organizer | unset | none | 0 |
 | `skills/fix/SKILL.md` | fix | unset | none | 0 |
@@ -178,7 +178,7 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 | `skills/payments-setup/SKILL.md` | payments-setup | unset | broad (8+) | 8 |
 | `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 10 |
 | `skills/powerpoint-addin-setup/SKILL.md` | powerpoint-addin-setup | unset | broad (8+) | 8 |
-| `skills/project-bootstrap/SKILL.md` | project-bootstrap | unset | moderate (4-7) | 6 |
+| `skills/project-bootstrap/SKILL.md` | project-bootstrap | unset | broad (8+) | 8 |
 | `skills/review-pr/SKILL.md` | review-pr | unset | none | 0 |
 | `skills/sandbox/SKILL.md` | sandbox | unset | moderate (4-7) | 4 |
 | `skills/self-improve/SKILL.md` | self-improve | unset | broad (8+) | 10 |

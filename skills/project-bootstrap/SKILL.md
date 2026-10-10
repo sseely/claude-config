@@ -2,7 +2,7 @@
 name: project-bootstrap
 description: Meta-skill that layers production concerns (testing, i18n, auth, payments, compliance, analytics) onto an existing Cloudflare Workers + Neon + React/Vite prototype by collecting all inputs upfront and executing the selected sub-skills in dependency order.
 user-invocable: true
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep
+allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, WebSearch
 disable-model-invocation: true
 ---
 
@@ -21,26 +21,11 @@ working prototype and want to add production infrastructure in one swoop.
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.bootstrap-progress.md` exists in
-the working directory.
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.bootstrap-progress.md`. On resume, skip Steps 1–4 and jump to
+Step 5, running only the unchecked sub-skills in order. If no progress file
+exists, continue to Step 1. Follow the protocol's step execution policy.
 
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first sub-skill checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Steps 1–4 entirely and jump directly to Step 5, running only the
-   unchecked sub-skills in order.
-
-**If it does not exist:** continue to Step 1 as normal.
 
 ---
 
@@ -199,7 +184,4 @@ Tailor the summary to only include items for the skills that were run.
 
 ## Cleanup
 
-After the final summary is printed, delete `.bootstrap-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.bootstrap-progress.md` per the progress protocol.

@@ -22,25 +22,11 @@ same dev server and build output as the main app.
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.powerpoint-addin-setup-progress.md` exists
-in the working directory.
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.powerpoint-addin-setup-progress.md`. On resume, skip Steps 1–2 and jump
+to the first unchecked step. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Steps 1–2 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
 
 ---
 
@@ -121,7 +107,7 @@ npm install office-addin-dev-certs @types/office-js --save-dev
 
 Check `package.json` first — skip packages already installed.
 
-On success, mark `- [x] install-dependencies` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] install-dependencies`.
 
 ---
 
@@ -157,7 +143,7 @@ npx office-addin-dev-certs install
 refuse to load the add-in with no useful error message. This is the most
 common cause of "my add-in won't load" during initial setup.
 
-On success, mark `- [x] install-dev-cert` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] install-dev-cert`.
 
 ---
 
@@ -181,7 +167,7 @@ ui/
         App.tsx           ← your content surface UI (placeholder)
 ```
 
-On success, mark `- [x] create-directory-structure` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] create-directory-structure`.
 
 ---
 
@@ -209,7 +195,7 @@ If step 1 Q6 = Task pane only:
 
 Write to `ui/addin/manifest.xml`.
 
-On success, mark `- [x] write-manifest` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] write-manifest`.
 
 ---
 
@@ -226,7 +212,7 @@ On success, mark `- [x] write-manifest` in `.powerpoint-addin-setup-progress.md`
 **Critical:** `office.js` must be loaded from Microsoft's CDN in each HTML
 file. Do not bundle it — bundling breaks the add-in runtime.
 
-On success, mark `- [x] write-html-entry-points` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] write-html-entry-points`.
 
 ---
 
@@ -253,7 +239,7 @@ On success, mark `- [x] write-html-entry-points` in `.powerpoint-addin-setup-pro
 **Critical:** Always use `Office.onReady()` — never call `createRoot` before
 it fires. `document.settings` and all Office APIs are unavailable until then.
 
-On success, mark `- [x] write-react-entry-points` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] write-react-entry-points`.
 
 ---
 
@@ -272,7 +258,7 @@ If the project already has a `vite.config.ts` (step 1 Q9 = Yes):
 - Merge the add-in entry points into the existing `rollupOptions.input`.
 - Do not replace the file — add only what's missing.
 
-On success, mark `- [x] update-vite-config` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] update-vite-config`.
 
 ---
 
@@ -291,7 +277,7 @@ Add to `tsconfig.json` (or `tsconfig.app.json`) in the `compilerOptions.types` a
 If `types` doesn't exist yet, add it. This gives you the `Office` global
 without needing an explicit import in every file.
 
-On success, mark `- [x] add-typescript-types` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] add-typescript-types`.
 
 ---
 
@@ -335,7 +321,7 @@ wait "$VITE_PID"
 and relaunched to pick up changes. A simple window close is not enough —
 this is a PowerPoint quirk, not a bug in the sync.
 
-On success, mark `- [x] wire-wef-sync` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] wire-wef-sync`.
 
 ---
 
@@ -371,7 +357,7 @@ re-run (Step 0 will resume from this step).**
 4. If using the content surface: inserting it via the add-in shows "Content surface loaded."
 5. `npm run build` compiles without errors (both entry points included in output).
 
-On success, mark `- [x] verify` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] verify`.
 
 ---
 
@@ -425,7 +411,4 @@ Next steps:
 
 ## Cleanup
 
-After the final summary is printed, delete `.powerpoint-addin-setup-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.powerpoint-addin-setup-progress.md` per the progress protocol.

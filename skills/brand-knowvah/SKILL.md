@@ -2,7 +2,7 @@
 name: brand-knowvah
 description: Apply the Knowvah "Warm Studio" visual identity to a *.knowvah.com project — either a React/Vite app (CSS tokens, ThemeContext, sidebar layout, App.tsx skeleton) or a VitePress documentation site (colours, JetBrains Mono, logo, favicon, social card, OS contrast preference, all sourced from the published @knowvah/theme package).
 user-invocable: true
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep
+allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch
 disable-model-invocation: true
 ---
 
@@ -28,25 +28,11 @@ docs site, run it once the VitePress site builds.
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.brand-knowvah-progress.md` exists
-in the working directory.
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.brand-knowvah-progress.md`. On resume, skip Steps 1–2 and jump
+to the first unchecked step. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Steps 1–2 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
 
 ---
 
@@ -140,7 +126,7 @@ npm install react-i18next i18next   # if i18n-setup was run
 npm install posthog-js              # if analytics-setup was run
 ```
 
-On success, mark `- [x] install-dependencies` in `.brand-knowvah-progress.md`.
+Mark `- [x] install-dependencies`.
 
 ---
 
@@ -155,7 +141,7 @@ The font is JetBrains Mono, loaded from Google Fonts in `index.html`. Do not
 add a `font-family` declaration to the CSS — Tailwind's base reset handles
 font inheritance from `body`.
 
-On success, mark `- [x] copy-index-css` in `.brand-knowvah-progress.md`.
+Mark `- [x] copy-index-css`.
 
 ---
 
@@ -169,7 +155,7 @@ Copy from `ui/index.html`. Adapt:
 - If **compliance-setup was NOT run**: remove the entire `<script>` block
   containing the Termly embed.
 
-On success, mark `- [x] write-index-html` in `.brand-knowvah-progress.md`.
+Mark `- [x] write-index-html`.
 
 ---
 
@@ -180,7 +166,7 @@ Copy from `ui/constants_storage.ts`. Adapt:
 - Update the `LANG` value prefix to match this app's name if different from
   `knowvah`. E.g. `'myapp_lang'`.
 
-On success, mark `- [x] write-storage-ts` in `.brand-knowvah-progress.md`.
+Mark `- [x] write-storage-ts`.
 
 ---
 
@@ -198,7 +184,7 @@ app's actual page structure (from step 1 Q6):
   ITEM: (id: string) => `/items/${id}` as const,
   ```
 
-On success, mark `- [x] write-routes-ts` in `.brand-knowvah-progress.md`.
+Mark `- [x] write-routes-ts`.
 
 ---
 
@@ -216,7 +202,7 @@ Copy from `ui/ThemeContext.tsx`.
   ```
   Also remove the `import { useAuth } from './AuthContext';` line.
 
-On success, mark `- [x] write-theme-context` in `.brand-knowvah-progress.md`.
+Mark `- [x] write-theme-context`.
 
 ---
 
@@ -224,7 +210,7 @@ On success, mark `- [x] write-theme-context` in `.brand-knowvah-progress.md`.
 
 Copy from `ui/TopBar.tsx`. No changes needed.
 
-On success, mark `- [x] write-topbar` in `.brand-knowvah-progress.md`.
+Mark `- [x] write-topbar`.
 
 ---
 
@@ -237,7 +223,7 @@ Copy from `ui/Layout.tsx`. Adapt:
 - Update i18n namespace references if 'auth' and 'common' are named
   differently in this project.
 
-On success, mark `- [x] write-layout` in `.brand-knowvah-progress.md`.
+Mark `- [x] write-layout`.
 
 ---
 
@@ -257,7 +243,7 @@ Copy from `ui/Sidebar.tsx`. Adapt:
    type casts on `user.credits_available`, `user.is_admin`, `user.profile_url`
    to match the actual user type.
 
-On success, mark `- [x] write-sidebar` in `.brand-knowvah-progress.md`.
+Mark `- [x] write-sidebar`.
 
 ---
 
@@ -266,7 +252,7 @@ On success, mark `- [x] write-sidebar` in `.brand-knowvah-progress.md`.
 Copy `knowvah_logo.svg` from this skill's template directory to
 `ui/public/knowvah_logo.svg` in the new project.
 
-On success, mark `- [x] copy-logo` in `.brand-knowvah-progress.md`.
+Mark `- [x] copy-logo`.
 
 ---
 
@@ -293,7 +279,7 @@ Copy from `ui/App.tsx`. Adapt:
    a credits model) instead of casting `user` in `App.tsx`/`Sidebar.tsx` —
    the templates below already assume this.
 
-On success, mark `- [x] write-app-tsx` in `.brand-knowvah-progress.md`.
+Mark `- [x] write-app-tsx`.
 
 ---
 
@@ -320,7 +306,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 );
 ```
 
-On success, mark `- [x] wire-main-tsx` in `.brand-knowvah-progress.md`.
+Mark `- [x] wire-main-tsx`.
 
 ---
 
@@ -330,7 +316,7 @@ Ensure `tailwind.config.ts` (or `vite.config.ts` Tailwind plugin) includes
 the `ui/src/**` glob. No custom theme extension is needed — the design system
 runs entirely through CSS custom properties referenced as `bg-[var(--bg)]` etc.
 
-On success, mark `- [x] configure-tailwind` in `.brand-knowvah-progress.md`.
+Mark `- [x] configure-tailwind`.
 
 ---
 
@@ -376,7 +362,7 @@ If i18n-setup was run, add the sidebar and footer translation keys to the
 Run `npm run i18n:translate` (if the translate script exists) to populate the
 other 17 locales.
 
-On success, mark `- [x] add-i18n-keys` in `.brand-knowvah-progress.md`.
+Mark `- [x] add-i18n-keys`.
 
 ---
 
@@ -394,7 +380,7 @@ re-run (Step 0 will resume from this step).**
 4. Resize to mobile — sidebar should be hidden, hamburger button visible.
 5. Click the hamburger — drawer should slide in with overlay.
 
-On success, mark `- [x] verify` in `.brand-knowvah-progress.md`.
+Mark `- [x] verify`.
 
 ---
 
@@ -492,7 +478,4 @@ Remaining manual steps:
 
 ## Cleanup
 
-After the final summary is printed, delete `.brand-knowvah-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.brand-knowvah-progress.md` per the progress protocol.

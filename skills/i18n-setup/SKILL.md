@@ -15,25 +15,11 @@ Scaffold i18n infrastructure into this project. Templates live at
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.i18n-setup-progress.md` exists
-in the working directory.
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.i18n-setup-progress.md`. On resume, skip Steps 1–2 and jump
+to the first unchecked step. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Steps 1–2 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
 
 ---
 
@@ -106,7 +92,7 @@ npm install --save-dev @anthropic-ai/sdk@0.127.0 tsx@4.23.15
 
 `@anthropic-ai/sdk` and `tsx` are dev-only — used only by the translate script.
 
-On success, mark `- [x] install-dependencies` in `.i18n-setup-progress.md`.
+Mark `- [x] install-dependencies`.
 
 ---
 
@@ -127,7 +113,7 @@ For each namespace the user specified in Step 1, create an empty starter file in
 `~/.claude/skills/i18n-setup/locales/en_common.json` for the minimal shape, then
 adapt it — add at minimum a `loading` key so the audit script has something to verify.
 
-On success, mark `- [x] locale-file-structure` in `.i18n-setup-progress.md`.
+Mark `- [x] locale-file-structure`.
 
 ---
 
@@ -151,7 +137,7 @@ Adapt and write to `ui/src/i18n/index.ts`:
   cookie name check to match the project's session cookie name.
 - Adapt the `STORAGE_KEYS.LANG` import path to match where storage constants live.
 
-On success, mark `- [x] core-i18n-module` in `.i18n-setup-progress.md`.
+Mark `- [x] core-i18n-module`.
 
 ---
 
@@ -163,7 +149,7 @@ Read `~/.claude/skills/i18n-setup/src/i18n_manifest.ts` → write to
 Read `~/.claude/skills/i18n-setup/src/i18n_dynamic_keys.ts` → write to
 `ui/src/i18n/dynamic-keys.ts`. No changes needed.
 
-On success, mark `- [x] manifest-and-dynamic-keys` in `.i18n-setup-progress.md`.
+Mark `- [x] manifest-and-dynamic-keys`.
 
 ---
 
@@ -177,7 +163,7 @@ Adapt the import paths (`../i18n`, `../constants/storage`) to match the project.
 If the project uses a different design system (no CSS variables like `var(--border)`),
 update the inline styles to match.
 
-On success, mark `- [x] language-switcher` in `.i18n-setup-progress.md`.
+Mark `- [x] language-switcher`.
 
 ---
 
@@ -206,7 +192,7 @@ Add to `ui/package.json` scripts:
 "i18n:check-namespaces": "tsx scripts/check-namespaces.ts"
 ```
 
-On success, mark `- [x] scripts` in `.i18n-setup-progress.md`.
+Mark `- [x] scripts`.
 
 ---
 
@@ -238,7 +224,7 @@ in the `/api/me` response so the frontend can restore the user's saved language 
 next visit. In `ui/src/i18n/index.ts`, update the initialisation to prefer the
 server value over the localStorage value when available.
 
-On success, mark `- [x] backend-language-route` in `.i18n-setup-progress.md`.
+Mark `- [x] backend-language-route`.
 (Skip this mark if server-side persistence is no — the step was intentionally skipped.)
 
 ---
@@ -267,7 +253,7 @@ Validate the locale against `SUPPORTED_LANGUAGES` (Step 4/5's isomorphic
 module), not an ad-hoc check, so the test and the route share one source of
 truth.
 
-On success, mark `- [x] language-route-test` in `.i18n-setup-progress.md`.
+Mark `- [x] language-route-test`.
 (Skip this mark if server-side persistence is no — the step was intentionally skipped.)
 
 ---
@@ -282,7 +268,7 @@ import './i18n'; // side-effect import — must run before any component renders
 
 This ensures i18next is initialised before the React tree mounts.
 
-On success, mark `- [x] wire-into-app` in `.i18n-setup-progress.md`.
+Mark `- [x] wire-into-app`.
 
 ---
 
@@ -298,7 +284,7 @@ If `ANTHROPIC_API_KEY` is not available right now, skip this step and note that
 the user should run it before shipping. The audit script will fail until translations
 exist for all locales, so add a note that CI will be red until then.
 
-On success, mark `- [x] generate-translations` in `.i18n-setup-progress.md`.
+Mark `- [x] generate-translations`.
 (If the step was skipped due to missing API key, leave it `[ ]` so it can be
 resumed later.)
 
@@ -368,7 +354,4 @@ Report:
 
 ## Cleanup
 
-After the final summary is printed, delete `.i18n-setup-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.i18n-setup-progress.md` per the progress protocol.

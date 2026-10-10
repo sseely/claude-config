@@ -3,7 +3,7 @@ name: compliance-setup
 description: Scaffold GDPR + CRA compliance features into a Cloudflare Workers + Neon + React/Vite project. Covers consent gate, data export, account deletion/restore, user feedback (star rating), SBOM request/delivery, Termly policy pages, Canny feedback widget, and CI jobs (SBOM generation + i18n audit).
 user-invocable: true
 disable-model-invocation: true
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep
+allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch
 ---
 
 Model routing: Sonnet for implementation steps; WebFetch verification steps need no routing.
@@ -15,25 +15,11 @@ Scaffold full GDPR + CRA compliance features into this project. Templates live a
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.compliance-setup-progress.md` exists
-in the working directory.
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.compliance-setup-progress.md`. On resume, skip Step 1 and jump
+to the first unchecked step. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Steps 1–2 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
 
 ---
 
@@ -106,7 +92,7 @@ attributes the templates use:
 If an embed snippet, endpoint, or parameter name has changed, update the templated
 values before relying on them.
 
-On success, mark `- [x] verify-external-docs` in `.compliance-setup-progress.md`.
+Mark `- [x] verify-external-docs`.
 
 ---
 
@@ -134,7 +120,7 @@ the correct prefix. Do not modify the SQL — it is already idempotent.
 If these columns/tables already exist in `src/db/schema.sql`, skip the corresponding
 migration and note it.
 
-On success, mark `- [x] migrations` in `.compliance-setup-progress.md`.
+Mark `- [x] migrations`.
 
 ---
 
@@ -215,7 +201,7 @@ WHERE deleted_at IS NOT NULL
 
 Also delete the R2 backup object for each expired user before removing the row.
 
-On success, mark `- [x] backend-routes` in `.compliance-setup-progress.md`.
+Mark `- [x] backend-routes`.
 
 ---
 
@@ -319,7 +305,7 @@ bucket_name = "your-user-backups-bucket"
 Also add the `consent_required` flag to the `/api/me` response — return
 `consent_required: user.terms_accepted_at === null` alongside the existing user fields.
 
-On success, mark `- [x] frontend-components` in `.compliance-setup-progress.md`.
+Mark `- [x] frontend-components`.
 
 ---
 
@@ -337,7 +323,7 @@ Read `~/.claude/skills/compliance-setup/i18n/en_auth_consent.json` and
      encoding style (some store non-ASCII as `\uXXXX`) and match it.
 3. Do not overwrite existing keys — only add the missing ones.
 
-On success, mark `- [x] i18n-keys` in `.compliance-setup-progress.md`.
+Mark `- [x] i18n-keys`.
 
 ---
 
@@ -358,7 +344,7 @@ For the i18n-audit job:
 - Confirm `npm run i18n:check` exists in `ui/package.json`. If it doesn't, note
   this to the user and skip that job — they'll need to add the script first.
 
-On success, mark `- [x] ci-jobs` in `.compliance-setup-progress.md`.
+Mark `- [x] ci-jobs`.
 
 ---
 
@@ -379,7 +365,7 @@ Using testing-setup's Vitest helpers (`test/helpers/db.ts` — `truncateAll`,
   most recent request.
 - **Consent gate test**: call a data endpoint without consent cookie — assert the appropriate gate response.
 
-On success, mark `- [x] write-tests` in `.compliance-setup-progress.md`.
+Mark `- [x] write-tests`.
 
 ## Step 7 — Verify
 
@@ -400,7 +386,7 @@ and re-run (Step 0 will resume from this step).**
    - What env vars / secrets need to be set before the feature is live
    - Whether the i18n:check script is missing (action required)
 
-On success, mark `- [x] verify` in `.compliance-setup-progress.md`.
+Mark `- [x] verify`.
 
 ---
 
@@ -422,7 +408,4 @@ On success, mark `- [x] verify` in `.compliance-setup-progress.md`.
 
 ## Cleanup
 
-After the final summary is printed, delete `.compliance-setup-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.compliance-setup-progress.md` per the progress protocol.

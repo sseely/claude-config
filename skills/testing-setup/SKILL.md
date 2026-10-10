@@ -21,25 +21,11 @@ GitHub Actions CI workflow.
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.testing-setup-progress.md` exists
-in the working directory.
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.testing-setup-progress.md`. On resume, skip Steps 1–2 and jump
+to the first unchecked step. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Steps 1–2 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
 
 ---
 
@@ -161,7 +147,7 @@ installed, that is the predecessor package — replace it with
 `@cloudflare/vitest-plugin` (`npm uninstall @cloudflare/vitest-pool-workers`)
 rather than installing both.
 
-On success, mark `- [x] install-dependencies` in `.testing-setup-progress.md`.
+Mark `- [x] install-dependencies`.
 
 ---
 
@@ -189,7 +175,7 @@ adapting:
   this provides the ambient `cloudflare:test` module types that the
   `env` / `SELF` imports in test files resolve against.
 
-On success, mark `- [x] vitest-config` in `.testing-setup-progress.md`.
+Mark `- [x] vitest-config`.
 
 ---
 
@@ -205,7 +191,7 @@ Write `test/globalSetup.ts` from `test/globalSetup.ts`, adapting:
 - Update the schema file path if it's not at `src/db/schema.sql`.
 - Update the migrations directory path if it's not `src/db/migrations`.
 
-On success, mark `- [x] global-test-setup` in `.testing-setup-progress.md`.
+Mark `- [x] global-test-setup`.
 
 ---
 
@@ -227,7 +213,7 @@ Write `test/helpers/db.ts` from `test/helpers/db.ts`, adapting:
   has not been run.
 - Add any additional fixture builders needed for the project's domain entities.
 
-On success, mark `- [x] test-helpers` in `.testing-setup-progress.md`.
+Mark `- [x] test-helpers`.
 
 ---
 
@@ -252,7 +238,7 @@ together. Leave the defaults as-is unless a collision is reported.
 If a `docker-compose.yml` already exists, merge the new services into it
 rather than replacing the file.
 
-On success, mark `- [x] docker-compose` in `.testing-setup-progress.md`.
+Mark `- [x] docker-compose`.
 
 ---
 
@@ -270,7 +256,7 @@ adapting:
 If an `eslint.config.*` file already exists, merge the rules rather than
 replacing the file.
 
-On success, mark `- [x] eslint` in `.testing-setup-progress.md`.
+Mark `- [x] eslint`.
 
 ---
 
@@ -309,7 +295,7 @@ npx lint-staged
 }
 ```
 
-On success, mark `- [x] prettier-and-husky` in `.testing-setup-progress.md`.
+Mark `- [x] prettier-and-husky`.
 
 ---
 
@@ -334,7 +320,7 @@ ADAPT:
 - If the project already has a `test` script, check whether it should be
   replaced or extended.
 
-On success, mark `- [x] package-json-scripts` in `.testing-setup-progress.md`.
+Mark `- [x] package-json-scripts`.
 
 ---
 
@@ -352,7 +338,7 @@ Write `.github/workflows/ci.yml` from `github/ci.yml`, adapting:
   - `working-directory` to the Python service path.
   - The pytest command if the test file names differ.
 
-On success, mark `- [x] github-actions-ci` in `.testing-setup-progress.md`.
+Mark `- [x] github-actions-ci`.
 
 ---
 
@@ -383,7 +369,7 @@ ADAPT: update the route if `/health` is named differently. If the project
 has no health endpoint, write a simple test that verifies the Worker starts
 (e.g. `GET /` returns any response).
 
-On success, mark `- [x] bootstrap-test-file` in `.testing-setup-progress.md`.
+Mark `- [x] bootstrap-test-file`.
 
 ---
 
@@ -431,7 +417,4 @@ Next steps:
 
 ## Cleanup
 
-After the final summary is printed, delete `.testing-setup-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.testing-setup-progress.md` per the progress protocol.
