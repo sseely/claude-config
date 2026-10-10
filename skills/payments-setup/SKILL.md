@@ -89,11 +89,12 @@ collected_inputs: true
 ## Step 2 — Install the Stripe SDK
 
 ```bash
-npm install stripe@22.6.2
+npm install stripe@23.0.0
 ```
 
 Verify the installed version and update `STRIPE_API_VERSION` in constants
-to match (check `node_modules/stripe/package.json` → `"apiVersion"`).
+to match the package's pinned API version (`ApiVersion` in
+`node_modules/stripe/cjs/apiVersion.js`; `2026-09-30.endive` for 23.0.0).
 
 ---
 
@@ -104,8 +105,11 @@ WebFetch the current Stripe docs and check the shapes the templates depend on:
 
 - Checkout Sessions create params and the `success_url`/`cancel_url` behavior
   — https://docs.stripe.com/api/checkout/sessions/create
-- The `checkout.session.completed` event payload the webhook parses
-  — https://docs.stripe.com/api/events/types#event_types-checkout.session.completed
+- The `checkout.session.completed` / `async_payment_succeeded` /
+  `async_payment_failed` payloads and `payment_status` the webhook branches on
+  — https://docs.stripe.com/checkout/fulfillment
+- Idempotency-key semantics (`idempotencyKey` on Checkout Session create)
+  — https://docs.stripe.com/api/idempotent_requests
 - The pinned `STRIPE_API_VERSION` is still current/supported
   — https://docs.stripe.com/api/versioning
 
@@ -362,7 +366,11 @@ npx wrangler secret put ADMIN_SECRET   # ADAPT: skip if not using /admin/coupons
 
 In the Stripe Dashboard → Developers → Webhooks, add an endpoint:
 - URL: `https://yourdomain.com/stripe/webhook`
-- Events to listen for: `checkout.session.completed`
+- Events to listen for: `checkout.session.completed`,
+  `checkout.session.async_payment_succeeded`,
+  `checkout.session.async_payment_failed` — all three are required: delayed
+  payment methods complete the session `unpaid` and grant credits only on
+  `async_payment_succeeded`. An endpoint missing it never credits them.
 
 Copy the webhook signing secret and set it as `STRIPE_WEBHOOK_SECRET`.
 
@@ -376,16 +384,33 @@ STRIPE_BASE_URL=http://localhost:12111 npx wrangler dev
 
 ## Step 15b — Write tests
 
+Requires testing-setup's foundation phase (`test/helpers/db.ts`). If it does
+not exist, skip this step, leave `write-tests` unchecked, and say so in the
+summary.
+
+If the project's tests need a pre-seeded pack, copy
+`~/.claude/skills/testing-setup/test/helpers/fixtures_payments.ts`
+(`createSessionPack`) to `test/helpers/fixtures_payments.ts` (optional).
+
 Write `src/routes/payments.test.ts` from `backend/routes_payments.test.ts` and
 `src/routes/coupons.test.ts` from `backend/routes_coupons.test.ts`, using
 testing-setup's Vitest helpers (`test/helpers/db.ts`). Adapt import paths the
 same way you adapted the route files themselves in Steps 8–9.
 
 `routes_payments.test.ts` covers, at minimum:
-- **Happy-path test**: simulate a `checkout.session.completed` webhook —
-  assert `session_packs` row created.
+- **Happy-path test**: simulate a `checkout.session.completed` webhook with
+  `payment_status: 'paid'` — assert `session_packs` row created.
+- **Unpaid completion**: `checkout.session.completed` with
+  `payment_status: 'unpaid'` — assert 200 and no row.
+- **Async success**: `checkout.session.async_payment_succeeded` delivered
+  twice — assert exactly one row.
+- **Async failure**: `checkout.session.async_payment_failed` — assert no row
+  and a `warn` log.
 - **Idempotency test**: send the same webhook event twice — assert only one
   `session_packs` row exists (ON CONFLICT DO NOTHING).
+- **Buy idempotency**: two `handleBuyPack` calls with the same
+  `Idempotency-Key` pass the same `idempotencyKey` to Stripe; different keys
+  pass different ones.
 - **Auth rejection test**: call a payment endpoint without a session —
   assert 401.
 - **Tampered signature test**: send the webhook with a missing or invalid
@@ -429,6 +454,8 @@ same way you adapted the route files themselves in Steps 8–9.
 
 **Key failure modes:**
 - Stripe webhook delivery fails → packs never activated; detected by webhook error rate in Stripe dashboard; mitigation: check webhook endpoint health, verify signing secret
+- Delayed payment (bank debit) completes `unpaid` → no credit until `async_payment_succeeded`; if that payment then fails (`async_payment_failed`, logged `warn`), no credit is ever granted — by design; detected by an `awaiting async payment` log with no later `checkout credits granted` for the same `stripe_session_id`; mitigation: confirm the endpoint subscribes to both async events, replay from the Stripe dashboard (idempotent)
+- Stripe API slow/unavailable on `/api/buy` → 502 after a 10 s timeout and 2 SDK retries (same idempotency key); detected by checkout creation error rate; mitigation: check Stripe status, retry is safe
 - Duplicate webhook → double-activation; detected by duplicate session_packs rows; mitigation: ON CONFLICT DO NOTHING already implemented — check idempotency key scope
 - DB write fails after Stripe charge → user charged but no pack; detected by mismatched Stripe payments vs session_packs count; mitigation: replay webhook from Stripe dashboard
 
@@ -444,7 +471,8 @@ After completing all steps, output:
 ## payments-setup complete
 
 Pack pricing: <list packs with sessions and prices>
-Stripe webhook: POST /stripe/webhook (checkout.session.completed)
+Stripe webhook: POST /stripe/webhook (checkout.session.completed,
+  checkout.session.async_payment_succeeded, checkout.session.async_payment_failed)
 Routes added:
   POST   /api/buy
   POST   /stripe/webhook
@@ -457,7 +485,8 @@ Frontend pages: BuyPacksSection, RedeemCouponSection, AdminCouponsPage, CouponDe
 
 Next steps:
 - Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET via wrangler secret put
-- Register webhook endpoint in Stripe Dashboard for checkout.session.completed
+- Register webhook endpoint in Stripe Dashboard for the three
+  checkout.session.* events above
 - Set ADMIN_SECRET if using the server-to-server coupon endpoint
 ```
 
