@@ -130,6 +130,11 @@ Read each template and write to `src/routes/`. If the project already has an
 `src/routes/me.ts`, merge the handlers from `routes_me.ts` into it rather than
 creating a separate file.
 
+The route, audit, and cron templates import `createLogger`/`requestLogger`
+from `../logger`. Write `src/logger.ts` from
+`~/.claude/skills/_shared/templates/logger.ts` unless it already exists (never
+overwrite; keep an old `log()` export as a thin wrapper if other code uses it).
+
 ### 3a. Me routes (consent, export, delete, restore)
 
 Read `~/.claude/skills/compliance-setup/backend/routes_me.ts` and apply:

@@ -10,7 +10,9 @@ import { Env, User } from '../types';
 import {
   STRIPE_API_VERSION, STRIPE_TIMEOUT_MS, STRIPE_MAX_NETWORK_RETRIES, IDEMPOTENCY_WINDOW_MS,
 } from '../constants';
-import { log } from '../logger';
+import { createLogger, requestLogger, type Logger } from '../logger';
+
+const logger = createLogger('payments');
 
 // ADAPT: update prices and session counts
 const PACKS = {
@@ -198,13 +200,15 @@ async function verifyWebhookEvent(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const isSignatureError = msg.toLowerCase().includes('signature');
-    log('error', isSignatureError ? 'Signature validation failed' : 'Webhook error', { error: msg });
+    requestLogger(logger, request).error(
+      isSignatureError ? 'Signature validation failed' : 'Webhook error', { error: msg }
+    );
     return new Response('Webhook error', { status: isSignatureError ? 400 : 500 });
   }
 }
 
 async function handleCheckoutEvent(
-  env: Env, eventType: CheckoutEventType, session: Stripe.Checkout.Session
+  env: Env, eventType: CheckoutEventType, session: Stripe.Checkout.Session, log: Logger
 ): Promise<Response> {
   const pack = session.metadata?.pack as PackKey;
   const userId = session.metadata?.user_id;
@@ -213,18 +217,18 @@ async function handleCheckoutEvent(
     payment_status: session.payment_status,
   };
   if (eventType === ASYNC_PAYMENT_FAILED) {
-    log('warn', 'checkout async payment failed', { ...fields, granted: false });
+    log.warn('checkout async payment failed', { ...fields, granted: false });
     return Response.json({ received: true });
   }
   if (eventType === CHECKOUT_COMPLETED && session.payment_status !== 'paid') {
-    log('info', 'checkout completed, awaiting async payment', { ...fields, granted: false });
+    log.info('checkout completed, awaiting async payment', { ...fields, granted: false });
     return Response.json({ received: true });
   }
   if (!PACKS[pack] || !userId) {
     return new Response('Missing metadata', { status: 400 });
   }
   await grantCredits(env, { sessionId: session.id, userId, pack });
-  log('info', 'checkout credits granted', { ...fields, granted: true });
+  log.info('checkout credits granted', { ...fields, granted: true });
   return Response.json({ received: true });
 }
 
@@ -244,7 +248,9 @@ export async function handleStripeWebhook(
     case CHECKOUT_COMPLETED:
     case ASYNC_PAYMENT_SUCCEEDED:
     case ASYNC_PAYMENT_FAILED:
-      return handleCheckoutEvent(env, event.type, event.data.object as Stripe.Checkout.Session);
+      return handleCheckoutEvent(
+        env, event.type, event.data.object as Stripe.Checkout.Session, requestLogger(logger, request)
+      );
     default:
       return Response.json({ received: true });
   }

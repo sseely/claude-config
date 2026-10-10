@@ -8,7 +8,9 @@ import { Env } from '../types';
 import { requireAuth } from '../middleware/auth';
 import { VALID_PACK_SIZES, MAX_COUPON_COUNT } from '../constants';
 import { generateCouponCode } from '../utils/code-generation';
-import { log } from '../logger';
+import { createLogger, requestLogger } from '../logger';
+
+const logger = createLogger('payments');
 
 const COUPON_EXPIRY_DAYS = 14; // ADAPT: change default coupon lifetime
 const COUPON_CODE_RETRY_ATTEMPTS = 5;
@@ -117,7 +119,7 @@ export async function handleCreateCoupons(request: Request, env: Env): Promise<R
       [code, pack_size, max_uses, email ?? null]
     );
 
-    log('info', 'coupon created', { code, pack_size, max_uses, email: email ?? null });
+    requestLogger(logger, request).info('coupon created', { code, pack_size, max_uses, has_email: email != null });
 
     return Response.json(inserted[0], { status: 201 });
   } finally {
@@ -240,7 +242,9 @@ export async function handleIssueCoupons(request: Request, env: Env): Promise<Re
       [code, pack_size, max_uses, email ?? null, defaultExpiry]
     );
 
-    log('info', 'coupon issued', { code, pack_size, max_uses, email: email ?? null, issuedBy: user.id });
+    requestLogger(logger, request).info('coupon issued', {
+      code, pack_size, max_uses, has_email: email != null, issuedBy: user.id,
+    });
 
     return Response.json(inserted[0], { status: 201 });
   } finally {
@@ -339,7 +343,7 @@ export async function handleRedeemCoupon(
 
       await db.query('COMMIT');
 
-      log('info', 'coupon redeemed', { code, userId: user.id, packSize: coupon.pack_size });
+      requestLogger(logger, request).info('coupon redeemed', { code, userId: user.id, packSize: coupon.pack_size });
 
       return Response.json({
         redeemed:        true,

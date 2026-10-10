@@ -10,7 +10,9 @@
 
 import { createDbClient } from '../db/client';
 import { Env } from '../types';
-import { log } from '../logger';
+import { createLogger } from '../logger';
+
+const logger = createLogger('compliance');
 
 type DbClient = Awaited<ReturnType<typeof createDbClient>>;
 
@@ -74,7 +76,7 @@ export async function processPendingSbomRequests(env: Env): Promise<void> {
     await markSbomDelivered(db, delivered);
     await markSbomFailed(db, failed);
 
-    log('info', 'sbom cron tick complete', {
+    logger.info('sbom cron tick complete', {
       total: pending.length,
       delivered: delivered.length,
       failed: failed.length,
@@ -118,7 +120,7 @@ function recordSbomFailure(requestId: string, err: unknown, failed: string[]): v
     (err instanceof SendGridDeliveryError && err.status < 500);
 
   if (terminal) {
-    log('error', 'sbom delivery failed permanently', { requestId, error });
+    logger.error('sbom delivery failed permanently', { requestId, error });
     failed.push(requestId);
     return;
   }
@@ -127,7 +129,7 @@ function recordSbomFailure(requestId: string, err: unknown, failed: string[]): v
   // entries, check SendGrid status; this path retries indefinitely on
   // 5xx/network errors. Runbook: see this skill's Operational Readiness
   // section in SKILL.md.
-  log('warn', 'sbom delivery failed transiently, retrying next tick', { requestId, error });
+  logger.warn('sbom delivery failed transiently, retrying next tick', { requestId, error });
 }
 
 async function markSbomDelivered(db: DbClient, delivered: DeliveredSbomRequest[]): Promise<void> {

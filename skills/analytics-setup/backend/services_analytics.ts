@@ -7,6 +7,9 @@
 
 import { Env } from '../types';
 import { POSTHOG_TIMEOUT_MS } from '../shared/constants_analytics';
+import { createLogger } from '../logger';
+
+const logger = createLogger('analytics');
 
 // Per posthog.com/docs/api/capture — the documented path for a single event.
 // (/batch/ is the separate documented path for multiple events.)
@@ -61,12 +64,14 @@ export function captureEvent(
   })
     .then((res) => {
       if (!res.ok) {
-        console.warn('[posthog]', event, `HTTP ${res.status}`);
+        logger.warn('posthog capture failed', { event, status: res.status });
       }
     })
     .catch((err) => {
       // Log but never throw — analytics must not affect request reliability
-      console.warn('[posthog]', event, err instanceof Error ? err.message : String(err));
+      logger.warn('posthog capture failed', {
+        event, error: err instanceof Error ? err.message : String(err),
+      });
     });
 
   // waitUntil keeps the fetch alive after the response is sent.

@@ -110,7 +110,6 @@ Template files:
 - `backend/utils_oauth.ts`
 - `backend/middleware_auth.ts`
 - `backend/routes_auth.ts`
-- `backend/logger.ts`
 - `backend/routes_auth.test.ts`
 - `backend/middleware_auth.test.ts`
 - `frontend/OAuthProviderIcons.tsx`
@@ -168,9 +167,10 @@ Merge `backend/types_auth.ts` into `src/types.ts` (or create it):
 Write `src/utils/oauth.ts` from `backend/utils_oauth.ts`. No provider-specific
 adaptation needed — the utilities are provider-agnostic.
 
-Write `src/logger.ts` from `backend/logger.ts` (or merge into it if the
-project already has a logger) — `middleware/auth.ts` and `routes/auth.ts`
-both import from it. Update `SERVICE_NAME` to the project's service name.
+Write `src/logger.ts` from `~/.claude/skills/_shared/templates/logger.ts`
+unless it already exists (never overwrite; keep an old `log()` export as a
+thin wrapper if other code uses it). `middleware/auth.ts` and `routes/auth.ts`
+import `createLogger`/`requestLogger` from it.
 
 ---
 

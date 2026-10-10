@@ -14,6 +14,11 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
   } as Env;
 }
 
+/** Parsed JSON line from the first console.warn call (the shared logger's output). */
+function warnLine(): Record<string, unknown> {
+  return JSON.parse(vi.mocked(console.warn).mock.calls[0]![0] as string);
+}
+
 describe('captureEvent', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -59,18 +64,20 @@ describe('captureEvent', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
 
     captureEvent(makeEnv(), 'user-1', 'test_event', true);
-    await vi.waitFor(() =>
-      expect(console.warn).toHaveBeenCalledWith('[posthog]', 'test_event', 'HTTP 500')
-    );
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalledTimes(1));
+    expect(warnLine()).toMatchObject({
+      level: 'warn', service: 'analytics', event: 'test_event', status: 500,
+    });
   });
 
   it('warns with the error message on a network-level rejection', async () => {
     fetchMock.mockRejectedValue(new Error('network down'));
 
     captureEvent(makeEnv(), 'user-1', 'test_event', true);
-    await vi.waitFor(() =>
-      expect(console.warn).toHaveBeenCalledWith('[posthog]', 'test_event', 'network down')
-    );
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalledTimes(1));
+    expect(warnLine()).toMatchObject({
+      level: 'warn', service: 'analytics', event: 'test_event', error: 'network down',
+    });
   });
 
   it('aborts a hung fetch after POSTHOG_TIMEOUT_MS and does not throw', async () => {

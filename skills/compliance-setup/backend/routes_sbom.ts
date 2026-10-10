@@ -1,7 +1,9 @@
 import { createDbClient } from '../db/client';
 import { Env, User } from '../types';
 import { logAuditEvent, AuditAction } from '../services/audit';
-import { log } from '../logger';
+import { createLogger, requestLogger, type Logger } from '../logger';
+
+const logger = createLogger('compliance');
 
 const SBOM_REQUEST_THROTTLE_DAYS = 30;
 const USER_ID_LOG_PREFIX_LENGTH = 8;
@@ -35,10 +37,10 @@ async function insertRequest(
   return rows[0];
 }
 
-function rateLimitedResponse(recent: RecentSbomRequest, userId: string): Response {
+function rateLimitedResponse(recent: RecentSbomRequest, userId: string, log: Logger): Response {
   const nextAvailable = new Date(recent.requested_at);
   nextAvailable.setDate(nextAvailable.getDate() + SBOM_REQUEST_THROTTLE_DAYS);
-  log('warn', 'sbom rate limited', { user_id: userId.slice(0, USER_ID_LOG_PREFIX_LENGTH) });
+  log.warn('sbom rate limited', { user_id: userId.slice(0, USER_ID_LOG_PREFIX_LENGTH) });
   return Response.json(
     { error: 'Rate limited', next_available_at: nextAvailable.toISOString() },
     { status: 429 }
@@ -53,13 +55,14 @@ function rateLimitedResponse(recent: RecentSbomRequest, userId: string): Respons
 async function createRequestLocked(
   db: DbClient,
   userId: string,
-  ipAddress: string | undefined
+  ipAddress: string | undefined,
+  log: Logger
 ): Promise<Response | CreatedSbomRequest> {
   await db.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
   const recent = await findRecentRequest(db, userId);
   if (recent) {
     await db.query('ROLLBACK');
-    return rateLimitedResponse(recent, userId);
+    return rateLimitedResponse(recent, userId, log);
   }
   const created = await insertRequest(db, userId, ipAddress);
   await db.query('COMMIT');
@@ -69,14 +72,15 @@ async function createRequestLocked(
 async function createRequestInTransaction(
   db: DbClient,
   userId: string,
-  ipAddress: string | undefined
+  ipAddress: string | undefined,
+  log: Logger
 ): Promise<Response | CreatedSbomRequest> {
   await db.query('BEGIN');
   try {
-    return await createRequestLocked(db, userId, ipAddress);
+    return await createRequestLocked(db, userId, ipAddress, log);
   } catch (err) {
     await db.query('ROLLBACK');
-    log('error', 'sbom request transaction failed', { operation: 'sbom_request', error: String(err) });
+    log.error('sbom request transaction failed', { operation: 'sbom_request', error: String(err) });
     throw err;
   }
 }
@@ -91,7 +95,9 @@ export async function handleRequestSbom(
   const ipAddress = request.headers.get('CF-Connecting-IP') ?? undefined;
   const db = await createDbClient(env);
   try {
-    const result = await createRequestInTransaction(db, user.id, ipAddress);
+    const result = await createRequestInTransaction(
+      db, user.id, ipAddress, requestLogger(logger, request)
+    );
     if (result instanceof Response) return result;
 
     ctx.waitUntil(logAuditEvent(env, ctx, {

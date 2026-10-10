@@ -2,7 +2,9 @@ import { createDbClient } from '../db/client';
 import { Env, User } from '../types';
 import { getSessionUserId } from '../utils/oauth';
 import { COOKIE } from '../constants';
-import { log } from '../logger';
+import { createLogger, requestLogger } from '../logger';
+
+const logger = createLogger('auth');
 
 export function parseCookies(cookieHeader: string): Record<string, string> {
   if (!cookieHeader) return {};
@@ -46,7 +48,7 @@ export async function requireAuth(request: Request, env: Env): Promise<User | nu
       await db.end();
     }
   } catch (err) {
-    log('error', 'requireAuth failed', {
+    requestLogger(logger, request).error('requireAuth failed', {
       err: err instanceof Error ? err.message : String(err),
     });
     return null;

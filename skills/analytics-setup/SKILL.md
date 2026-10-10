@@ -208,7 +208,9 @@ Check `ui/package.json` first; skip if already installed.
 
 If `src/services/analytics.ts` (or equivalent) doesn't exist, write it from
 `backend/services_analytics.ts`. No adaptation needed — the function is
-generic.
+generic. It imports `createLogger` from `../logger`: write `src/logger.ts` from
+`~/.claude/skills/_shared/templates/logger.ts` unless it already exists (never
+overwrite; keep an old `log()` export as a thin wrapper if other code uses it).
 
 Update the `Env` interface (`src/types.ts`) with:
 

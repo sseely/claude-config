@@ -17,7 +17,9 @@ import {
 } from '../utils/oauth';
 import { parseCookies } from '../middleware/auth';
 import { COOKIE, COOKIE_MAX_AGE, OAUTH } from '../constants';
-import { log } from '../logger';
+import { createLogger, requestLogger } from '../logger';
+
+const logger = createLogger('auth');
 
 function safeDecodeURIComponent(value: string): string | null {
   try { return decodeURIComponent(value); } catch { return null; }
@@ -266,10 +268,10 @@ async function stateGatePasses(request: Request, env: Env, provider: Provider, s
   const result = await checkState(state, cookies[COOKIE.OAUTH_STATE], env);
   if (result === 'ok') return true;
   // Never log the state or nonce values.
-  log('warn', 'oauth state rejected', {
+  const log = requestLogger(logger, request);
+  log.warn('oauth state rejected', {
     provider,
     reason: result,
-    trace_id: request.headers.get('cf-ray') ?? undefined,
   });
   return false;
 }
@@ -286,7 +288,7 @@ async function handleOAuthCallback(
   try {
     return clearFlowCookies(await completeOAuthLogin(request, env, provider, code));
   } catch (err) {
-    log('error', 'oauth callback failed', {
+    requestLogger(logger, request).error('oauth callback failed', {
       provider,
       err: err instanceof Error ? err.message : String(err),
     });

@@ -128,7 +128,6 @@ Read all templates in this skill directory before writing any code:
 - `backend/constants_payments.ts`
 - `backend/types_payments.ts`
 - `backend/utils_code_generation.ts`
-- `backend/logger.ts`
 - `backend/routes_payments.ts`
 - `backend/routes_coupons.ts`
 - `backend/routes_payments.test.ts`
@@ -199,9 +198,10 @@ Update the import in `routes_coupons.ts` to match the actual utility path.
 
 ## Step 7b — Logger
 
-Write `src/logger.ts` from `backend/logger.ts` (or merge into it if the
-project already has one, e.g. from `/auth-setup`) — `routes/payments.ts` and
-`routes/coupons.ts` both import from it. Update `SERVICE_NAME` if merging.
+Write `src/logger.ts` from `~/.claude/skills/_shared/templates/logger.ts`
+unless it already exists (e.g. from `/auth-setup`; never overwrite; keep an old
+`log()` export as a thin wrapper if other code uses it). `routes/payments.ts`
+and `routes/coupons.ts` import `createLogger`/`requestLogger` from it.
 
 ---
 

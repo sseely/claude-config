@@ -3,7 +3,9 @@ import { Env, User } from '../types';
 import { logAuditEvent, AuditAction } from '../services/audit';
 import { COOKIE, COOKIE_MAX_AGE } from '../constants';
 import { revokeAllSessions } from '../utils/oauth';
-import { log } from '../logger';
+import { createLogger, requestLogger, type Logger } from '../logger';
+
+const logger = createLogger('compliance');
 
 const ACCOUNT_RECOVERY_WINDOW_DAYS = 30;
 
@@ -139,7 +141,7 @@ export async function handleDeleteAccount(
   }
 
   const payload = await buildExportPayload(user.id, env);
-  await backupUserData(env, user.id, payload);
+  await backupUserData(env, user.id, payload, requestLogger(logger, request));
 
   const recoveryExpiry = new Date(Date.now() + ACCOUNT_RECOVERY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
@@ -167,7 +169,7 @@ export async function handleDeleteAccount(
   try {
     await revokeAllSessions(env, user.id);
   } catch (err) {
-    log('error', 'failed to revoke sessions after account deletion', {
+    requestLogger(logger, request).error('failed to revoke sessions after account deletion', {
       userId: user.id,
       error: err instanceof Error ? err.message : String(err),
     });
@@ -195,7 +197,8 @@ export async function handleDeleteAccount(
 async function backupUserData(
   env: Env,
   userId: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  log: Logger
 ): Promise<void> {
   if (!env.R2_USER_BACKUPS) return;
   try {
@@ -203,7 +206,7 @@ async function backupUserData(
       httpMetadata: { contentType: 'application/json' },
     });
   } catch (err) {
-    log('error', 'failed to write R2 account backup before deletion', {
+    log.error('failed to write R2 account backup before deletion', {
       userId,
       error: err instanceof Error ? err.message : String(err),
     });
@@ -227,7 +230,7 @@ export async function handleRestoreAccount(
     return Response.json({ error: 'No recovery backup available' }, { status: 409 });
   }
 
-  await deleteUserBackup(env, user.id);
+  await deleteUserBackup(env, user.id, requestLogger(logger, request));
 
   const db = await createDbClient(env);
   try {
@@ -257,12 +260,12 @@ export async function handleRestoreAccount(
 /** Best-effort cleanup of the R2 backup after a successful restore.
  * Failure here must not block the restore (F046) — logged for
  * reconciliation. */
-async function deleteUserBackup(env: Env, userId: string): Promise<void> {
+async function deleteUserBackup(env: Env, userId: string, log: Logger): Promise<void> {
   if (!env.R2_USER_BACKUPS) return;
   try {
     await env.R2_USER_BACKUPS.delete(`user-backups/${userId}.json`);
   } catch (err) {
-    log('error', 'failed to delete R2 account backup after restore', {
+    log.error('failed to delete R2 account backup after restore', {
       userId,
       error: err instanceof Error ? err.message : String(err),
     });
