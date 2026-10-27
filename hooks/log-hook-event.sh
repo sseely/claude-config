@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -uo pipefail
 # log-hook-event.sh <event-name> — generic append-only hook logger.
 #

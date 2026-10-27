@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 # quality-gate.sh — Run project-specific quality checks.
 #

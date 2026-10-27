@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -uo pipefail
 # fm-check.sh FILE [FILE...] — CLI wrapper around hooks/check-frontmatter.py.
 #

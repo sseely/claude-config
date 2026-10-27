@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 # Records the current timestamp when a user prompt is submitted, keyed by
 # session_id so concurrent sessions do not overwrite each other (S-017).

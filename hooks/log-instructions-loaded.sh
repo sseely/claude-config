@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -uo pipefail
 # Code review (2026-09-02): intentional -e omission so the hook never blocks. Revisit if this script gains a failure path that must be surfaced.
 # log-instructions-loaded.sh — InstructionsLoaded hook.

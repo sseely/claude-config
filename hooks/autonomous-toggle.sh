@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 # autonomous-toggle.sh — Enable or disable autonomous permissions
 # for a project.
