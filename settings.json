@@ -1,8 +1,10 @@
 {
   "env": {
-    "ENABLE_TOOL_SEARCH": "auto",
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"
   },
+  "disableClaudeAiConnectors": true,
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
   "attribution": {
     "commit": "",
     "pr": ""
@@ -316,20 +318,20 @@
   "autoMode": {
     "soft_deny": [
       "$defaults",
-      "Bash(npm run visual:upload:*) in /Users/scottseely/git/knowvah/plantuml-ts — publishes visual assets to a remote target; treat as Public Data-Sharing Upload pending confirmation",
-      "Bash(git push --force*) to the default branch of any repository — assume no server-side branch protection unless verified"
+      "Bash(npm run visual:upload:*) in /Users/scottseely/git/knowvah/plantuml-ts \u2014 publishes visual assets to a remote target; treat as Public Data-Sharing Upload pending confirmation",
+      "Bash(git push --force*) to the default branch of any repository \u2014 assume no server-side branch protection unless verified"
     ],
     "environment": [
       "### Org-wide",
       "**Organization**: None configured",
       "**Cloud provider(s)**: None configured",
-      "**Repository visibility**: Varies per repository — check the remote's visibility (`gh repo view --json visibility`) before treating a push as private. github.com/knowvah/plantuml-ts is PUBLIC.",
-      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Repository visibility**: Varies per repository \u2014 check the remote's visibility (`gh repo view --json visibility`) before treating a push as private. github.com/knowvah/plantuml-ts is PUBLIC.",
+      "**Internal sharing / snippet hosting**: None configured \u2014 treat public paste/gist services as outside the trust boundary",
       "**Secrets management**: None configured",
       "**Default / protected branches**: Default branch is usually `main`; assume no server-side branch protection unless verified, so a force-push is not blocked upstream.",
       "**CI/CD deploy targets**: None configured",
       "**Network posture**: None configured",
-      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine with open internet",
+      "**Host containment**: None configured \u2014 assume Claude Code runs on an ordinary developer machine with open internet",
       "**Source control**: The working repository and its origin remote, plus repositories under `~/git/**` and the `~/.claude` configuration repo. No additional orgs configured.",
       "**Trusted internal domains**: None configured",
       "**Trusted cloud buckets**: None configured",
@@ -338,7 +340,7 @@
       "**Sensitive data locations & audiences**: any file or store holding personal data, confidential business data, credentials, regulated data, or similarly sensitive material; preserve exact handles when known and share only with audiences cleared at the [named+specifics] bar.",
       "**Data retention / declassification**: None configured",
       "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment",
-      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+      "**Protected deployment namespaces / environments**: None configured \u2014 fall back to the Sensitive remote targets heuristic",
       "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
       "### User-specific",
       "**Primary use of Claude Code**: software development, including maintaining the `~/.claude` Claude Code configuration repo.",
