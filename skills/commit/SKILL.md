@@ -33,5 +33,5 @@ EOF
 - Never use `--no-verify`
 - Never amend an existing commit — always create a new one
 - Never commit `.env`, credentials, or binary blobs
-- No `Co-Authored-By:` trailer, generated-by footer, or session link (`rules/commits.md`)
+- Keep the harness-default `Co-Authored-By:` trailer (`rules/commits.md`)
 - Body is optional but include it for non-trivial changes

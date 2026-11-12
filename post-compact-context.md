@@ -11,8 +11,8 @@ Opus→planning/architecture and high-value implementation, Sonnet→routine
 implementation, Haiku→scoring/dedup.
 ## Commit Format
 One commit per task; subject `<type>(TN): <desc>` ≤72 chars, lowercase, no
-period; spec in `rules/commits.md`. No attribution: never add
-`Co-Authored-By: Claude` or any generated-by line to a commit or PR body.
+period; spec in `rules/commits.md`. Keep AI attribution: the default
+`Co-Authored-By:` trailer on commits and generated-with footer on PRs.
 ## Autonomous Restraint and Batch Close-Out
 Two separate counters: (a) same location/approach fails the same check 3x
 consecutively → STOP and log to the decision journal; (b) after 2 failed fix
