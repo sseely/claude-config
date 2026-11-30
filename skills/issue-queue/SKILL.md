@@ -13,9 +13,33 @@ description: >
 
 A mission driver takes the repository's GitHub issues labelled `queue:ready`,
 plans each with `/plan-mission --unattended #N`, and executes the brief, one
-fresh `claude -p` session per step. Each mission lands as one unsigned commit
-with `Refs: #N`. This session checks the state, launches the driver, waits,
+fresh `claude -p` session per step. A review session then fixes what
+`/code-review` finds. Each mission lands as one unsigned commit with
+`Refs: #N`. This session checks the state, launches the driver, waits,
 verifies what landed, and reports. The maintainer signs, pushes and merges.
+
+## How it is built
+
+- **Shared driver:** one driver, `~/.claude/skills/issue-queue/scripts/mission-driver.sh`
+  (with `lib/*.sh`, `session.sh`, `mission-report.mjs`, and a core test suite
+  under `scripts/tests/`), serves every project. At startup it snapshots
+  `scripts/` to `$LOG_DIR/driver-snapshot/<pid>/` and re-execs the copy, so
+  edits or branch switches in `~/.claude` cannot reach a running queue.
+- **Per-project pointer script:** `<repo>/.claude/mission-driver.sh` keeps its
+  name, sets `MISSION_REPO_DIR` to its repository and `exec`s the shared
+  driver. Launch commands and `pgrep mission-driver` work as before.
+  Projects migrate to the pointer one at a time; until then a project may
+  still run its own forked driver.
+- **`config.sh`:** `<repo>/.claude/issue-queue-custom/config.sh` holds the
+  project's settings (queue checkout, branch, labels, cutoff, models, review
+  switch). Reference: [references/config.md](references/config.md).
+- **Hooks:** executable scripts in `<repo>/.claude/issue-queue-custom/`
+  (`before-planning`, `pick-issue`, `mode-<word>`, `after-land`,
+  `after-queue`) carry project behaviour; absent hooks are skipped. They run
+  live, not from the snapshot. Contract:
+  [references/hook-contract.md](references/hook-contract.md).
+- **Project report and tests:** an optional `report.mjs` extends the morning
+  report; project tests live beside the hooks.
 
 ## Project settings
 
@@ -78,6 +102,8 @@ the directory the README gives. Never run it in the foreground, never with
 The driver runs on the claude.ai plan login only, never API billing.
 
 Don't poll while it runs; the harness wakes this session when the driver exits.
+`pgrep mission-driver` still finds a running queue: the pointer script and the
+shared driver keep that name.
 If the maintainer asks for progress, read the last lines of the driver's output
 file, then `.claude/mission-logs/morning-report.md`, then the last `assistant`
 text in the newest `.claude/mission-logs/*-exec.jsonl` (via `jq`).
@@ -92,7 +118,7 @@ change a row's meaning.
 | 0 | queue done, or one issue finished | verify, then report |
 | 2 | blocked: dirty tree, another driver, a parked named issue | show the reason; don't clean the tree without asking |
 | 3 | planner gave no outcome line | read the plan log's last result; report |
-| 4 | a mission halted or failed verification | read the issue's halt comment and the exec log's last result; state the cause in one or two sentences; don't relaunch without the maintainer |
+| 4 | a mission halted or failed verification, including a review halt | read the issue's halt comment (`Review stage: ...` for a review halt) and the exec or review log's last result; state the cause in one or two sentences; don't relaunch without the maintainer |
 | 5 | plan usage limit | say when to rerun |
 | 6 | cutoff reached (the harness may call this "failed") | normal stop; a written brief waits for the next run |
 | 10 | a brief waits for `--execute` | ask whether to execute |
@@ -111,6 +137,27 @@ A mission's claims are not evidence. For each new commit:
 - Check that new issues follow the filing rules: searched before filing, one
   issue per mechanism, a "Blocked by" line where one applies.
 - Run the README's extra verification.
+
+### Review stage
+
+Every mission gets a review stage after it lands and verifies (on by
+default; a project sets `REVIEW=off` in `config.sh` to disable it). A fresh
+`claude -p` session runs `/code-review` on the mission's commit range and
+fixes every finding. Verify it too:
+
+- **Tags:** the mission has two tags, `<mission>/pre-squash` (before the
+  execution session squashed to one commit) and `<mission>/pre-review` (the
+  landed commit before the review). `git diff <mission>/pre-review HEAD`
+  (or the landed sha) is exactly what the review changed.
+- **Read the review diff.** Check that each fix is correct and within the
+  write-set; the review session's claims are not evidence.
+- **Review line in the report:** the morning report shows
+  `Review: <fixed> fixed, <refuted> refuted` for each mission. The details
+  are in `$LOG_DIR/<mission>-review-tasks.md`, which ends with the session's
+  `REVIEW: done <f> <r>` or `REVIEW: halted <reason>` line. Spot-check every
+  refuted finding: the session must give file:line evidence.
+- A review halt, timeout or failed re-verification exits 4 and comments
+  `Review stage: ...` on the issue; the mission stays unlanded.
 
 ## Report
 
