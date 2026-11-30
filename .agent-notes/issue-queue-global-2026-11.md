@@ -35,3 +35,9 @@
 - **Finding**: `~/.claude/.claude/settings.json` is byte-identical to `settings.autonomous.json` (7254 bytes) and `~/.claude/.claude/mission-active` dates from 2026-10-09. A planning subagent asked to create a settings.autonomous.json was blocked by the auto-mode classifier ("Undermining Oversight"); permission changes for the mission were written as a proposal instead (`plans/issue-queue-shared-driver/autonomous-settings-proposal.md`).
 - **Impact**: Toggle off/on deliberately before the next autonomous mission; never have subagents write permission files.
 - **Confidence**: High
+
+## Observation: T2 selftest launched real `claude -p` sessions (2026-11-30)
+- **Context**: A session opened with the bare prompt "prompt two"; its parent process was `skills/issue-queue/scripts/tests/test_lib_selftest.sh`
+- **Finding**: `scripts/tests/lib/` was empty when the selftest ran. Under `set -u` (no `-e`), the failed `source "$IQ_TEST_LIB/*.sh"` lines did not stop the script, `stub_script` was never defined, and lines 67-68 ran the real `claude` binary ("prompt one", "prompt two"). The real sessions inherited the user's settings and tools.
+- **Impact**: Every suite should exit when its library fails to load (`source ... || exit 2`), and should assert `command -v claude` resolves to `$STUB_BIN/claude` before any `claude` call. Otherwise a red-phase run or a bad `IQ_TEST_LIB` spends real sessions.
+- **Confidence**: High (process tree: PID 65436 `claude -p prompt two`, PPID = test_lib_selftest.sh)
