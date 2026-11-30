@@ -49,6 +49,13 @@ Evaluate:
    autonomous template but absent from global `settings.json`.
 4. **WebSearch syntax**: Is `"WebSearch"` vs `"WebSearch(*)"`
    consistent? Which form does Claude Code actually require?
+   **File-tool rules**: flag every `Write(<path>)`, `MultiEdit(<path>)`
+   or `NotebookEdit(<path>)` rule (allow or deny). Path rules for writes
+   must be `Edit(<path>)`, which covers every built-in file-writing tool;
+   the others never match a path, so a deny there protects nothing
+   (code.claude.com/docs/en/permissions). Also flag a single-slash
+   `/Users/...` path: a single `/` is relative to the settings file;
+   absolute paths start with `//`.
 5. **MCP gaps**: What MCP servers would replace current `gh`, `curl`,
    or filesystem shell calls with structured, type-safe equivalents?
 6. **Hook quality**: For each hook — `set -euo pipefail`? Platform

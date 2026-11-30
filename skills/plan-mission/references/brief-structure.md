@@ -94,6 +94,10 @@ overview docs.
      those `Bash()` patterns
    - If the project doesn't need web access, drop `WebSearch`
      and `WebFetch`
+   - File paths go in `Edit(<path>)` and `Read(<path>)` rules only.
+     `Edit` covers every built-in tool that writes files; a
+     `Write(<path>)` rule never matches, so as a deny it protects
+     nothing. Absolute paths start with `//`, home paths with `~/`.
    Write to `.claude/settings.autonomous.json` (NOT the active
    settings.json — the user toggles it on via
    `~/.claude/hooks/autonomous-toggle.sh`).
