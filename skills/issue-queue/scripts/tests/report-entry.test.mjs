@@ -172,6 +172,53 @@ test('report lists rulings and planned issues from gh', () => {
   assert.match(report, /Briefs written, not finished:\*\*\n- #4 planned one/);
 });
 
+const RULINGS_JSON = JSON.stringify([
+  { number: 3, title: 'ruling me', labels: [{ name: 'needs-ruling' }] },
+  { number: 5, title: 'combined', labels: [{ name: 'needs-ruling' }, { name: 'queue:umbrella' }] },
+]);
+
+/** A fixture whose gh stub answers the labelled rulings query with JSON when asked for labels, else plain lines. */
+function rulingsFixture(exportLine) {
+  const fx = fixture();
+  mkdirSync(join(fx.custom, 'scripts'), { recursive: true });
+  writeFileSync(join(fx.custom, 'scripts', 'report.mjs'), `${exportLine}\n`);
+  writeFileSync(join(fx.bin, 'gh'), [
+    '#!/bin/sh', 'case "$*" in', `*labels*) echo '${RULINGS_JSON}';;`,
+    '*needs-ruling*) printf "#3 ruling me\\n#5 combined\\n";;', 'esac', '',
+  ].join('\n'), { mode: 0o755 });
+  return fx;
+}
+
+test('rulingsExcludeLabels leaves out needs-ruling issues carrying an excluded label', () => {
+  const report = run(rulingsFixture("export const rulingsExcludeLabels = ['queue:umbrella'];"));
+  assert.match(report, /Rulings waiting on you:\*\*\n- #3 ruling me\n/);
+  assert.doesNotMatch(report, /#5 combined/);
+});
+
+test('without rulingsExcludeLabels every needs-ruling issue is listed', () => {
+  const report = run(rulingsFixture('export const writePrBody = false;'));
+  assert.match(report, /Rulings waiting on you:\*\*\n- #3 ruling me\n- #5 combined/);
+});
+
+test('an empty or invalid rulingsExcludeLabels is ignored', () => {
+  for (const line of ['export const rulingsExcludeLabels = [];', 'export const rulingsExcludeLabels = "queue:umbrella";',
+    'export const rulingsExcludeLabels = [1];']) {
+    assert.match(run(rulingsFixture(line)), /- #3 ruling me\n- #5 combined/);
+  }
+});
+
+test('a failing gh with rulingsExcludeLabels still reads "not checked", never "none"', () => {
+  const fx = rulingsFixture("export const rulingsExcludeLabels = ['queue:umbrella'];");
+  writeFileSync(join(fx.bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  assert.match(run(fx), /Rulings waiting on you:\*\*\n- not checked: gh issue list failed/);
+});
+
+test('unparseable gh output with rulingsExcludeLabels reads "not checked"', () => {
+  const fx = rulingsFixture("export const rulingsExcludeLabels = ['queue:umbrella'];");
+  writeFileSync(join(fx.bin, 'gh'), '#!/bin/sh\necho not-json\n', { mode: 0o755 });
+  assert.match(run(fx), /Rulings waiting on you:\*\*\n- not checked: gh issue list failed/);
+});
+
 test('MISSION_BRANCH selects the diffed branch', () => {
   const fx = fixture('feature/other');
   const report = run(fx, 'done', { MISSION_BRANCH: 'feature/other' });

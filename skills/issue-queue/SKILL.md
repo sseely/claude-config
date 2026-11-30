@@ -40,7 +40,8 @@ verifies what landed, and reports. The maintainer signs, pushes and merges.
   Contract, runbook, rollback and stop procedure:
   [references/hook-contract.md](references/hook-contract.md).
 - **Project report and tests:** an optional `report.mjs` extends the morning
-  report; project tests live beside the hooks.
+  report (its `rulingsExcludeLabels: string[]` export keeps issues with those labels out of
+  "Rulings waiting on you"); project tests live beside the hooks.
 
 ## Project settings
 

@@ -117,7 +117,7 @@ function writeAtomic(file, text) {
 }
 
 const driverLine = () => `${env('IQ_CLAUDE_SHA') ?? UNKNOWN}, snapshot ${env('IQ_DRIVER_DIR') ?? UNKNOWN}`;
-const labelled = (label) => issuesLabelled(label) ?? [GH_FAILED];
+const labelled = (label, exclude) => issuesLabelled(label, exclude) ?? [GH_FAILED];
 
 /** The unpushed mission shas; throws when git cannot list them (an empty list would read as "nothing"). */
 function unpushed(branch) {
@@ -139,7 +139,7 @@ async function build(out, status, branch) {
     halted: running ? [] : haltedMissions(lines(git('for-each-ref', '--format=%(refname)', BASE_REF_PREFIX))),
     pr: project.writePrBody ? writePr(out, branch) : undefined,
     missions: found.map((f) => f.mission),
-    rulings: labelled(RULING_LABEL),
+    rulings: labelled(RULING_LABEL, project.rulingsExcludeLabels),
     planned: labelled(PLANNED_LABEL),
     refuted: found.flatMap((f) => (f.review?.refuted ?? []).map((r) => `${f.brief}: ${r}`)),
     extraOpen: project.openSections({ git, gh, issuesLabelled }),

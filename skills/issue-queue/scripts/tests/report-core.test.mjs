@@ -213,6 +213,13 @@ test('projectOf drops mistyped exports and strips g/y from generatedFile', () =>
   assert.deepEqual(projectOf({}).missionSections({}), []);
 });
 
+test('projectOf keeps a string-array rulingsExcludeLabels and drops anything else', () => {
+  assert.deepEqual(projectOf({ rulingsExcludeLabels: ['a'] }).rulingsExcludeLabels, ['a']);
+  assert.equal(projectOf({ rulingsExcludeLabels: 'a' }).rulingsExcludeLabels, undefined);
+  assert.equal(projectOf({ rulingsExcludeLabels: [1] }).rulingsExcludeLabels, undefined);
+  assert.equal(projectOf({}).rulingsExcludeLabels, undefined);
+});
+
 test('projectOf turns a throwing or malformed section export into one failure section', () => {
   const p = projectOf({
     missionSections: () => { throw new Error('boom'); },

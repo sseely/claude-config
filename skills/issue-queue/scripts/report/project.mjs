@@ -47,6 +47,7 @@ export function projectOf(mod, loadError) {
     signingPrelude: isStringArray(mod.signingPrelude) ? mod.signingPrelude : undefined,
     extraSignCommands: isStringArray(mod.extraSignCommands) ? mod.extraSignCommands : undefined,
     writePrBody: mod.writePrBody === true,
+    rulingsExcludeLabels: isStringArray(mod.rulingsExcludeLabels) ? mod.rulingsExcludeLabels : undefined,
     missionSections: (ctx) => sectionsFrom(mod.missionSections, 'missionSections', ctx),
     openSections: (ctx) => [
       ...(loadError ? [failedSection('report.mjs did not load', loadError)] : []),

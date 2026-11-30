@@ -35,11 +35,34 @@ export function jsonAt(sha, path) {
   }
 }
 
-/** `#N title` lines of open issues carrying a label; undefined when gh fails (never a false "none"). */
-export function issuesLabelled(label) {
+const issueLine = (issue) => `#${issue.number} ${issue.title}`;
+
+/** Issues from `gh issue list --json number,title,labels`, or undefined on a gh failure or bad JSON. */
+function listWithLabels(label) {
   const out = gh('issue', 'list', '--label', label, '--state', 'open', '--limit', ISSUE_LIMIT,
-    '--json', 'number,title', '--jq', '.[] | "#\\(.number) \\(.title)"');
-  return out === undefined ? undefined : lines(out);
+    '--json', 'number,title,labels');
+  if (out === undefined) return undefined;
+  try {
+    const issues = JSON.parse(out);
+    return Array.isArray(issues) ? issues : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * `#N title` lines of open issues carrying a label; undefined when gh fails (never a false "none").
+ * With `excludeLabels`, issues carrying any of those labels are left out (one gh query either way).
+ */
+export function issuesLabelled(label, excludeLabels = []) {
+  if (excludeLabels.length === 0) {
+    const out = gh('issue', 'list', '--label', label, '--state', 'open', '--limit', ISSUE_LIMIT,
+      '--json', 'number,title', '--jq', '.[] | "#\\(.number) \\(.title)"');
+    return out === undefined ? undefined : lines(out);
+  }
+  const issues = listWithLabels(label);
+  const carries = (issue) => (issue.labels ?? []).some((l) => excludeLabels.includes(l?.name));
+  return issues?.filter((issue) => !carries(issue)).map(issueLine);
 }
 
 /** `{status, path}` per file a commit changed (renames keep the new path; paths unquoted). */
