@@ -25,19 +25,19 @@ Model pinning (an absent `model` key means the entry runs at whatever model the 
 | opus | 1 |
 | opusplan | 1 |
 
-### Skills: 23 total
+### Skills: 24 total
 
 Model pinning (same unset semantics as agents above):
 
 | Model | Count |
 |---|---|
-| unset | 23 |
+| unset | 24 |
 
 Permission blast radius (`allowed-tools` pre-approves tools for the invoking turn only — it is a blast-radius signal, never a capability restriction; see FD-1):
 
 | Blast radius | Count |
 |---|---|
-| none | 9 |
+| none | 10 |
 | narrow (1-3) | 1 |
 | moderate (4-7) | 3 |
 | broad (8+) | 10 |
@@ -101,6 +101,7 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 | `skills/fix/SKILL.md` | fix | unset | none | 0 |
 | `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 9 |
 | `skills/i18n-setup/SKILL.md` | i18n-setup | unset | broad (8+) | 8 |
+| `skills/issue-queue/SKILL.md` | issue-queue | unset | none | 0 |
 | `skills/payments-setup/SKILL.md` | payments-setup | unset | broad (8+) | 8 |
 | `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 10 |
 | `skills/powerpoint-addin-setup/SKILL.md` | powerpoint-addin-setup | unset | broad (8+) | 8 |
