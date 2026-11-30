@@ -40,9 +40,13 @@ or hook that verifies it) or **unverified intention** (no check exists yet).
   ≤5 parameters (`rules/code-principles.md`).
 - `rules/` stays under its 2020-line cap — checked by `test $(cat rules/*.md
   | wc -l) -le 2020`.
-- No rule file adds `paths:` frontmatter except `rules/diagrams.md`
-  (piloted T16, green — see `decision-journal.md`) — checked by `test
-  "$(grep -rln '^paths:' rules/)" = "rules/diagrams.md"` (AD-1; a prior
+- No rule file adds `paths:` frontmatter except `rules/api-design.md`,
+  `rules/diagrams.md`, `rules/observability.md`, `rules/retry-idempotency.md`
+  and `rules/string-formatting.md` (diagrams.md piloted T16 green; the other
+  four piloted T16 and T42-era D4 pilot, green — see `decision-journal.md`) —
+  checked by `test "$(grep -rln '^paths:' rules/ | sort | tr '\n' ' ')" =
+  "rules/api-design.md rules/diagrams.md rules/observability.md
+  rules/retry-idempotency.md rules/string-formatting.md "` (AD-1; a prior
   pilot of scoped loading came back RED, predating v2.1.278).
 - `skills/self-improve/SKILL.md` stays within its 150-line / 10,240-byte
   budget — checked by `test $(wc -l < skills/self-improve/SKILL.md) -le 150
@@ -60,10 +64,14 @@ or hook that verifies it) or **unverified intention** (no check exists yet).
   `git diff --name-only` against the declared write-set.
 - `hooks/quality-gate.sh`'s `~/.claude` fleet self-check block
   (rules-line-cap, frontmatter, hook-tests, fleet-inventory-check,
-  fleet-signals-log) — checked by running the script itself. This gate runs
-  only when manually invoked via the pre-approved Bash pattern
-  (`Bash(~/.claude/hooks/quality-gate.sh:*)` in `settings.json`); no event
-  hook, git hook, or CI trigger runs it. Its `hook-tests` sub-gate runs
+  fleet-signals-log) — checked by running the script itself. The gate is
+  invoked manually via the pre-approved Bash pattern
+  (`Bash(~/.claude/hooks/quality-gate.sh:*)` in `settings.json`). The
+  versioned `scripts/git-hooks/pre-commit` (active once the human runs
+  `git config core.hooksPath scripts/git-hooks`) does not call the gate
+  itself: for staged changes under agents/, skills/, hooks/ or rules/ it runs
+  the frontmatter check, the hook and script tests, and the rules line cap
+  directly (D8); no event hook or CI runs the gate. Its `hook-tests` sub-gate runs
   `hooks/test_check_frontmatter.py`, `hooks/test_guard_bash.py`,
   `hooks/test_check_complexity.py`, and `scripts/test_check_references.py`
   directly with `hooks/.venv/bin/python` / `python3` — this is also the

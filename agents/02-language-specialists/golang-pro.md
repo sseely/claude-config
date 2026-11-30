@@ -28,7 +28,6 @@ Return changed files with a one-line summary of what changed; call out any race-
 - `~/.claude/rules/code-principles.md` — SOLID, defensive coding, no magic literals
 - `~/.claude/rules/testing.md` — TDD workflow, 90/90/90 coverage floor
 - `~/.claude/rules/error-handling.md` — throw vs. return, error wrapping conventions
-- `~/.claude/rules/naming-conventions.md` — file/symbol naming conventions
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 

@@ -35,6 +35,12 @@ MUST_BLOCK = [
     "find / -delete",
     r"find ~ -exec rm {} \;",
     'bash -c "rm -rf /"',
+    # S-015: ~/.claude and ~/git themselves, and sudo behind env/time.
+    "rm -rf ~/.claude",
+    "rm -rf ~/git",
+    "rm -rf $HOME/.claude/",
+    "env X=1 sudo ls",
+    "time sudo ls",
 ]
 
 MUST_ALLOW = [
@@ -42,6 +48,8 @@ MUST_ALLOW = [
     "rm -rf ./node_modules",
     "rm -rf ~/git/proj/dist",
     "rm -rf /Users/scottseely/.claude/cache",
+    "rm -rf ~/.claude/cache",
+    "echo sudo",
     "rm -f /tmp/one.txt",
     "rm /tmp/x",
     "rm -rf build",

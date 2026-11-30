@@ -76,7 +76,11 @@ skill does not parse it as a positional argument in Phase 1), validate the
 `JIRA_TICKET` is unset, skip Atlassian validation entirely — do not check
 or report on these 3 secrets.
 
-Store all retrieved values as shell variables for use in Phase 7.
+Each Bash call is a fresh shell, so shell variables do not survive between
+calls. Assemble Phases 2-7 into ONE Bash invocation (a single script block
+built phase by phase), re-fetching each secret from Keychain inside it and
+exporting it there. Never write a secret to disk. Phase 8 runs in separate
+calls and needs only the non-secret values (`SESSION_NAME`, `EXIT_CODE`).
 
 ## Phase 3 — Detect languages in target repo
 
@@ -97,6 +101,12 @@ Check for these files to detect languages (accumulate into `DETECTED_LANGS`):
 | `*.csproj`, `*.sln` | `dotnet` |
 | `go.mod` | `go` |
 | `Cargo.toml` | `rust` |
+
+If Phase 3 created `DETECT_DIR` by cloning (never a user-supplied local
+path), remove it once detection is done:
+```bash
+rm -rf "$DETECT_DIR"
+```
 
 Report detected languages:
 ```
@@ -139,7 +149,13 @@ rm -rf "$PROFILE_DIR"
 mkdir -p "$PROFILE_DIR"
 cp ~/.claude/CLAUDE.md "$PROFILE_DIR/CLAUDE.md"
 cp -R ~/.claude/rules "$PROFILE_DIR/rules"
-cp -R ~/.claude/hooks "$PROFILE_DIR/hooks"
+mkdir -p "$PROFILE_DIR/hooks"
+if command -v rsync >/dev/null 2>&1; then
+  rsync -a --exclude '.venv' --exclude '__pycache__' ~/.claude/hooks/ "$PROFILE_DIR/hooks/"
+else
+  cp -R ~/.claude/hooks/. "$PROFILE_DIR/hooks/"
+  rm -rf "$PROFILE_DIR/hooks/.venv"
+fi
 cp -R ~/.claude/templates "$PROFILE_DIR/templates"
 jq '{hooks: .hooks}' ~/.claude/settings.json > "$PROFILE_DIR/settings.json"
 echo "Staged minimal profile at $PROFILE_DIR"
@@ -189,28 +205,36 @@ Build the optional Atlassian/Jira arguments first. Only include them when
 JIRA_ARGS=()
 if [[ -n "${JIRA_TICKET:-}" ]]; then
   JIRA_ARGS=(
-    -e "ATLASSIAN_API_TOKEN=$ATLASSIAN_API_TOKEN"
-    -e "ATLASSIAN_EMAIL=$ATLASSIAN_EMAIL"
-    -e "ATLASSIAN_BASE_URL=$ATLASSIAN_BASE_URL"
+    -e ATLASSIAN_API_TOKEN
+    -e ATLASSIAN_EMAIL
+    -e ATLASSIAN_BASE_URL
     -e "JIRA_TICKET=$JIRA_TICKET"
   )
 fi
 ```
 
-Print the `docker run` command with secrets redacted (`***`), then
-execute with real values. The command shape:
+Export every secret in the same shell, then pass it to docker by name only
+(`-e NAME`, no value) so the value never appears in `ps` or `docker inspect`
+command lines. Non-secret values may keep `NAME=value`. Print the `docker
+run` command with secrets redacted (`***`), then execute it. The mission may
+run 1-4 hours, longer than the Bash tool's 10-minute cap, so start the
+container detached and await it from a background call. Omit `--rm`: the
+container is removed explicitly after `docker wait` (race-free). The
+command shape:
 
 ```bash
-docker run --rm \
+export GITHUB_ORG_TOKEN ANTHROPIC_API_KEY AWS_ACCESS_KEY_ID \
+  AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
+docker run -d \
   --name "claude-sandbox-run-${SESSION_NAME}" \
   --memory=4g --cpus=2 --cap-drop ALL \
   -e REPO_URL="$REPO_URL" \
   -e TASK_PROMPT="$TASK_PROMPT" \
-  -e GITHUB_ORG_TOKEN="$GITHUB_ORG_TOKEN" \
-  -e ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-}" \
-  -e AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-}" \
-  -e AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}" \
-  -e AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-}" \
+  -e GITHUB_ORG_TOKEN \
+  -e ANTHROPIC_API_KEY \
+  -e AWS_ACCESS_KEY_ID \
+  -e AWS_SECRET_ACCESS_KEY \
+  -e AWS_DEFAULT_REGION \
   "${JIRA_ARGS[@]}" \
   --mount type=bind,source="$PROFILE_DIR",target=/home/sandbox/.claude,readonly \
   --mount type=volume,source="claude-sandbox-${SESSION_NAME}",target=/workspace \
@@ -218,7 +242,16 @@ docker run --rm \
   "claude-sandbox-${SESSION_NAME}"
 ```
 
-Capture the exit code.
+Tell the user the mission may run 1-4 hours. Then run the wait in a separate
+Bash call with `run_in_background`, which yields the exit code on completion:
+
+```bash
+EXIT_CODE=$(docker wait "claude-sandbox-run-${SESSION_NAME}")
+docker rm "claude-sandbox-run-${SESSION_NAME}" >/dev/null
+echo "EXIT_CODE=$EXIT_CODE"
+```
+
+Use `docker logs -f "claude-sandbox-run-${SESSION_NAME}"` for progress.
 
 ## Phase 8 — Report
 
@@ -260,6 +293,7 @@ Based on `EXIT_CODE`:
   before wiring it, since this skill mounts a staged profile directory (not
   `~/.claude/` directly) read-only.
 - Network egress from the container is not restricted by this skill (no
-  allowlist, no network policy). That is deferred to the `egress-allowlist`
-  spike (decisions.md D9/D11), tracked under batch-5's T32 — this is a
-  pointer, not a fix.
+  allowlist, no network policy).
+- The in-container `claude` command is built in `templates/container-entrypoint.sh`,
+  not here: the model comes from the container's settings. To cap spend, add
+  `--max-budget-usd <amount>` (a `claude` CLI flag) to that entrypoint command.

@@ -140,6 +140,8 @@ def _base_type_ok(value: object, t: object) -> bool:
         return isinstance(value, str)
     if t == "boolean":
         return isinstance(value, bool)
+    if t == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
     if t == "array":
         return isinstance(value, list)
     return True

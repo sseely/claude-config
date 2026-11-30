@@ -31,6 +31,8 @@ agent-memory/
 
 # Bytecode from exercising the python quality gate (hooks/check-complexity.py)
 __pycache__/
+.venv/
+.pytest_cache/
 
 # Daemon / background-agent runtime state (contains secrets — control.key,
 # auth/ — and PII in telemetry; must never be committed)
@@ -62,3 +64,7 @@ skills/synced/
 
 .serena/cache/
 .claude/
+
+# Trashed skills (T26 trash-instead-of-delete) and MCP discovery runtime state
+skills/.trash/
+state/

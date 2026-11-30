@@ -25,3 +25,7 @@ export const AnalyticsEvent = {
 } as const;
 
 export type AnalyticsEventName = (typeof AnalyticsEvent)[keyof typeof AnalyticsEvent];
+
+// Abort a PostHog capture fetch after this long so a hung upstream cannot
+// hold the Worker open (error-handling: every external call has a timeout).
+export const POSTHOG_TIMEOUT_MS = 5000;

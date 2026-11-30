@@ -57,9 +57,9 @@ jobs:
         env:
           DATABASE_URL: postgresql://dev:devpass@localhost:5432/myapp  # ADAPT
         run: |
-          psql "$DATABASE_URL" -f src/db/schema.sql
+          psql -v ON_ERROR_STOP=1 "$DATABASE_URL" -f src/db/schema.sql
           for f in $(ls src/db/migrations/*.sql 2>/dev/null | sort); do
-            psql "$DATABASE_URL" -f "$f"
+            psql -v ON_ERROR_STOP=1 "$DATABASE_URL" -f "$f"
           done
 
       - name: Lint
@@ -69,6 +69,10 @@ jobs:
         env:
           DATABASE_URL:    postgresql://dev:devpass@localhost:5432/myapp  # ADAPT
           STRIPE_BASE_URL: http://localhost:12111  # ADAPT: remove if not using Stripe
+          # Coverage thresholds are enforced only when the repo variable
+          # COVERAGE_ENFORCE=1 is set (Settings > Variables). Set it once the
+          # suite reaches the 90% target.
+          COVERAGE_ENFORCE: ${{ vars.COVERAGE_ENFORCE }}
         run: npm run test:coverage
 
   # ---------------------------------------------------------------------------
@@ -129,7 +133,7 @@ jobs:
       - name: Apply schema
         env:
           DATABASE_URL: postgresql://dev:devpass@localhost:5432/myapp  # ADAPT
-        run: psql "$DATABASE_URL" -f src/db/schema.sql
+        run: psql -v ON_ERROR_STOP=1 "$DATABASE_URL" -f src/db/schema.sql
 
       - name: Install Python dependencies
         run: |

@@ -154,8 +154,8 @@ def run_lizard(path: str) -> tuple[int, str, dict[str, dict[str, object]]]:
     return result.returncode, output, found
 
 
-def head_baseline(file_path: str) -> dict[str, dict[str, object]] | None:
-    """Violations in this file at git HEAD, or None if no baseline exists."""
+def _git_show_head(file_path: str) -> str | None:
+    """File content at git HEAD, or None (not a repo / not in HEAD / error)."""
     directory = os.path.dirname(os.path.abspath(file_path))
     try:
         top = subprocess.run(
@@ -170,42 +170,35 @@ def head_baseline(file_path: str) -> dict[str, dict[str, object]] | None:
             ["git", "-C", root, "show", f"HEAD:{rel}"],
             capture_output=True, text=True, timeout=10,
         )
-        if show.returncode != 0:
-            return None  # new/untracked file — everything in it is new
-        ext = os.path.splitext(file_path)[1]
-        tmp = os.path.join(HOOKS_DIR, f".baseline-{os.getpid()}{ext}")
-        try:
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write(show.stdout)
-            _, _, found = run_lizard(tmp)
-            return found
-        finally:
-            if os.path.exists(tmp):
-                os.remove(tmp)
+        return show.stdout if show.returncode == 0 else None
     except Exception:
         return None
+
+
+def head_baseline(file_path: str) -> dict[str, dict[str, object]] | None:
+    """Violations in this file at git HEAD, or None if no baseline exists."""
+    content = _git_show_head(file_path)
+    if content is None:
+        return None  # new/untracked file — everything in it is new
+    ext = os.path.splitext(file_path)[1]
+    tmp = os.path.join(HOOKS_DIR, f".baseline-{os.getpid()}{ext}")
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        _, _, found = run_lizard(tmp)
+        return found
+    except Exception:
+        return None
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def head_line_count(file_path: str) -> int | None:
-    directory = os.path.dirname(os.path.abspath(file_path))
-    try:
-        top = subprocess.run(
-            ["git", "-C", directory, "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=10,
-        )
-        if top.returncode != 0:
-            return None
-        root = top.stdout.strip()
-        rel = os.path.relpath(os.path.abspath(file_path), root)
-        show = subprocess.run(
-            ["git", "-C", root, "show", f"HEAD:{rel}"],
-            capture_output=True, text=True, timeout=10,
-        )
-        if show.returncode != 0:
-            return None
-        return show.stdout.count("\n") + (0 if show.stdout.endswith("\n") else 1)
-    except Exception:
+    content = _git_show_head(file_path)
+    if content is None:
         return None
+    return content.count("\n") + (0 if content.endswith("\n") else 1)
 
 
 try:

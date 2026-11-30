@@ -1,15 +1,12 @@
 // Shared test helpers — imported by all test files.
-// ADAPT: update the TRUNCATE list to match your actual tables, in dependency order
-//        (tables that reference others must come first).
+// Core only: nothing here may import auth- or payments-setup output, so this
+// file compiles before those skills run. Auth/payments fixtures live in
+// fixtures_auth.ts / fixtures_payments.ts (copied by those skills).
 // ADAPT: update createUser to match your users table columns.
 // ADAPT: add additional fixture builders for your domain entities.
 // ADAPT: update DATABASE_URL default to match docker-compose.yml credentials.
-// ADAPT: remove createSessionPack if not using payments-setup.
-// ADAPT: remove createUserWithSession / storeSession import if not using auth-setup.
 
 import { Pool } from 'pg';
-// ADAPT: update import path if oauth utils live elsewhere
-import { storeSession } from '../../src/utils/oauth';
 
 /** Base URL for all test fetch() calls — must match miniflare binding in vitest.config.ts */
 export const BASE_URL = 'http://localhost:8787';
@@ -22,20 +19,27 @@ const pool = new Pool({
 });
 
 /**
- * Truncate all tables in dependency order and restart sequences.
- * Call this in beforeEach to give every test a clean slate.
- * ADAPT: update the table list and order to match your schema.
+ * Tables truncateAll() must leave alone.
+ * ADAPT: add reference/seed tables whose rows tests rely on.
+ */
+export const TRUNCATE_EXCLUDE: readonly string[] = ['schema_migrations'];
+
+/**
+ * Truncate every table in the public schema (except TRUNCATE_EXCLUDE) in one
+ * statement and restart sequences. Tables are discovered from the catalog, so
+ * no hand-maintained list exists. Call in beforeEach for a clean slate.
+ * Identifiers are quoted; names come from pg_tables, not user input.
  */
 export async function truncateAll(): Promise<void> {
-  await pool.query(`
-    TRUNCATE
-      audit_logs,
-      user_feedback,
-      session_packs,
-      coupon_codes,
-      users
-    RESTART IDENTITY CASCADE
-  `);
+  const { rows } = await pool.query<{ tablename: string }>(
+    `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`
+  );
+  const names = rows
+    .map((r) => r.tablename)
+    .filter((name) => !TRUNCATE_EXCLUDE.includes(name));
+  if (names.length === 0) return;
+  const list = names.map((name) => `"${name.replace(/"/g, '""')}"`).join(', ');
+  await pool.query(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
 }
 
 /** Direct SQL query helper — for assertions and setup not covered by fixtures. */
@@ -78,43 +82,4 @@ export async function createUser(
     ]
   );
   return rows[0];
-}
-
-/**
- * Insert a session pack for a user.
- * ADAPT: remove if not using payments-setup.
- */
-export async function createSessionPack(
-  userId: string,
-  sessionsRemaining = 3
-): Promise<{ id: string }> {
-  const { rows } = await pool.query(
-    `INSERT INTO session_packs
-       (user_id, pack_size, amount_cents, sessions_remaining)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id`,
-    [userId, 3, 3700, sessionsRemaining]
-  );
-  return rows[0];
-}
-
-/**
- * Create a user AND store a session in KV, returning the session cookie string.
- * Use this to make authenticated requests in tests.
- * ADAPT: remove if not using auth-setup.
- *
- * @param kvEnv  The env object from the test — contains the KV binding.
- */
-export async function createUserWithSession(
-  // Typed as unknown, not Env, so this test helper has no compile-time
-  // dependency on any specific project's Env shape — callers pass their
-  // project's KV binding object; storeSession's own signature validates
-  // it at the call site.
-  kvEnv: unknown,
-  overrides?: Parameters<typeof createUser>[0]
-): Promise<{ id: string; email: string; cookie: string }> {
-  const user  = await createUser(overrides);
-  const token = crypto.randomUUID();
-  await storeSession(kvEnv as Parameters<typeof storeSession>[0], token, user.id);
-  return { ...user, cookie: `session=${token}` };
 }

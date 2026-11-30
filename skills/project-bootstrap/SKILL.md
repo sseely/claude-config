@@ -2,7 +2,7 @@
 name: project-bootstrap
 description: Meta-skill that layers production concerns (testing, i18n, auth, payments, compliance, analytics) onto an existing Cloudflare Workers + Neon + React/Vite prototype by collecting all inputs upfront and executing the selected sub-skills in dependency order.
 user-invocable: true
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep
+allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, WebSearch
 disable-model-invocation: true
 ---
 
@@ -21,26 +21,11 @@ working prototype and want to add production infrastructure in one swoop.
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.bootstrap-progress.md` exists in
-the working directory.
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.bootstrap-progress.md`. On resume, skip Steps 1–4 and jump to
+Step 5, running only the unchecked sub-skills in order. If no progress file
+exists, continue to Step 1. Follow the protocol's step execution policy.
 
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first sub-skill checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Steps 1–4 entirely and jump directly to Step 5, running only the
-   unchecked sub-skills in order.
-
-**If it does not exist:** continue to Step 1 as normal.
 
 ---
 
@@ -66,7 +51,7 @@ Mark any that appear already applied based on step 1.
 ```
 Which production skills do you want to add?
 
-  [ ] testing-setup     — Vitest + Workers pool, 90/90/90 coverage, ESLint, Prettier, husky, CI workflow
+  [ ] testing-setup     — Vitest + Workers plugin (@cloudflare/vitest-plugin), Istanbul coverage, ESLint, Prettier, husky, CI workflow
   [ ] i18n-setup        — i18next, 18 locales, Claude-powered translate script
   [ ] auth-setup        — OAuth (LinkedIn / Google / Microsoft), KV sessions
   [ ] payments-setup    — Stripe Checkout, session packs, coupon system
@@ -84,7 +69,7 @@ Apply these dependency rules regardless of what the user selected:
 
 | Skill              | Requires                                              |
 |--------------------|-------------------------------------------------------|
-| `testing-setup`    | nothing (but knows about auth/payments/i18n if selected — run last so its answers are correct) |
+| `testing-setup`    | nothing; runs in two phases — foundation first (so later skills' "Write tests" step finds `test/helpers/db.ts`), ci-coverage last (so CI sees the final project state) |
 | `auth-setup`       | nothing                                                |
 | `i18n-setup`       | nothing                                                |
 | `payments-setup`   | `auth-setup` (needs User + sessions)                   |
@@ -100,12 +85,20 @@ already set up in the project, warn:
 Do not silently add it — tell the user and let them confirm.
 
 Execution order when multiple skills are selected:
-1. `i18n-setup` (no dependencies, sets up namespace infra first)
-2. `auth-setup` (users table and session middleware)
-3. `payments-setup` (depends on User)
-4. `compliance-setup` (depends on User, benefits from i18n namespaces)
-5. `analytics-setup` (needs to know which other skills are in place to plan events and consent gating correctly)
-6. `testing-setup` (runs last — its Step 1 asks whether Stripe/KV/i18n are already present to decide `vitest.config.ts`/`docker-compose.yml`/CI bindings, so it must see the final project state)
+1. `testing-setup` (foundation) — vitest config, `globalSetup.ts`,
+   `test/helpers/db.ts`, docker-compose. Runs first so every later skill's
+   "Write tests" step finds `test/helpers/db.ts`.
+2. `i18n-setup` (no dependencies, sets up namespace infra first)
+3. `auth-setup` (users table and session middleware)
+4. `payments-setup` (depends on User)
+5. `compliance-setup` (depends on User, benefits from i18n namespaces)
+6. `analytics-setup` (needs to know which other skills are in place to plan events and consent gating correctly)
+7. `testing-setup` (ci-coverage) — ESLint, Prettier/husky, scripts, CI
+   workflow, bootstrap test, verify. Runs last so the CI workflow sees the
+   final project state (Stripe / KV / i18n present).
+
+If `testing-setup` is not selected, skip items 1 and 7; later skills skip their
+test step with a note (they require `test/helpers/db.ts`).
 
 ---
 
@@ -132,15 +125,18 @@ collected_inputs: true
 <record each collected input as a key: value line>
 
 ## Sub-skills
-- [ ] testing-setup
+- [ ] testing-setup:foundation
 - [ ] i18n-setup
 - [ ] auth-setup
 - [ ] payments-setup
 - [ ] compliance-setup
 - [ ] analytics-setup
+- [ ] testing-setup:ci-coverage
 ```
 
-Include only the sub-skills the user selected (in execution order).
+Include only the sub-skills the user selected, in this exact order — it is the
+execution order from Step 3. The two `testing-setup` entries are present
+together or not at all.
 
 ---
 
@@ -159,6 +155,16 @@ next. For each skill:
 4. On success: update `.bootstrap-progress.md` to mark that sub-skill `[x]`.
 5. Output that skill's summary block before moving to the next.
 
+Sub-skills are invoked with their collected inputs (never re-asked).
+`testing-setup` is invoked twice: once with `foundation` (item 1) and once
+with `ci` (item 7). Each sub-skill follows its own progress protocol;
+`.bootstrap-progress.md` is the authority on which sub-skill runs next. If a
+sub-skill progress file exists (e.g. `.testing-setup-progress.md`) but the
+bootstrap file shows that sub-skill done, delete the sub-skill file and
+continue. The testing-setup progress file legitimately persists between its
+two phases while `testing-setup:foundation` is `[x]` and
+`testing-setup:ci-coverage` is `[ ]`.
+
 Do not interleave steps from different skills.
 
 ---
@@ -171,10 +177,13 @@ After all skills complete, output a consolidated summary:
 ## project-bootstrap complete
 
 Skills applied:
+  ✓ testing-setup     — foundation (vitest config, db helpers, docker-compose)
   ✓ i18n-setup        — 18 locales, translate script, audit script
   ✓ auth-setup        — LinkedIn OAuth, KV sessions
   ✓ payments-setup    — Stripe Checkout, 3 pack sizes, coupon system
   ✓ compliance-setup  — GDPR consent, data export, SBOM, Termly pages
+  ✓ testing-setup     — ci-coverage (ESLint, Prettier/husky, CI; coverage gate
+                        off until repo variable COVERAGE_ENFORCE=1)
 
 Remaining manual steps (all secrets):
   npx wrangler secret put APP_SECRET          # auth-setup
@@ -199,7 +208,4 @@ Tailor the summary to only include items for the skills that were run.
 
 ## Cleanup
 
-After the final summary is printed, delete `.bootstrap-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.bootstrap-progress.md` per the progress protocol.

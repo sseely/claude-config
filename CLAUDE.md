@@ -14,21 +14,11 @@ Before answering questions about code, APIs, or libraries, use tools first:
 - **Recent facts** → WebSearch first; training data may be stale
 - **Uncertain** → state the uncertainty explicitly; don't fill gaps with guesses
 
-Confidence levels — declare these when the accuracy of a claim matters:
-
-- **HIGH**: Verified against a Tier 1-2 source retrieved this run (see
-  `rules/research-sources.md`).
-- **MEDIUM**: Single source, or strong training knowledge — add a caveat
-- **LOW**: Memory only, unverified — say so
-- **UNKNOWN**: Cannot verify — admit it rather than fabricate
+Confidence levels (HIGH/MEDIUM/LOW/UNKNOWN) — declare when accuracy matters; table and tier backing in `~/.claude/rules/research-sources.md`.
 
 ## Rules
 
-All rules live in `~/.claude/rules/` and load automatically; filenames say
-what each covers. The load-bearing five: **code-principles.md** (design +
-hook-enforced complexity limits), **security.md**, **parallelism.md**
-(orchestration), **model-routing.md** (model selection), **diagnosis.md**
-(observed defects).
+All rules live in `~/.claude/rules/` and load automatically; filenames say what each covers.
 
 ## Diagnosis
 
@@ -44,8 +34,6 @@ For multi-part tasks or more than ~2 pages of output:
 
 For features requiring 1-4 hours of autonomous work, use `/plan-mission` to generate a mission brief first.
 
-<!-- Code review (2026-09-02): /claude-api cost-optimize (2.1.247) exists but is unreferenced. Revisit when a cost audit is actually run. -->
-
 ## Agents
 
 - Agents live in `~/.claude/agents/`; invoke via the `Agent` tool with `subagent_type` matching the agent's `name`.
@@ -53,11 +41,11 @@ For features requiring 1-4 hours of autonomous work, use `/plan-mission` to gene
 - Agent descriptions are loaded automatically.
 - Always announce which agent you are invoking and why before calling it.
 - `Workflow` (via the `Workflow` tool) is for multi-step parallel orchestration with deterministic control flow, but is user-opt-in only — never invoke unless the user explicitly requests it or a skill instructs it.
-- `subagent_type: "agent-team"` is available for multi-agent collaboration alongside the Agent tool and Workflow.
+- `subagent_type: "agent-team"` is available for multi-agent collaboration alongside the Agent tool and Workflow; it requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` (not set by default).
 
 ## Multi-Agent Parallelism
 
-See `~/.claude/rules/parallelism.md` for the full 5-point planning procedure.
+See `~/.claude/rules/parallelism.md` for the planning procedure.
 
 ## Session Notes
 
@@ -69,11 +57,4 @@ Conventional Commits, all lines ≤80 chars. Subject `<type>(<scope>): <desc>` �
 
 ## On Compaction
 
-CLAUDE.md is automatically reloaded from disk after compaction —
-it survives verbatim. Instructions lost after compaction were given
-only in conversation, not written to CLAUDE.md.
-
-A `PostCompact` hook injects `~/.claude/post-compact-context.md`,
-which restores 5 sections of condensed `rules/` content: autonomous
-execution recovery, model routing, commit format, autonomous
-restraint, and batch close-out.
+CLAUDE.md reloads from disk after compaction, and `~/.claude/post-compact-context.md` is re-injected by a SessionStart `compact` hook.

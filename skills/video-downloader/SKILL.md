@@ -7,7 +7,12 @@ description: Download YouTube videos with customizable quality and format option
 
 ## Quick Start
 
-The simplest way to download a video:
+Before downloading, tell the user the URL, the destination (`~/Downloads/`),
+and the size (`filesize_approx` from `yt-dlp --dump-json --no-playlist URL`,
+else "unknown"), and wait for a yes. If yt-dlp is missing, ask before passing
+`--install-yt-dlp`; without that flag the script exits 1 with an install hint.
+
+The simplest way to download a video once confirmed:
 
 ```bash
 python scripts/download_video.py "https://www.youtube.com/watch?v=VIDEO_ID"

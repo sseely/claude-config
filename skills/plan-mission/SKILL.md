@@ -6,7 +6,7 @@ description: >
   architecture decisions, and generates a filled-in mission brief.
   Accepts a feature description as $ARGUMENTS.
 disable-model-invocation: false
-allowed-tools: Bash, Read, Grep, Glob, Agent, Write, Edit, TodoWrite
+allowed-tools: Bash, Read, Grep, Glob, Agent, Write, Edit, TodoWrite, WebFetch, WebSearch
 ---
 <!-- Re-run `wc -l skills/plan-mission/SKILL.md` before trusting a line count in this comment; do not hardcode one. -->
 
@@ -21,6 +21,107 @@ or change. May be a single sentence or multiple paragraphs.
 If `$ARGUMENTS` is empty, ask the user to describe what they want
 built.
 
+If `$ARGUMENTS` starts with `--unattended`, follow
+[Unattended mode](#unattended-mode) alongside the phases below.
+
+## Unattended mode
+
+For a run with nobody present, such as under `/loop` or `claude -p`. It
+applies only when `--unattended` is passed: autonomous permissions or a
+looping session never imply it. Every phase still runs in order; this
+section replaces each user confirmation with a recorded decision.
+
+### Selecting the work
+
+The text after the flag is the source:
+
+- `#<N>`: read the issue with `gh issue view <N>`. Its body is the
+  feature description, and a `needs-ruling` label means stop as `blocked`.
+- `next`, resolved in this order:
+  1. An open issue labelled `queue:planned` means stop as `waiting`. A
+     brief written before that mission merges plans against the wrong tree.
+  2. Otherwise take the lowest-numbered open issue labelled `queue:ready`
+     whose every "Blocked by #N" reference is closed or labelled
+     `queue:on-branch`.
+  3. If none qualifies, stop as `done`.
+- Anything else: the feature description, as in interactive mode.
+
+### Working on one branch
+
+`--branch <name>` after the source means missions stack on one long-lived
+branch, which is already checked out. Then:
+
+- Plan against that branch's tip. Phase 8 checks that it is checked out, in
+  place of checking that a feature branch does not exist.
+- The brief creates no other branch and never merges main into it.
+- The brief ends by squashing every commit of the mission into exactly one, on
+  the base sha the executor is given, keeping per-task history under a
+  `<mission>/pre-squash` tag. This replaces any one-commit-per-batch convention.
+- The commit footer says `Refs: #<N>`, not `Closes`: the issue closes when the
+  branch merges.
+
+### Replacing the confirmations
+
+Do not call `AskUserQuestion`, and do not end a turn waiting for an answer.
+
+- **Phase 0:** resume a progress file for the same source, treating
+  unconfirmed analysis as auto-confirmed. A progress file for a different
+  feature means stop as `blocked`.
+- **Phase 1:** with no overview or a stale one, do the lightweight scan.
+- **Phases 2, 4, 5 and 6:** write the output to the progress file marked
+  `auto-confirmed`, then continue.
+- **Phase 3:** take your recommendation. Record it in `decisions.md` under
+  `## Auto-confirmed (unattended)`, with the rejected options and the
+  evidence, so the user can audit it.
+- **Phase 8:** runs unchanged. Exclude the brief just written from the
+  uncommitted-changes check.
+- **Afterwards:** leave the brief uncommitted and do not start executing.
+
+### Stopping instead of deciding
+
+Write no brief when any of these holds.
+
+Stop as `parked` when the whole issue waits on a person. Comment on the issue
+with what you found, delete the progress file so the next issue can start, and
+swap `queue:ready` for `needs-ruling`. A question about only some of the work
+is not a reason to park: plan the rest, and name those parts in the brief.
+
+- The project's own instructions reserve the decision for the maintainer,
+  such as a signed ruling or a new divergence.
+- The change is Irreversible, or breaks a published API or data contract.
+- The source does not say what done means.
+- A Phase 3 decision has no recommendation the retrieved evidence supports.
+
+Stop as `blocked` when the environment is the problem, and keep the progress
+file so a later run can resume.
+
+- The source cannot be read.
+- The Phase 8 baseline is red, or the working tree is dirty. Do not record a
+  red baseline as known.
+- The feature branch already exists, or a `--branch` branch is not checked out.
+
+### Reporting
+
+End the final message with exactly one of these lines:
+
+```
+PLAN-MISSION: ready plans/<name>/README.md
+PLAN-MISSION: parked #<N> <reason>
+PLAN-MISSION: blocked <reason>
+PLAN-MISSION: waiting #<N>
+PLAN-MISSION: done
+```
+
+When the source is an issue:
+
+- **ready:** comment with the brief's path as `plans/<name>/README.md` and the
+  auto-confirmed decisions, then swap `queue:ready` for `queue:planned`. A
+  driver reads that path back from the comment.
+- **blocked:** comment with the reason, and leave the labels.
+
+Under `/loop`, `blocked` and `done` end the loop, while `parked` and `waiting`
+reschedule.
+
 ## Phase 0 — Resume check
 
 **Resume check**: Before doing anything, check `.plan-mission-progress.md`
@@ -28,7 +129,7 @@ in the project root. This mirrors the resume-gate pattern in
 `skills/self-improve/SKILL.md` Phase 0.
 
 If it exists:
-- Read it. It records, for each phase (1 through 7), whether that
+- Read it. It records, for each phase (1 through 8), whether that
   phase's output is `pending`, `in-progress`, or `confirmed` — and for
   phases 2-6 it embeds the confirmed content itself (file table,
   architecture decisions, operational-readiness answers, task
@@ -84,7 +185,11 @@ Look in this order:
 1. `docs/architecture/overview.md`
 2. `architecture/overview.md` (top-level)
 
-If found, read it and skip to Phase 2. If neither exists, tell the user:
+If found, read it, then check staleness: if
+`git log -1 --format=%ct -- <overview path>` is more than 30 days older
+than HEAD's commit time, or `git rev-list --count <last-overview-commit>..HEAD`
+exceeds 50, tell the user and offer the lightweight scan instead;
+otherwise reuse it and skip to Phase 2. If neither exists, tell the user:
 
 > No architecture overview found. Run `/explore` first for the
 > best results, or I can do a lighter-weight scan now.
@@ -176,6 +281,8 @@ Example:
 Present all decisions together and ask the user to approve or
 override each one. These become the "Architecture Decisions
 (pre-made)" section of the brief.
+
+For library, framework, or service choices, verify current versions/behavior against official docs with WebFetch/WebSearch (`rules/research-sources.md` tiers) before recommending; do not decide from training data alone.
 
 When invoking Opus for this phase: "Return only the architecture decisions. Format: numbered ADR list, one sentence
 each for Context / Decision / Consequences. No prose introduction or trailing summary."
@@ -288,6 +395,7 @@ Also propose push-forward conditions (things the AI should decide
 on its own).
 
 Present both lists. Ask: **"Any stop conditions to add or remove?"**
+Wait for the user's explicit confirmation of both lists before Phase 7.
 
 ## Phase 7 — Generate the mission brief and project settings
 
@@ -312,7 +420,9 @@ created under `plans/[feature-name]/`:
 - `.claude/settings.autonomous.json` — tailored from
   `~/.claude/templates/autonomous-settings.json`
 
-Ensure `plans/` and `.claude/` are in `.gitignore`.
+Ensure `plans/` and `.claude/` are in `.gitignore`, unless the project
+already tracks them (`git ls-files plans .claude`): leave tracked paths as
+they are.
 
 ## Phase 8 — Pre-flight check
 
@@ -331,21 +441,27 @@ Before handing off, verify:
 - [ ] Any Irreversible change has explicit user acknowledgement
       recorded in `decisions.md`
 
-Report results. If anything fails, fix it or flag it.
+Report results. If anything fails, fix it or flag it. If the test or lint
+baseline is red: stop, show the failing output, and ask the user to (1) fix
+first, or (2) record it as a known baseline in `decisions.md` with the exact
+failing test names so the executor's gate can tell old from new failures.
+Never proceed silently.
 
-Print the path to the generated brief and tell the user:
+In unattended mode, finish with the [Reporting](#reporting) line instead.
+Otherwise, print the path to the generated brief and tell the user:
 
 > Mission brief ready at `plans/[name]/README.md`.
 > To start autonomous execution:
 > 1. `~/.claude/hooks/autonomous-toggle.sh on .`
 > 2. "Execute the mission brief at plans/[name]/README.md"
 > Recommended execution model: `fable` (long-horizon, native 1M context). Enable with `~/.claude/hooks/autonomous-toggle.sh on`.
-> Note: the interactive planning phases you just went through (Phases 1-6, 8) ran on Opus 5, the session's default `opus` alias — this recommendation covers autonomous mission execution only.
+> Note: the interactive planning phases you just went through (Phases 1-6, 8) ran on this session's `opus` model — this recommendation covers autonomous mission execution only.
 
 ## Rules
 
 - Never skip a user confirmation step. Phases 2, 3, 4, 5, and 6
-  each require explicit user approval.
+  each require explicit user approval. The only exception is an explicit
+  `--unattended` run, which records each decision instead.
 - If the user changes a decision, propagate the change to all
   affected tasks before moving forward.
 - Keep task granularity small: a single task should be completable
@@ -380,22 +496,7 @@ generation:
 | Phase 5 | Task decomposition | Opus + adaptive thinking |
 | Phase 7 | Brief file generation (mechanical writing) | Sonnet |
 
-> **Known tension, retained deliberately.** PerspectiveGap (arXiv:2606.08878,
-> preprint, not peer-reviewed) scores `claude-opus-4-8` at 13.9% on
-> orchestration-prompt composition — the Phase 3 and Phase 5 tasks above.
-> Not worst-in-family: `claude-haiku-4-5` scores 5.7%. But Table 8 does test
-> two Claude 5 models, and both roughly double it — `fable` 31.4%,
-> `claude-sonnet-5` 25.7% — while `claude-opus-4-7` (19.1%) outscores 4.8.
-> Opus 5 itself is untested, which is what `opus` resolves to on v2.1.219+,
-> so the routing stands. Revisit if Opus 5 orchestration data appears.
+Phase 3/5 routing rationale and its open evidence question: see `~/.claude/rules/model-routing.md`.
 
 Request extended thinking for Phase 3 and 5 explicitly:
 "Think through the trade-offs before recommending an approach."
-
-**Brevity constraints for Opus phases** (operational heuristic — see the
-scale-aware brevity section of `~/.claude/rules/prompting-quality.md` for what
-arxiv:2604.00025 does and does not establish; it did not test planning tasks):
-- Phase 3: "Return only the architecture decisions. Format: numbered ADR list, one sentence
-  each for Context / Decision / Consequences. No prose introduction or trailing summary."
-- Phase 5: "Return only the task breakdown. Format: numbered task list with write-set,
-  read-set, and acceptance criteria per task. No prose introduction or trailing summary."

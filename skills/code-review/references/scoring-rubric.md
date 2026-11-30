@@ -1,10 +1,8 @@
 # Confidence Scoring Rubric
 
-Reference for **Step 4 — Confidence scoring** in `skills/code-review/SKILL.md`.
-Relocated here under S2 (progressive disclosure). Give this rubric, the
-filtering rules, the security floor, and the classification criteria
-below to each Sonnet scoring agent verbatim, together with the run's
-**scope kind** (`diff` or `files`) and the finding's originating agent.
+Scoring rubric for Step 4 of `skills/code-review/SKILL.md`; give it verbatim to
+each scoring agent with the run's scope kind and the finding's originating
+agent.
 
 ## Scoring rubric
 

@@ -64,7 +64,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(headless=True) # Always launch chromium in headless mode
     page = browser.new_page()
     page.goto('http://localhost:5173') # Server already running and ready
-    page.wait_for_load_state('networkidle') # CRITICAL: Wait for JS to execute
+    page.wait_for_load_state('networkidle') # Wait for JS to execute: dynamic apps render after load
     # If app has continuous polling, add timeout: wait_for_load_state('networkidle', timeout=5000)
     # ... your automation logic
     browser.close()
@@ -95,6 +95,10 @@ with sync_playwright() as p:
 - Always close the browser when done
 - Use descriptive selectors: `text=`, `role=`, CSS selectors, or IDs
 - Add appropriate waits: `page.wait_for_selector()` or `page.wait_for_timeout()`
+- After each action, assert on concrete DOM text or URL (`expect(...)` or plain `assert`).
+- Save a screenshot and view it (Read the PNG) before claiming success.
+- Before `with_server.py`, check the port is free (`lsof -i :PORT`) and pass its `--timeout`.
+- If the server never becomes ready, stop and report the server log; do not retry.
 
 ## Reference Files
 

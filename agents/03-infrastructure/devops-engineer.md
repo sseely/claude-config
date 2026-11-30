@@ -44,7 +44,6 @@ the CI pipeline's local-equivalent command
 - `~/.claude/rules/testing.md` — 90/90/90 coverage floor, assertion quality
 - `~/.claude/rules/observability.md` — RED metrics, SLO-first design, tracing
 - `~/.claude/rules/security.md` — secrets, DevSecOps scanning integration
-- `~/.claude/rules/environment.md` — env var conventions, startup validation
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 
 Read the referenced rule file before relying on it — subagents do not

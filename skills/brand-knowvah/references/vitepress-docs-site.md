@@ -1,5 +1,20 @@
 ## Docs site path (VitePress)
 
+Progress file: `.brand-knowvah-progress.md` (protocol:
+`~/.claude/skills/_shared/progress-protocol.md`). After Q0 in `SKILL.md`, write
+the progress file (same shape as the React path: repo_root, started, `## Inputs`,
+`## Steps`) with this checklist before doing any further work:
+
+```
+## Steps
+- [ ] d1-registry
+- [ ] d2-ci-auth
+- [ ] d3-brand-assets
+- [ ] d4-theme
+- [ ] d5-config
+- [ ] d6-verify
+```
+
 Everything below was worked out on `dot-atlassian` (confluence.knowvah.com)
 on 2026-09-15 and is what that repo now does. The brand comes from the
 published package, so a colour change in `common/packages/theme` reaches the
@@ -182,3 +197,49 @@ what catch a silent fallback to Inter or the default indigo.
    package-settings step in D2 is not done.
 
 Mark `- [x] d6-verify`.
+
+---
+
+## Operational Readiness
+
+**Docs-site failure modes (D-path):**
+- CI install 403s on the theme tarball with the token present → the package still inherits access from `common`; detected on the first CI run after D2; mitigation: the package-settings step in D2, nothing in the repo
+- CI install fails `ERR_PNPM_MISSING_TARBALL_INTEGRITY` after a version bump → a tarball entry lost its `integrity`; detected by the D1 grep before pushing; mitigation: restore the hash on that line, never regenerate the lockfile
+- Headings silently fall back to sans after a VitePress upgrade → a default-theme class name in `custom.css` was renamed; detected by the D6 font check; mitigation: update the selector list
+
+---
+
+## Summary output
+
+```
+## knowvah-brand complete (docs site)
+
+Site: <title> at <subdomain>.knowvah.com, source <site dir>
+
+@knowvah/theme <version> from GitHub Packages; npmjs @knowvah packages
+pinned as tarballs: <list, or "none">
+
+Files written:
+  .npmrc                                 — @knowvah scope → npm.pkg.github.com
+  package.json                           — theme + fontsource deps, docs:brand script
+  .github/workflows/<each>.yml           — packages: read, registry-url, NODE_AUTH_TOKEN
+  scripts/docs-brand-assets.mjs          — copies the logo out of the package
+  .gitignore                             — the copied logo
+  <site>/.vitepress/theme/index.ts       — theme, font, custom.css imports
+  <site>/.vitepress/theme/custom.css     — mono on headings, nav, sidebar, hero
+  <site>/.vitepress/config.ts            — favicon, theme-color, OG tags, nav logo
+
+Verified: build, head tags, self-hosted font, logo in every locale,
+brand colours in light / dark / prefers-contrast: more.
+
+Remaining manual steps:
+  - Package settings: disable "Inherit access from repository" and grant
+    this repo Read under Manage Actions access (if not already done)
+  - Merge; the docs workflow deploys
+```
+
+---
+
+## Cleanup
+
+Delete `.brand-knowvah-progress.md` per the progress protocol.

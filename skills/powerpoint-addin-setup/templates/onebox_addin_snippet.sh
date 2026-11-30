@@ -9,6 +9,11 @@
 #
 # After syncing, PowerPoint must be fully quit (Cmd+Q) and relaunched
 # to pick up manifest changes. A simple window close is not enough.
+#
+# Windows: no wef sync. Sideload via a shared-folder catalog (File > Options >
+# Trust Center > Trusted Add-in Catalogs, then Home > Add-ins > Advanced >
+# SHARED FOLDER) or `npx office-addin-debugging start <manifest> desktop`.
+# https://learn.microsoft.com/en-us/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins
 
 # Keep PowerPoint manifest up to date during dev
 if [ "$(uname -s)" = "Darwin" ]; then

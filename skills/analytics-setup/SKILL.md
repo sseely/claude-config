@@ -21,31 +21,10 @@ it for review, then implements it.
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.analytics-setup-progress.md` exists
-in the working directory.
-
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs (and the
-   approved event plan, if recorded) — do not re-ask or re-derive them.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Step 1 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
-
-**Step execution policy (applies to Steps 2–14):**
-After completing each step, mark its checkbox `[x]` in
-`.analytics-setup-progress.md`. If a step's verify check fails, stop and report
-the full error — do not continue to the next step. The user resolves the issue
-and resumes (Step 0 picks up from the first unchecked step on the next run).
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.analytics-setup-progress.md`. On resume, skip Step 1 and jump
+to the first unchecked step. Also reuse the approved event plan if one is recorded. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
 ---
 
@@ -92,6 +71,7 @@ collected_inputs: true
 - [ ] backend-service
 - [ ] analytics-event-constants
 - [ ] frontend-context
+- [ ] analytics-bridge
 - [ ] pageviewtracker
 - [ ] wire-app-root
 - [ ] backend-events
@@ -192,8 +172,10 @@ After the plan is approved, read all templates:
 
 - `backend/services_analytics.ts`
 - `frontend/AnalyticsContext.tsx`
+- `frontend/analytics_bridge.ts` (and `analytics_bridge.test.ts`)
 - `frontend/PageViewTracker.tsx`
 - `shared/constants_analytics.ts`
+- `shared/consent_sync.ts` (and `consent_sync.test.ts`)
 
 ---
 
@@ -215,7 +197,7 @@ If the capture endpoint path or payload keys have changed, adapt
 
 ```bash
 # Frontend only — backend uses fetch directly, no SDK needed
-npm install posthog-js@1.434.2
+npm install posthog-js@1.438.7
 ```
 
 Check `ui/package.json` first; skip if already installed.
@@ -226,14 +208,19 @@ Check `ui/package.json` first; skip if already installed.
 
 If `src/services/analytics.ts` (or equivalent) doesn't exist, write it from
 `backend/services_analytics.ts`. No adaptation needed — the function is
-generic.
+generic. It imports `createLogger` from `../logger`: write `src/logger.ts` from
+`~/.claude/skills/_shared/templates/logger.ts` unless it already exists (never
+overwrite; keep an old `log()` export as a thin wrapper if other code uses it).
 
 Update the `Env` interface (`src/types.ts`) with:
 
 ```typescript
-POSTHOG_API_KEY?: string;
-POSTHOG_HOST?:   string;
+POSTHOG_API_KEY?: string;   // Worker secret binding — set via `wrangler secret put`, never in [vars]
+POSTHOG_HOST?:   string;    // plain var (wrangler.toml [vars])
 ```
+
+Also copy `POSTHOG_TIMEOUT_MS` (in `shared/constants_analytics.ts`) alongside
+`AnalyticsEvent`; `captureEvent` aborts its fetch after that long.
 
 ---
 
@@ -258,7 +245,17 @@ adapting:
 
 - If `compliance-setup` was **not** run (step 1 Q1 = No): replace the
   Termly consent block with a direct `init()` call in `useEffect`.
-- If `compliance-setup` **was** run: keep the Termly consent gate as-is.
+- If `compliance-setup` **was** run: keep the Termly consent gate as-is. The
+  `consent` handler opts out and resets PostHog on withdrawal via
+  `shared/consent_sync.ts` — copy that file (and its test) to the shared dir
+  and fix the import path in the context.
+- Replace the no-Termly block with `applyConsent(true);` (not `init()`), so
+  `capture`/`identify` are enabled.
+
+Then write `ui/src/lib/analytics_bridge.ts` from `frontend/analytics_bridge.ts`
+(and its test) — write the test first. The provider registers `capture` with
+it on mount; plain modules use `trackEvent` from it (Step 12). Adjust the
+bridge import path in the context.
 
 ---
 
@@ -334,17 +331,20 @@ Rules:
 
 ## Step 12 — Implement frontend events
 
-For each frontend event in the approved plan, find the relevant component or
-API client location and add a `capture()` call via `useAnalytics()`.
+For each frontend event in the approved plan, find the relevant location:
+components call `capture()` from `useAnalytics()`; plain modules (the api
+client, services) cannot call hooks, so they import `trackEvent` from the
+analytics bridge (`ui/src/lib/analytics_bridge.ts`). It is a no-op until
+`AnalyticsProvider` mounts and after consent withdrawal.
 
-**API error tracking** — add to the fetch wrapper (if one exists):
+**API error tracking** — add to the fetch wrapper (a plain module):
 
 ```typescript
-const { capture } = useAnalytics();
+import { trackEvent } from './analytics_bridge';
 
 // In the error branch of the fetch wrapper:
 if (!res.ok) {
-  capture(AnalyticsEvent.API_ERROR, {
+  trackEvent(AnalyticsEvent.API_ERROR, {
     status: res.status,
     path:   url,
     method: init?.method ?? 'GET',
@@ -360,9 +360,14 @@ if (!res.ok) {
 
 ```toml
 [vars]
-POSTHOG_API_KEY = ""          # leave blank locally; set in production
 POSTHOG_HOST = "https://us.i.posthog.com"
 ```
+
+`POSTHOG_API_KEY` is a secret — never put it in `[vars]` (a same-named var
+conflicts with the secret). If an earlier run left a `POSTHOG_API_KEY` entry
+in `[vars]`, delete it before `secret put`. For local dev create
+`.dev.vars.example` with `POSTHOG_API_KEY=` and copy it to `.dev.vars`
+(ensure `.dev.vars` is in `.gitignore`).
 
 **Frontend — `ui/.env.example`** (create if missing):
 
@@ -390,13 +395,16 @@ build time, not a secret.
 `backend/services_analytics.test.ts` already covers `captureEvent` itself
 (no-consent no-op, missing-key no-op, the `res.ok` warn branch, and the
 network-rejection warn branch) — copy it to
-`src/services/analytics.test.ts` using testing-setup's Vitest helpers.
+`src/services/analytics.test.ts` using testing-setup's Vitest helpers (precondition: `testing-setup` has run;
+if `vitest.config` is absent, run it first or skip this copy and say so).
 Adapt only the `Env` import path.
 
 Write at minimum, in addition:
 - **Event emission test**: call the core action API — assert the backend analytics event is queued/sent.
 - **No-consent test**: if compliance-setup is in place, assert events do NOT fire when consent is absent.
 - **Identify test**: call login endpoint — assert `identify()` fires with the user ID.
+- **Bridge and consent tests**: copy `analytics_bridge.test.ts` and
+  `consent_sync.test.ts` (pure, no DB helpers needed).
 
 ## Step 14 — Verify
 
@@ -442,11 +450,12 @@ Write at minimum, in addition:
 
 identify(): called on login/session restore, traits: { <list> }
 $pageview:  PageViewTracker, fires on every route change
-api_error:  api.ts fetch wrapper, status ≥ 400
+api_error:  api.ts fetch wrapper via trackEvent, status ≥ 400
 
 Infrastructure:
   src/services/analytics.ts      — backend captureEvent (fire-and-forget)
   ui/src/contexts/AnalyticsContext.tsx — React context, consent-gated: <yes/no>
+  ui/src/lib/analytics_bridge.ts — trackEvent for non-hook callers
   ui/src/components/PageViewTracker.tsx
 
 Next steps:
@@ -460,7 +469,4 @@ Next steps:
 
 ## Cleanup
 
-After the final summary is printed, delete `.analytics-setup-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.analytics-setup-progress.md` per the progress protocol.

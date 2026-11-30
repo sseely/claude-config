@@ -18,31 +18,10 @@ sessions and HMAC-signed stateless OAuth state.
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.auth-setup-progress.md` exists in
-the working directory.
-
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Step 1 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
-
-**Step execution policy (applies to Steps 1b–15):**
-After completing each step, mark its checkbox `[x]` in
-`.auth-setup-progress.md`. If a step's verify check fails, stop and report the
-full error — do not continue to the next step. The user must resolve the issue
-and resume (Step 0 will pick up from the first unchecked step on the next run).
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.auth-setup-progress.md`. On resume, skip Step 1 and jump
+to the first unchecked step. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
 ---
 
@@ -113,6 +92,10 @@ strings the templates use:
 If an endpoint or scope has changed (e.g. LinkedIn's `w_member_social`,
 Microsoft tenant path), update the templated values before relying on them.
 
+Also set `OAUTH.<provider>.pkce: true` only where those docs document PKCE
+(S256) for web-server apps with a client secret; if unclear, leave `false` and
+say so in the summary (the state nonce cookie still guards login CSRF).
+
 ---
 
 ## Step 2 — Read the template files
@@ -127,7 +110,6 @@ Template files:
 - `backend/utils_oauth.ts`
 - `backend/middleware_auth.ts`
 - `backend/routes_auth.ts`
-- `backend/logger.ts`
 - `backend/routes_auth.test.ts`
 - `backend/middleware_auth.test.ts`
 - `frontend/OAuthProviderIcons.tsx`
@@ -185,9 +167,10 @@ Merge `backend/types_auth.ts` into `src/types.ts` (or create it):
 Write `src/utils/oauth.ts` from `backend/utils_oauth.ts`. No provider-specific
 adaptation needed — the utilities are provider-agnostic.
 
-Write `src/logger.ts` from `backend/logger.ts` (or merge into it if the
-project already has a logger) — `middleware/auth.ts` and `routes/auth.ts`
-both import from it. Update `SERVICE_NAME` to the project's service name.
+Write `src/logger.ts` from `~/.claude/skills/_shared/templates/logger.ts`
+unless it already exists (never overwrite; keep an old `log()` export as a
+thin wrapper if other code uses it). `middleware/auth.ts` and `routes/auth.ts`
+import `createLogger`/`requestLogger` from it.
 
 ---
 
@@ -214,6 +197,19 @@ Write `src/routes/auth.ts` from `backend/routes_auth.ts`, adapting as follows:
 - Update `safeReturnTo` default path to the value given in step 1 Q3.
 - Update `USER_COLS` to match the actual columns in the users table (including
   any project-specific columns added in step 3).
+
+Do not weaken the OAuth flow binding — it is the login-CSRF defence:
+
+- **State** = `<ts>.<nonce>.<hmac(ts.nonce)>` (`APP_SECRET`); init also sets
+  `oauth_state=<nonce>`. The callback accepts state only if signed, younger
+  than `STATE_EXPIRY_MS`, and its nonce equals the cookie's (constant-time).
+  Rejections log `warn` with `provider` and `reason`
+  (`missing_cookie|nonce_mismatch|expired|bad_mac`), never the values.
+- **PKCE** (`OAUTH.<provider>.pkce: true`): init sends an S256
+  `code_challenge` and keeps the `code_verifier` in an `oauth_pkce` cookie
+  (never in state); the callback passes it to `exchangeCode`.
+- Both cookies: `HttpOnly; Secure; SameSite=Lax; Max-Age=600; Path=/` (Lax:
+  the provider returns via a top-level GET); cleared on every callback.
 
 ---
 
@@ -244,13 +240,8 @@ if (path === '/auth/linkedin/callback') return handleLinkedInCallback(request, e
 if (path === '/auth/logout' && method === 'POST') return handleLogout(request, env);
 ```
 
-Do not hoist a shared error `Response` (e.g. a 401) to module scope, even
-though multiple route branches below will need one. A `new Response(...)`
-built once at module scope binds its body stream to the first request's I/O
-context; Workers rejects reuse from a later request with "Cannot perform I/O
-on behalf of a different request", and `.clone()` does not detach it. Build
-error responses inside a function — see the `unauthorized()` helper in
-Step 10 — so each call gets a fresh instance.
+Build error `Response`s per call, never at module scope — see the
+`unauthorized()` helper and its comment in Step 10.
 
 ---
 
@@ -353,15 +344,14 @@ Ensure these keys are present in `locales/en/auth.json`:
     "tagline": "Sign in to continue",
     "continueLinkedIn":  "Continue with LinkedIn",
     "continueGoogle":    "Continue with Google",
-    "continueMicrosoft": "Continue with Microsoft",
-    "footer": {
-      "privacy": "Privacy Policy",
-      "terms":   "Terms of Service",
-      "cookies": "Cookie Policy"
-    }
+    "continueMicrosoft": "Continue with Microsoft"
   }
 }
 ```
+
+`login.footer.{privacy,terms,cookies}` are defined by `/compliance-setup`
+(its `i18n/en_auth_consent.json`). If compliance-setup has not run, hardcode
+the footer strings or remove the links (Step 11).
 
 Remove keys for unused providers. If i18n is not set up, hardcode the strings
 in `LoginPage.tsx` and remove the `useTranslation` import.
@@ -424,18 +414,32 @@ Also add `http://localhost:8787/auth/<provider>/callback` for local dev.
 
 ## Step 14b — Write tests
 
-Write `test/routes/auth.test.ts` and `test/middleware/auth.test.ts` from
-`backend/routes_auth.test.ts` and `backend/middleware_auth.test.ts`, using
-testing-setup's Vitest helpers (`test/helpers/db.ts`'s `createUser`/
-`createUserWithSession`). Update the relative import paths in each file to
-match where it actually lands in the project's `test/` directory. Cover, at
-minimum:
+Requires testing-setup's foundation phase (`test/helpers/db.ts`). If it does
+not exist, skip this step, leave `write-tests` unchecked, and say so in the
+summary.
+
+Copy `~/.claude/skills/testing-setup/test/helpers/fixtures_auth.ts` to
+`test/helpers/fixtures_auth.ts` (it imports this skill's `storeSession`, so
+auth-setup copies it). Then write `test/routes/auth.test.ts` and
+`test/middleware/auth.test.ts` from `backend/routes_auth.test.ts` and
+`backend/middleware_auth.test.ts`. They import `truncateAll`/`BASE_URL` from
+`../helpers/db` and `createUserWithSession` from `../helpers/fixtures_auth`.
+Update the relative import paths to match where each file lands, and set the
+test's `PROVIDER` to a kept provider (the PKCE cases need one with
+`pkce: true`; drop them if none). Cover, at minimum:
 
 - **Happy path**: `GET /api/me` with a valid session cookie — assert 200 and
   the expected user fields.
 - **401**: `GET /api/me` with no session cookie — assert 401.
 - **Tampered OAuth state**: `GET /auth/<provider>/callback` with a tampered
   `state` query param — assert 400 `Invalid callback`.
+- **State binding**: a valid signed state with no `oauth_state` cookie, a
+  cookie nonce that differs from the state's, and a state older than
+  `STATE_EXPIRY_MS` — each 400 with no token exchange; a matching cookie
+  passes the gate and reaches the exchange; flow cookies cleared.
+- **Init + units**: init sets `oauth_state` and its state verifies against
+  that nonce; PKCE sends an S256 challenge; `generateState`/`verifyState`
+  round-trip; `exchangeCode` sends `code_verifier`.
 
 ## Step 15 — Verify
 
@@ -457,12 +461,14 @@ minimum:
 - Login success rate: % of OAuth callback attempts that result in a valid session (target: >99%)
 - Session validation latency p95: time for `requireAuth` to resolve from KV (target: <50ms)
 - OAuth callback error rate: % of `/auth/<provider>/callback` requests that return an error (target: <0.1%)
-- Token refresh failure rate: % of token refresh attempts that fail (target: <0.5%)
+- OAuth state verify-failure rate: % of callbacks rejected by the state gate (`oauth state rejected` warn logs, by `reason`) (target: <0.5%)
+- KV error rate: % of `SESSION_STORE` get/put calls that throw (target: <0.1%)
 
 **Key failure modes:**
 - KV/session store unavailable → all authenticated requests fail; detected by session validation error rate spike; mitigation: circuit-breaker to a read-only degraded state, surface a login-unavailable page rather than a 500
 - OAuth provider outage → login flow broken; detected by OAuth callback error rate exceeding 1%; mitigation: show "Login temporarily unavailable, try again shortly" — do not expose provider error details to the user
-- Token signing key misconfiguration → all JWTs rejected immediately after deploy; detected by auth failure rate spiking post-deploy; mitigation: validate key presence and format in the startup health check before accepting traffic
+- `APP_SECRET` missing or rotated → every in-flight OAuth state fails `bad_mac` (rotation) or init throws (missing); detected by the state verify-failure rate spiking post-deploy; mitigation: validate `APP_SECRET` presence at startup; after a rotation, users simply retry login
+- State cookie dropped → callbacks fail `missing_cookie`; detected by that reason dominating verify failures; mitigation: check SameSite/Secure handling (e.g. a non-HTTPS proxy in front of the Worker) and that the callback host matches the init host
 
 **Rollback classification:** Reversible — auth config changes (secrets, KV bindings, provider toggles) can be reverted; session data is not migrated by auth-setup, so no data migration is required to roll back.
 
@@ -491,7 +497,4 @@ Next steps:
 
 ## Cleanup
 
-After the final summary is printed, delete `.auth-setup-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.auth-setup-progress.md` per the progress protocol.

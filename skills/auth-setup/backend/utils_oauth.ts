@@ -2,9 +2,14 @@ import { Env } from '../types';
 import { STATE_EXPIRY_MS, SESSION_TTL_SECONDS, SESSION_INDEX_PREFIX } from '../constants';
 
 // ---------------------------------------------------------------------------
-// OAuth state signing
-// State = "<timestamp_ms>.<hex_hmac>" — no KV needed, HMAC proves we issued it.
+// OAuth state signing + browser binding
+// State = "<timestamp_ms>.<nonce_hex>.<hex_hmac(ts.nonce)>" — no KV needed:
+// the HMAC proves we issued it, and the same nonce in the HttpOnly
+// oauth_state cookie proves this browser started the flow (login-CSRF guard).
 // ---------------------------------------------------------------------------
+
+const NONCE_BYTES = 16;
+const PKCE_VERIFIER_BYTES = 32; // RFC 7636 §4.1: 32 octets → 43-char base64url
 
 /** Cache imported CryptoKey per APP_SECRET value to avoid re-importing on every call. */
 let cachedSecret: string | null = null;
@@ -24,34 +29,77 @@ async function getHmacKey(secret: string): Promise<CryptoKey> {
   return cachedKey;
 }
 
+function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function randomBytes(n: number): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(n));
+}
+
 async function hmacHex(message: string, secret: string): Promise<string> {
   const key = await getHmacKey(secret);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  return toHex(new Uint8Array(sig));
 }
 
-export async function generateState(env: Env): Promise<string> {
-  const ts = Date.now().toString();
-  const mac = await hmacHex(ts, env.APP_SECRET);
-  return `${ts}.${mac}`;
-}
-
-export async function verifyState(state: string, env: Env): Promise<boolean> {
-  const dot = state.indexOf('.');
-  if (dot === -1) return false;
-  const ts = state.slice(0, dot);
-  const mac = state.slice(dot + 1);
-  if (Date.now() - parseInt(ts, 10) > STATE_EXPIRY_MS) return false;
-  const expected = await hmacHex(ts, env.APP_SECRET);
-  // Constant-time comparison to prevent timing attacks
-  if (expected.length !== mac.length) return false;
+/** Constant-time string comparison (length is not secret). */
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
   let diff = 0;
-  for (let i = 0; i < expected.length; i++) {
-    diff |= expected.charCodeAt(i) ^ mac.charCodeAt(i);
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   }
   return diff === 0;
+}
+
+export async function generateState(env: Env): Promise<{ state: string; nonce: string }> {
+  const ts = Date.now().toString();
+  const nonce = toHex(randomBytes(NONCE_BYTES));
+  const mac = await hmacHex(`${ts}.${nonce}`, env.APP_SECRET);
+  return { state: `${ts}.${nonce}.${mac}`, nonce };
+}
+
+export type StateCheck = 'ok' | 'missing_cookie' | 'expired' | 'bad_mac' | 'nonce_mismatch';
+
+/** Like verifyState, but says why a state was rejected (for logging — never log the values). */
+export async function checkState(
+  state: string,
+  nonceFromCookie: string | undefined,
+  env: Env
+): Promise<StateCheck> {
+  if (!nonceFromCookie) return 'missing_cookie';
+  const parts = state.split('.');
+  if (parts.length !== 3) return 'bad_mac';
+  const [ts, nonce, mac] = parts;
+  const age = Date.now() - parseInt(ts, 10);
+  if (!(age >= 0 && age <= STATE_EXPIRY_MS)) return 'expired';
+  const expected = await hmacHex(`${ts}.${nonce}`, env.APP_SECRET);
+  if (!timingSafeEqual(expected, mac)) return 'bad_mac';
+  if (!timingSafeEqual(nonce, nonceFromCookie)) return 'nonce_mismatch';
+  return 'ok';
+}
+
+export async function verifyState(
+  state: string,
+  nonceFromCookie: string | undefined,
+  env: Env
+): Promise<boolean> {
+  return (await checkState(state, nonceFromCookie, env)) === 'ok';
+}
+
+/** PKCE (RFC 7636): random verifier + S256 challenge = base64url(SHA-256(verifier)). */
+export async function generatePkce(): Promise<{ verifier: string; challenge: string }> {
+  const verifier = toBase64Url(randomBytes(PKCE_VERIFIER_BYTES));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return { verifier, challenge: toBase64Url(new Uint8Array(digest)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -64,17 +112,20 @@ export async function exchangeCode(opts: {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  codeVerifier?: string; // PKCE — present only for providers with pkce: true
 }): Promise<{ access_token: string; [key: string]: unknown }> {
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code: opts.code,
+    client_id: opts.clientId,
+    client_secret: opts.clientSecret,
+    redirect_uri: opts.redirectUri,
+  });
+  if (opts.codeVerifier) body.set('code_verifier', opts.codeVerifier);
   const res = await fetch(opts.tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code: opts.code,
-      client_id: opts.clientId,
-      client_secret: opts.clientSecret,
-      redirect_uri: opts.redirectUri,
-    }),
+    body,
     signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) {

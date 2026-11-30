@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Sets up the complexity-checker venv (lizard, PyYAML, pytest — pinned in
 # requirements.txt) used by check-complexity.py.
 #

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 # Code review (2026-09-02): Stop and StopFailure are not distinguished. Revisit if a failed turn is mistaken for a completed one.
 # Chimes when Claude finishes, but only if the turn took longer than 30 seconds.
@@ -18,7 +18,13 @@ if [[ -n "$HOOK_PAYLOAD" ]]; then
 fi
 
 THRESHOLD=30
-START_FILE="$HOME/.claude/.runtime/claude-turn-start"
+RUNTIME_DIR="$HOME/.claude/.runtime"
+# sid snippet duplicated in record-turn-start.sh (keep in sync; _hooklib.sh is T2's).
+SID="$(printf '%s' "$HOOK_PAYLOAD" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null | tr -cd 'A-Za-z0-9_-' | cut -c1-64 || true)"
+START_FILE="$RUNTIME_DIR/claude-turn-start.$SID"
+if [[ -z "$SID" ]] || [[ ! -f "$START_FILE" ]]; then
+    START_FILE="$RUNTIME_DIR/claude-turn-start"
+fi
 
 if [[ -f "$START_FILE" ]] && [[ -s "$START_FILE" ]]; then
     START=$(cat "$START_FILE")

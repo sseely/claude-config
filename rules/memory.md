@@ -1,31 +1,28 @@
 # Agent Memory System
 
-Session-local observations live in `.agent-notes/` (per project).
-`.agent-notes/` is the committed, cross-session handoff; built-in auto memory
-(`autoMemoryEnabled` in `settings.json`) is machine-local and Claude-managed.
-Do not duplicate content between them.
+`.agent-notes/` (per project) is the committed, cross-session handoff.
+Built-in auto memory (`autoMemoryEnabled`) is machine-local and
+Claude-managed; do not duplicate content between them.
 
 ## Before Starting Any Task
 
-1. **Read** — check `.agent-notes/` files in the working directory
-2. **Skip** — do not re-investigate what is already known
-
-State what you found and how it affects your approach before proceeding.
+Read `.agent-notes/` in the working directory; do not re-investigate what
+is already known. State what you found and how it affects your approach.
 
 ## During Task Execution
 
-Write a note to `.agent-notes/{task-id}.md` when you encounter:
-(Use the task ID from the mission brief in autonomous mode; use a short
-topic slug like `auth-bug-2026-05` in interactive sessions.)
+Write to `.agent-notes/{task-id}.md` (mission-brief task ID in autonomous
+mode; a short topic slug like `auth-bug-2026-05` otherwise) when you find:
 
-- Unexpected behavior in code, APIs, or infrastructure — including API usage that diverges from documentation
-- Undocumented conventions or implicit patterns in the codebase
-- Dependency quirks, version-specific gotchas, compatibility issues
-- Configuration that deviates from defaults or documentation
+- Unexpected behavior in code, APIs, or infrastructure, incl. API usage
+  diverging from documentation
+- Undocumented conventions or implicit patterns
+- Dependency quirks, version gotchas, compatibility issues
+- Configuration deviating from defaults or documentation
 - Error patterns and their root causes
 - Performance characteristics observed during execution
 
-Structure each entry as:
+Entry template (factual only; no opinions or speculation):
 
 ```markdown
 ## Observation: {short title}
@@ -35,16 +32,7 @@ Structure each entry as:
 - **Confidence**: High / Medium / Low
 ```
 
-Keep observations factual. No opinions or speculation.
-
-## After Completing a Task
-
-Review notes from this session. If no notes were generated, confirm the task
-produced no novel discoveries.
-
-## What NOT to write to .agent-notes
-
-- Task-specific context with no future relevance
-- Temporary state (build broken, service down, PR pending)
-- Derivable from source code or docs without significant effort
-- Who changed what (use `git log` / `git blame` instead)
+After the task: review this session's notes; if none, confirm no novel
+discoveries. Do not write task-specific context, temporary state, or
+anything derivable from source/docs or `git log`; detail:
+`docs/reference/memory.md`.

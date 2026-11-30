@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Versioned git pre-commit hook for the ~/.claude fleet repo (D8, F043, F056).
+#
+# Runs frontmatter, hook-test and rules-line-cap checks, but only when a
+# staged path touches agents/, skills/, hooks/ or rules/. It runs the checks
+# directly and never calls hooks/quality-gate.sh (whose fleet-signals-log
+# gate rewrites a tracked file mid-commit).
+#
+# Activation (post-flight, human): git config core.hooksPath scripts/git-hooks
+# Bypass once:                     git commit --no-verify
+# Limitation: checks read the working tree, not the index, so unstaged edits
+# to a staged file are what get checked.
+#
+# on-call: if a commit is blocked by the hook, run the named check by hand
+# (python3 hooks/check-frontmatter.py, hooks/test_*.py); --no-verify bypasses
+# once. Runbook: this comment.
+set -uo pipefail
+
+CLAUDE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+VENV_PY="$CLAUDE_DIR/hooks/.venv/bin/python"
+GATE_FILE="$CLAUDE_DIR/hooks/quality-gate.sh"
+SELF_TEST="scripts/test_pre_commit.sh"
+BYPASS_HINT="fix it, or bypass once with: git commit --no-verify"
+
+FAILURES=""
+fail() { FAILURES+="$1"$'\n'; }
+
+# bash 3.2 compatible (macOS /usr/bin/env bash): no mapfile, no empty arrays.
+STAGED="$(git -C "$CLAUDE_DIR" diff --cached --name-only --diff-filter=ACMR)"
+
+has_staged() { # <ERE>
+    local f
+    while IFS= read -r f; do [[ "$f" =~ $1 ]] && return 0; done <<< "$STAGED"
+    return 1
+}
+
+has_staged '^(agents|skills|hooks|rules)/' || exit 0
+
+# Collect staged frontmatter targets (agents/**/*.md, skills/*/SKILL.md).
+FM_FILES=""
+while IFS= read -r f; do
+    if [[ "$f" == agents/*.md || "$f" =~ ^skills/[^/]+/SKILL\.md$ ]]; then
+        FM_FILES+="$f"$'\n'
+    fi
+done <<< "$STAGED"
+
+NEED_VENV=0
+{ [[ -n "$FM_FILES" ]] || has_staged '^hooks/'; } && NEED_VENV=1
+if [[ $NEED_VENV -eq 1 && ! -x "$VENV_PY" ]]; then
+    fail "missing $VENV_PY: run hooks/setup-complexity.sh, or $BYPASS_HINT"
+    NEED_VENV=0
+fi
+
+# 1. Frontmatter.
+if [[ $NEED_VENV -eq 1 ]]; then
+    while IFS= read -r f; do
+        [[ -z "$f" ]] && continue
+        abs="$CLAUDE_DIR/$f"
+        out="$(printf '{"tool_name":"Edit","tool_input":{"file_path":"%s"}}' "$abs" \
+            | "$VENV_PY" "$CLAUDE_DIR/hooks/check-frontmatter.py")"
+        [[ -n "$out" ]] && fail "frontmatter: $f: $out"
+    done <<< "$FM_FILES"
+fi
+
+# 2. Hook and script tests.
+if [[ $NEED_VENV -eq 1 ]] && has_staged '^(hooks|scripts)/'; then
+    shopt -s nullglob
+    for t in "$CLAUDE_DIR"/hooks/test_*.py; do
+        "$VENV_PY" "$t" >/dev/null 2>&1 || fail "hook test failed: ${t#"$CLAUDE_DIR"/}"
+    done
+    for t in "$CLAUDE_DIR"/scripts/test_*.py; do
+        python3 "$t" >/dev/null 2>&1 || fail "script test failed: ${t#"$CLAUDE_DIR"/}"
+    done
+    for t in "$CLAUDE_DIR"/scripts/test_*.sh; do
+        [[ "${t#"$CLAUDE_DIR"/}" == "$SELF_TEST" ]] && continue
+        bash "$t" >/dev/null 2>&1 || fail "script test failed: ${t#"$CLAUDE_DIR"/}"
+    done
+    shopt -u nullglob
+fi
+
+# 3. Rules line cap (single source of truth: quality-gate.sh).
+if has_staged '^rules/'; then
+    cap="$(grep -E 'run_gate "rules-line-cap"' "$GATE_FILE" 2>/dev/null \
+        | grep -oE '\-le [0-9]+' | awk '{print $2}' | head -n1)"
+    if [[ -z "$cap" ]]; then
+        fail "rules-line-cap: cannot parse cap from hooks/quality-gate.sh; $BYPASS_HINT"
+    else
+        count="$(cat "$CLAUDE_DIR"/rules/*.md | wc -l | tr -d ' ')"
+        [[ "$count" -le "$cap" ]] || fail "rules-line-cap: $count lines > cap $cap"
+    fi
+fi
+
+if [[ -n "$FAILURES" ]]; then
+    printf 'pre-commit blocked:\n' >&2
+    printf '%s' "$FAILURES" | sed 's/^/  /' >&2
+    printf '%s\n' "$BYPASS_HINT" >&2
+    exit 1
+fi
+exit 0

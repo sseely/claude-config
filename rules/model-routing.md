@@ -7,70 +7,60 @@ Match model to task complexity and cost:
 | Planning / heavy impl | `opus` | `high`/`xhigh` | 1M | Phase 3 decisions, mission decomposition, threat modeling |
 | Long-horizon autonomy | `fable` | `high`/`xhigh` | 1M | Mission-brief execution, multi-day sessions |
 | Implementation | `sonnet` | `high`/`xhigh`/`medium` | 1M | Feature work, bug fixes, refactoring, codegen |
-| Scoring / dedup / validation | `haiku` | n/a | 200k | Confidence scoring, dedup, format checks, grep |
+| Scoring / dedup / validation | `haiku` | `low`-`max` (default `medium`) | 1M | Format checks, dedup by id, grep |
 
 Aliases resolve to: `opus`=`claude-opus-5-5`, `fable`=`claude-fable-5-1`
-(v2.1.255+), `sonnet`=`claude-sonnet-5-5`, `haiku`=`claude-haiku-4-5-20251001`.
+(v2.1.257+), `sonnet`=`claude-sonnet-5-5`, `haiku`=`claude-haiku-5-5`.
+Anthropic API only — Bedrock/Vertex resolve older versions and Foundry's
+`opus` is 4.6; pin with `ANTHROPIC_DEFAULT_*_MODEL` there.
 
-<!-- Code review (2026-08-01): PerspectiveGap (arXiv:2606.08878, preprint)
-scores opus-4-8 at 13.9% on orchestration-prompt composition, haiku-4-5
-5.7%, fable-5 31.4%, sonnet-5 25.7%. Opus 5 untested — revisit if data
-appears. -->
-
-> **Haiku context limit:** 200k vs 1M for Sonnet/Opus — do not pass >50
-> files to a Haiku agent in one prompt. It supports fixed-budget thinking
-> (`budget_tokens`) but not adaptive; `effort` returns 400 — do not set it.
-
+> **Haiku cost:** 1M ctx, but prompts over 100K tokens cost more — keep
+> Haiku read-sets small (<=50 files is a cost heuristic, not a limit).
 > **Version gate:** aliases are baked into the binary. `opus` → Opus 5.5
-> on v2.1.280+ (Opus 5 on v2.1.219–2.1.278); `sonnet` → Sonnet 5.5 on
-> v2.1.285+. A session started before an upgrade keeps its old mapping —
-> restart long-running sessions after upgrading. Confirm `claude --version`.
-
+> on v2.1.280+; `sonnet` → Sonnet 5.5 on v2.1.284+. A session started
+> before an upgrade keeps its old mapping — restart long-running sessions
+> after upgrading. Confirm `claude --version`.
 > **Effort:** set via `effort:` frontmatter, `--effort`, or `/effort`.
-> `budget_tokens` is removed on `claude-opus-4-8`/Sonnet 5 (400); use
-> `type: "adaptive"` instead. `opusplan` = `opus` in plan mode, `sonnet`
-> in execution.
+> 5.5 models (Opus, Sonnet, Haiku) default to `medium` in Claude Code;
+> `effort:` frontmatter or the Agent tool's `effort` parameter is the
+> opt-in for `high`. `budget_tokens` is not accepted on Opus 4.7+ and all
+> 5.x models (400); thinking is adaptive-only there. `opusplan` = `opus`
+> in plan mode, `sonnet` in execution.
 
 Default to Sonnet for implementation unless the task needs deep
 multi-path reasoning. Use Haiku aggressively for scoring/formatting, not
-for creating. **Sonnet 5** reaches near-Opus-4.8 quality at ~60% of Opus
-cost. **Opus 5** is roughly Fable-class capability at ~half Opus 4.8's
-cost, so it now also covers routine agentic work — Fable still owns the
+for creating. Sonnet 5.5 list price is 50% of Opus 5.5 ($2/$10 vs $4/$20
+per MTok, platform.claude.com pricing page). Fable still owns the
 long-horizon autonomous row.
 
 **Opus behavioral compensation** — add to the prompt when routing to Opus,
-to counteract known tendencies (validated in production):
+to counteract known tendencies. Basis: validated on Opus 4.x in
+production; consistent with the Opus 5 prompting guide's scope advice
+(platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5).
+Re-audit: `/doctor prompt-audit` (T42).
 
 **Scope discipline:**
-- Do NOT infer unstated requirements — implement the simplest interpretation
-- Do NOT over-engineer — no speculative abstractions or extension points
-- Do NOT spawn subagents unless the task explicitly requires it
-- If scope is ambiguous, implement the minimal interpretation and note it;
-  do not silently expand
+- Implement the simplest interpretation; do not infer unstated requirements
+- Build only what was asked; no speculative abstractions or extension points
+- Work directly; spawn subagents only when the task explicitly requires it
+- If scope is ambiguous, implement the minimal interpretation and note it; do not silently expand
 
 **Output shape:**
-- A spec, ported source, or enumerated requirement list is NOT ambiguous
-  scope — implement all of it; the above is not license to trim it
-- End the prompt per `prompting-quality.md`'s brevity section: "Return
-  only the structured result — no preamble, no trailing summary."
+- A spec, ported source, or enumerated requirement list is NOT ambiguous scope — implement all of it; the above is not license to trim it
+- End the prompt per `prompting-quality.md`'s brevity section: "Return only the structured result — no preamble, no trailing summary."
 
 **Fable behavioral compensation** — when routing to Fable, invert the
-Opus constraints; its design is the opposite. This per-model guidance
-overrides `rules/parallelism.md`'s single-agent default whenever the
-session model is Fable:
+Opus constraints; its design is the opposite. This overrides
+`rules/parallelism.md`'s single-agent default whenever the session model is Fable:
 
-- Describe the outcome, not the steps — over-prescriptive prompts reduce
-  output quality
-- Encourage subagents — prefer async sub-agents that keep context over
-  spawn-and-block
-- Audit progress claims against tool results; state boundaries explicitly
-  (assessment vs. action)
+- Describe the outcome, not the steps — over-prescriptive prompts reduce output quality
+- Encourage subagents — prefer async sub-agents that keep context over spawn-and-block
+- Audit progress claims against tool results; state boundaries explicitly (assessment vs. action)
 - Give it a memory surface (a `.md` scratchpad, one lesson per file)
 - Turns run minutes at higher effort — plan async check-ins
 - Thinking is always-on: omit the `thinking` param
 
-Fable 5 falls back to Opus 4.8 when safety classifiers trigger —
-security-adjacent runs will see frequent silent reroutes to Opus.
+Fable falls back to an older Opus (biology/cybersecurity flags map to different models; see the model-config doc) when safety classifiers trigger — security-adjacent runs see frequent reroutes.
 
 **Anti-patterns:**
 
@@ -79,7 +69,7 @@ security-adjacent runs will see frequent silent reroutes to Opus.
 | Opus for trivial edits | 5–10× cost, no gain | Sonnet; Opus for multi-path only |
 | Max thinking for routine tasks | 2–4× tokens | Adaptive only for 3+ approaches |
 | Haiku for code generation | More fix loops | Sonnet minimum for code writes |
-| Sonnet for scoring/grep | Wasted cost | Haiku for pass/fail, dedup checks |
+| Haiku for scoring that must read source | Misses defects | Scoring that must read source = sonnet (as `/code-review` does); haiku for format/dedup by id and pass/fail checks |
 | Tool list >8 per agent | Decision paralysis | 3–5 tools; see MCP carve-out |
 
 ## MCP carve-out on the >8 tool limit

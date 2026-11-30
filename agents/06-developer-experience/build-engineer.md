@@ -48,7 +48,7 @@ hashes before declaring a pipeline change complete.
 
 - `~/.claude/rules/code-principles.md`
 - `~/.claude/rules/testing.md`
-- `~/.claude/rules/environment.md`
+- `~/.claude/rules/security.md`
 - `~/.claude/rules/commits.md`
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches

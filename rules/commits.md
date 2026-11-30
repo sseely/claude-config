@@ -1,8 +1,8 @@
 # Commit Messages
 
-Follow Conventional Commits. All lines ≤80 chars. No attribution in a commit
-or PR body — no `Co-Authored-By: Claude`, generated-by footer, or session
-link. A "Built with Claude Code" line in a project README is fine.
+Follow Conventional Commits. All lines ≤80 chars. AI attribution is
+required: keep the harness-default `Co-Authored-By:` trailer on commits and
+the generated-with footer on PR bodies (disclosure norm). Never strip them.
 
 **Subject:** `<type>(<scope>): <description>` — lowercase, no period
 - Types: `feat`, `fix`, `chore`, `refactor`, `test`, `docs`,

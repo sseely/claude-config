@@ -29,9 +29,50 @@ allowed-tools: Bash, Read
 fixture
 """
 
+# D10/F166: documented skill field background (boolean, with context: fork).
+FORK_SKILL = """---
+name: test-fixture-skill-fork
+description: Skill running in a foreground fork.
+context: fork
+background: false
+---
+
+fixture
+"""
+
+BAD_BACKGROUND_SKILL = """---
+name: test-fixture-skill-badbg
+description: Skill with a non-boolean background.
+context: fork
+background: later
+---
+
+fixture
+"""
+
 BAD_YAML_AGENT = """---
 name: [unterminated
 description: broken
+---
+
+# fixture
+"""
+
+# S-150: documented subagent fields maxTurns (integer) and isolation (enum).
+TURNS_AGENT = """---
+name: test-fixture-agent-turns
+description: Agent using documented maxTurns and isolation fields.
+maxTurns: 40
+isolation: worktree
+---
+
+# fixture
+"""
+
+BAD_TURNS_AGENT = """---
+name: test-fixture-agent-badturns
+description: Agent with a non-integer maxTurns.
+maxTurns: forty
 ---
 
 # fixture
@@ -110,11 +151,43 @@ CASES = [
         (),
     ),
     (
+        "skill with context fork and background false passes silently",
+        os.path.join(
+            CLAUDE_DIR, "skills", ".frontmatter-test-fork", "SKILL.md"
+        ),
+        FORK_SKILL,
+        False,
+        (),
+    ),
+    (
+        "skill with string background blocks naming the field",
+        os.path.join(
+            CLAUDE_DIR, "skills", ".frontmatter-test-badbg", "SKILL.md"
+        ),
+        BAD_BACKGROUND_SKILL,
+        True,
+        ("background", "invalid type"),
+    ),
+    (
         "unparseable YAML blocks naming the parse error",
         os.path.join(CLAUDE_DIR, "agents", ".frontmatter-test-badyaml.md"),
         BAD_YAML_AGENT,
         True,
         ("unparseable", "YAML"),
+    ),
+    (
+        "agent with maxTurns and isolation passes silently",
+        os.path.join(CLAUDE_DIR, "agents", ".frontmatter-test-turns.md"),
+        TURNS_AGENT,
+        False,
+        (),
+    ),
+    (
+        "agent with string maxTurns blocks naming the field",
+        os.path.join(CLAUDE_DIR, "agents", ".frontmatter-test-badturns.md"),
+        BAD_TURNS_AGENT,
+        True,
+        ("maxTurns", "invalid type"),
     ),
     (
         "agent with allowed-tools blocks citing FD-1",
@@ -193,6 +266,8 @@ CLEANUP_DIRS = [
     os.path.join(CLAUDE_DIR, "skills", ".frontmatter-test-valid"),
     os.path.join(CLAUDE_DIR, "skills", ".frontmatter-test-fd1-skill"),
     os.path.join(CLAUDE_DIR, "skills", ".frontmatter-test-nested"),
+    os.path.join(CLAUDE_DIR, "skills", ".frontmatter-test-fork"),
+    os.path.join(CLAUDE_DIR, "skills", ".frontmatter-test-badbg"),
     "/tmp/check-frontmatter-outside-project",
 ]
 

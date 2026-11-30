@@ -10,61 +10,41 @@ Model routing: Sonnet for implementation steps; WebFetch verification steps need
 
 # /powerpoint-addin-setup
 
-Scaffold a PowerPoint Office Add-in into an existing Vite + React project.
-Covers the HTTPS dev cert (the step everyone forgets), manifest, HTML entry
-points, React entrypoints, Vite config adaptation, dev environment wef sync,
-and the sideload procedure.
+Scaffold a PowerPoint Office Add-in into an existing Vite + React project:
+HTTPS dev cert (the step everyone forgets), manifest, HTML and React entry
+points, Vite config, macOS wef sync, and sideloading.
 
-Run this after the main Vite + React project exists. The add-in shares the
-same dev server and build output as the main app.
+Run after the main Vite + React project exists; the add-in shares its dev
+server and build output.
 
 ---
 
 ## Step 0 — Resume check
 
-Before doing anything else, check whether `.powerpoint-addin-setup-progress.md` exists
-in the working directory.
+Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
+check now for progress file `.powerpoint-addin-setup-progress.md`. On resume, skip Steps 1–2 and jump
+to the first unchecked step. If no progress file exists, continue to
+Step 1. Follow the protocol's step execution policy for every step.
 
-**If it exists:**
-1. Read it.
-2. Compare its `repo_root` line to `git rev-parse --show-toplevel`. If it
-   differs or is missing, the file came from another project or an older
-   version of this skill: print `Discarding stale progress file`, delete
-   it, and continue to Step 1 as a fresh run.
-3. Print the `started` date and the checked items, then ask: "Resume from
-   [first unchecked item], or start over?" On "start over", delete the
-   file and continue to Step 1.
-4. If `collected_inputs: true` is present, extract the stored inputs — do not
-   re-ask any question whose answer is already recorded.
-5. Find the first step checkbox that is still `[ ]` (unchecked).
-6. Print: `Resuming from [step name].`
-7. Skip Steps 1–2 entirely and jump directly to the first unchecked step.
-
-**If it does not exist:** continue to Step 1 as normal.
 
 ---
 
 ## Step 1 — Gather inputs
 
-Ask these before doing any work:
+Ask before doing any work:
 
-1. **Add-in display name** — shown in the Office ribbon and any store listing.
-   E.g. "Knowvah Live Polling".
-2. **Provider name** — your company or publisher name. E.g. "Knowvah".
-3. **Ribbon button label** — the short label on the ribbon button that opens
-   the task pane. E.g. "Live Polling".
-4. **Ribbon button tooltip** — one sentence describing what the button does.
-5. **Support URL** — where users go for help. E.g. `https://myapp.com/support`.
-6. **Surfaces needed** — Task pane only, or task pane + content surface?
-   (Content surface = an iframe embedded inside a slide.) Task pane only / Both.
-7. **Dev server port** — default `3000`. Change only if something else is
-   already on that port.
-8. **Backend proxy port** — default `8787` (Cloudflare Worker). Change if
-   your backend runs elsewhere.
-9. **Does the project already have a `vite.config.ts`?** — determines whether
-   to replace it or merge the add-in changes into it.
-10. **Does the project already have an `onebox.sh` or equivalent dev startup
-    script?** — determines whether to create one or add the wef sync snippet.
+1. **Add-in display name** — shown in the ribbon/store. E.g. "Knowvah Live Polling".
+2. **Provider name** — company/publisher. E.g. "Knowvah".
+3. **Ribbon button label** — short label opening the task pane. E.g. "Live Polling".
+4. **Ribbon button tooltip** — one sentence on what the button does.
+5. **Support URL** — E.g. `https://myapp.com/support`.
+6. **Surfaces needed** — Task pane only / Both (content surface = an iframe
+   embedded in a slide).
+7. **Dev server port** — default `3000`; change only on conflict.
+8. **Backend proxy port** — default `8787` (Cloudflare Worker).
+9. **Existing `vite.config.ts`?** — replace it or merge the add-in changes.
+10. **Existing `onebox.sh` or equivalent dev startup script?** — create one or
+    add the wef sync snippet.
 
 After all questions are answered, write `.powerpoint-addin-setup-progress.md` in the
 working directory before doing any further work:
@@ -95,17 +75,15 @@ collected_inputs: true
 
 ## Step 1b — Verify the Office Add-in manifest schema against current docs
 
-The Office Add-in manifest schema changes with the platform, and the unified
-(JSON) manifest and the XML manifest are on different tracks. Before
-templating the manifest, WebFetch the current schema reference and confirm the
-element names, required `Hosts`/`Requirements` entries, and the permission
-values the templates use:
+The unified (JSON) and XML manifests are on different tracks. Before
+templating, WebFetch the current schema reference and confirm the element
+names, required `Hosts`/`Requirements` entries, and permission values the
+templates use:
 
 - Manifest reference — https://learn.microsoft.com/office/dev/add-ins/develop/add-in-manifests
 - Task pane add-ins — https://learn.microsoft.com/office/dev/add-ins/design/task-pane-add-ins
 
-If an element or permission value has changed, update the templated values
-before relying on them.
+If anything changed, update the templated values first.
 
 ---
 
@@ -116,72 +94,46 @@ cd ui   # or wherever your Vite project root is
 npm install office-addin-dev-certs @types/office-js --save-dev
 ```
 
-`office-addin-dev-certs` generates and installs a trusted localhost cert.
-`@types/office-js` provides TypeScript types for the `Office` global.
+`office-addin-dev-certs` generates the localhost cert (Step 3); `@types/office-js`
+types the `Office` global. Skip packages already in `package.json`.
 
-Check `package.json` first — skip packages already installed.
-
-On success, mark `- [x] install-dependencies` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] install-dependencies`.
 
 ---
 
-## Step 3 — Install and trust the dev certificate
+## Step 3 — Install and trust the dev certificate (user-run)
 
-Office Add-ins require HTTPS even on localhost. A self-signed cert is not
-enough — Office will refuse to load it. The `office-addin-dev-certs` package
-generates a cert and installs it into the system trust store.
+Office requires a system-trusted HTTPS cert even on localhost; without one
+PowerPoint silently refuses to load the add-in (the most common "won't load"
+cause). `office-addin-dev-certs install` changes the OS trust store (macOS
+Keychain, login-password prompt), so **the agent must never run `install` or
+`uninstall`** — the user runs them. Once per machine, not per project.
 
-Run once per machine (not per project):
+1. Print `npx office-addin-dev-certs install` and ask the user to run it in
+   their own terminal (in Claude Code: `! npx office-addin-dev-certs install`).
+2. Pause until the user confirms it finished.
+3. Run the read-only `npx office-addin-dev-certs verify` and report. Expected: `Certificates are trusted by the system.` If it fails, show the
+   output and ask the user to re-run `install`; do not continue.
 
-```bash
-npx office-addin-dev-certs install
-```
+**If the cert expires or is untrusted later:** ask the user to run
+`npx office-addin-dev-certs uninstall` then `... install` themselves, then
+re-run `verify`.
 
-**On macOS**, this installs the cert into the macOS Keychain. You will be
-prompted for your login password. After installation, verify it worked:
-
-```bash
-npx office-addin-dev-certs verify
-```
-
-Expected output: `Certificates are trusted by the system.`
-
-**If the cert expires or is untrusted later:**
-
-```bash
-npx office-addin-dev-certs uninstall
-npx office-addin-dev-certs install
-```
-
-**Why this step matters:** Without a trusted cert, PowerPoint will silently
-refuse to load the add-in with no useful error message. This is the most
-common cause of "my add-in won't load" during initial setup.
-
-On success, mark `- [x] install-dev-cert` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] install-dev-cert` only after `verify` passes.
 
 ---
 
 ## Step 4 — Create the directory structure
 
 ```
-ui/
-  addin/
-    manifest.xml          ← manifest (sideloaded into PowerPoint)
-    taskpane/
-      index.html          ← task pane HTML entry point
-    content/              ← ADAPT: omit if task pane only (step 1 Q6)
-      index.html          ← content surface HTML entry point
-  src/
-    addin/
-      taskpane/
-        main.tsx          ← Office.onReady → React root
-        App.tsx           ← your task pane UI (placeholder)
-      content/            ← ADAPT: omit if task pane only
-        main.tsx          ← Office.onReady → React root
-        App.tsx           ← your content surface UI (placeholder)
+ui/addin/manifest.xml                 ← sideloaded into PowerPoint
+ui/addin/taskpane/index.html          ← task pane HTML entry
+ui/addin/content/index.html           ← ADAPT: omit if task pane only (Q6)
+ui/src/addin/taskpane/{main,App}.tsx  ← Office.onReady → React root; UI
+ui/src/addin/content/{main,App}.tsx   ← ADAPT: omit if task pane only
 ```
 
-On success, mark `- [x] create-directory-structure` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] create-directory-structure`.
 
 ---
 
@@ -189,71 +141,58 @@ On success, mark `- [x] create-directory-structure` in `.powerpoint-addin-setup-
 
 Copy from `templates/manifest.xml`. Replace every `XXXXXXXX` placeholder:
 
-- Generate a fresh GUID for `<Id>`:
-  ```bash
-  node -e "const {randomUUID}=require('crypto');console.log(randomUUID())"
-  ```
-- `<ProviderName>` — step 1 Q2
-- `<DisplayName>` — step 1 Q1
-- `<Description>` — step 1 Q4 (or expand it)
-- `<SupportUrl>` — step 1 Q5
-- Group id, Control id, TaskpaneId — use the add-in name with dots, no spaces
-  (e.g. `Knowvah.Group`, `Knowvah.OpenTaskPane`, `Knowvah.TaskPane`)
-- `Group.Label` string — step 1 Q2 (provider name)
-- `TaskPane.Label` string — step 1 Q3 (ribbon button label)
-- `TaskPane.Tooltip` string — step 1 Q4 (tooltip)
+- `<Id>`: fresh GUID —
+  `node -e "const {randomUUID}=require('crypto');console.log(randomUUID())"`
+- `<ProviderName>` Q2; `<DisplayName>` Q1; `<Description>` Q4 (or expand);
+  `<SupportUrl>` Q5
+- Group id, Control id, TaskpaneId — add-in name with dots, no spaces (e.g.
+  `Knowvah.Group`, `Knowvah.OpenTaskPane`, `Knowvah.TaskPane`)
+- `Group.Label` Q2; `TaskPane.Label` Q3; `TaskPane.Tooltip` Q4
 
-If step 1 Q6 = Task pane only:
-- Remove the `<AllFormFactors>` block containing `PresentationContent`
-- Remove the `<bt:Url id="ContentApp.Url">` entry from Resources
+If Q6 = Task pane only: remove the `<AllFormFactors>` block containing
+`PresentationContent` and the `<bt:Url id="ContentApp.Url">` Resources entry.
 
 Write to `ui/addin/manifest.xml`.
 
-On success, mark `- [x] write-manifest` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] write-manifest`.
 
 ---
 
 ## Step 6 — Write the HTML entry points
 
-**Task pane** — copy from `templates/taskpane_index.html`:
-- Replace `XXXXXXXX` in `<title>` with the add-in name.
-- Write to `ui/addin/taskpane/index.html`.
+Copy `templates/taskpane_index.html` to `ui/addin/taskpane/index.html` and,
+if Q6 = Both, `templates/content_index.html` to
+`ui/addin/content/index.html`; replace `XXXXXXXX` in each `<title>` with the
+add-in name.
 
-**Content surface** (if step 1 Q6 = Both) — copy from `templates/content_index.html`:
-- Replace `XXXXXXXX` in `<title>` with the add-in name.
-- Write to `ui/addin/content/index.html`.
+**Critical:** load `office.js` from Microsoft's CDN in each HTML file; never
+bundle it (breaks the add-in runtime).
 
-**Critical:** `office.js` must be loaded from Microsoft's CDN in each HTML
-file. Do not bundle it — bundling breaks the add-in runtime.
-
-On success, mark `- [x] write-html-entry-points` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] write-html-entry-points`.
 
 ---
 
 ## Step 7 — Write the React entry points
 
-**Task pane** — copy from `templates/taskpane_main.tsx`:
-- Write to `ui/src/addin/taskpane/main.tsx`.
-- Create a placeholder `ui/src/addin/taskpane/App.tsx`:
-  ```tsx
-  export default function App() {
-    return <div style={{ padding: 16 }}>Task pane loaded.</div>;
-  }
-  ```
+**Task pane** — copy `templates/taskpane_main.tsx` to
+`ui/src/addin/taskpane/main.tsx`; create placeholder
+`ui/src/addin/taskpane/App.tsx`:
 
-**Content surface** (if step 1 Q6 = Both) — copy from `templates/content_main.tsx`:
-- Write to `ui/src/addin/content/main.tsx`.
-- Create a placeholder `ui/src/addin/content/App.tsx`:
-  ```tsx
-  export default function App() {
-    return <div style={{ padding: 16 }}>Content surface loaded.</div>;
-  }
-  ```
+```tsx
+export default function App() {
+  return <div style={{ padding: 16 }}>Task pane loaded.</div>;
+}
+```
 
-**Critical:** Always use `Office.onReady()` — never call `createRoot` before
-it fires. `document.settings` and all Office APIs are unavailable until then.
+**Content surface** (if step 1 Q6 = Both) — copy `templates/content_main.tsx`
+to `ui/src/addin/content/main.tsx`; create placeholder
+`ui/src/addin/content/App.tsx` the same way, returning
+`Content surface loaded.`
 
-On success, mark `- [x] write-react-entry-points` in `.powerpoint-addin-setup-progress.md`.
+**Critical:** use `Office.onReady()`; never call `createRoot` before it fires
+(Office APIs, incl. `document.settings`, are unavailable until then).
+
+Mark `- [x] write-react-entry-points`.
 
 ---
 
@@ -261,60 +200,51 @@ On success, mark `- [x] write-react-entry-points` in `.powerpoint-addin-setup-pr
 
 Copy from `templates/vite.config.ts`. Adapt:
 
-- Update `rollupOptions.input` to include only the surfaces from step 1 Q6.
-  Remove `addin-content` if task pane only.
-- Update proxy ports to match step 1 Q7 and Q8.
-- Update or remove `manualChunks` to match your actual dependencies.
-- Remove `@shared` alias if your project has no `shared/` directory.
+- `rollupOptions.input`: only the Q6 surfaces (drop `addin-content` if task
+  pane only).
+- Proxy ports per Q7 and Q8.
+- Update or remove `manualChunks` to match actual dependencies.
+- Remove the `@shared` alias if there is no `shared/` directory.
 
-If the project already has a `vite.config.ts` (step 1 Q9 = Yes):
-- Merge the HTTPS block (`httpsOptions`) into the existing `server` config.
-- Merge the add-in entry points into the existing `rollupOptions.input`.
-- Do not replace the file — add only what's missing.
+If `vite.config.ts` exists (Q9 = Yes): merge the HTTPS block (`httpsOptions`)
+into `server` and the add-in entry points into `rollupOptions.input`; do not
+replace the file.
 
-On success, mark `- [x] update-vite-config` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] update-vite-config`.
 
 ---
 
 ## Step 9 — Add TypeScript types for Office
 
-Add to `tsconfig.json` (or `tsconfig.app.json`) in the `compilerOptions.types` array:
+Add `"office-js"` to `compilerOptions.types` in `tsconfig.json` (or
+`tsconfig.app.json`), creating `types` if absent; this exposes the `Office`
+global without imports.
 
-```json
-{
-  "compilerOptions": {
-    "types": ["office-js"]
-  }
-}
-```
-
-If `types` doesn't exist yet, add it. This gives you the `Office` global
-without needing an explicit import in every file.
-
-On success, mark `- [x] add-typescript-types` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] add-typescript-types`.
 
 ---
 
 ## Step 10 — Wire the wef sync into the dev startup script
 
-The `wef` folder is where PowerPoint looks for sideloaded add-in manifests.
-Syncing the manifest there on startup means you never have to manually
-re-upload it after making manifest changes.
+On macOS, PowerPoint loads sideloaded manifests from the `wef` folder;
+syncing the manifest there on startup avoids manual re-uploads. (Windows has
+no `wef` sync — see Step 11.)
 
-**If the project has an `onebox.sh`** (step 1 Q10 = Yes):
-- Copy the snippet from `templates/onebox_addin_snippet.sh`.
-- Add it after the Docker services are up, before starting Vite.
-- Replace `XXXXXXXX-manifest.xml` with `<your-addin-name>-manifest.xml`.
+**If the project has an `onebox.sh`** (Q10 = Yes): copy
+`templates/onebox_addin_snippet.sh` in after the Docker services are up and
+before Vite starts; replace `XXXXXXXX-manifest.xml` with
+`<your-addin-name>-manifest.xml`.
 
-**If starting from scratch**, create `onebox.sh` with at minimum:
+**From scratch**, create `onebox.sh` with at minimum:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+VITE_PID=""   # must be set before the trap: cleanup can fire before Vite starts
 cleanup() {
-  kill "$VITE_PID" 2>/dev/null || true
+  [ -n "$VITE_PID" ] && kill "$VITE_PID" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
@@ -331,30 +261,38 @@ VITE_PID=$!
 wait "$VITE_PID"
 ```
 
-**Note:** After syncing the manifest, PowerPoint must be fully quit (Cmd+Q)
-and relaunched to pick up changes. A simple window close is not enough —
-this is a PowerPoint quirk, not a bug in the sync.
+**Note:** After syncing, fully quit PowerPoint (Cmd+Q) and relaunch; closing
+the window is not enough (a PowerPoint quirk, not a sync bug).
 
-On success, mark `- [x] wire-wef-sync` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] wire-wef-sync`.
 
 ---
 
 ## Step 11 — Sideload the add-in in PowerPoint
 
-1. Start your dev server (`./onebox.sh` or `npm run dev`).
-2. Open PowerPoint.
-3. Insert → Add-ins → Manage My Add-ins → Upload My Add-in.
-4. Select `ui/addin/manifest.xml`.
-5. The add-in button should appear in the Home tab ribbon.
-6. Click it — the task pane should open with the placeholder "Task pane loaded."
+1. Start the dev server (`./onebox.sh` or `npm run dev`).
+2. In PowerPoint: Insert → Add-ins → Manage My Add-ins → Upload My Add-in →
+   select `ui/addin/manifest.xml`.
+3. The button appears in the Home ribbon; clicking it opens the task pane
+   showing "Task pane loaded."
 
 **If the task pane is blank or won't open:**
-- Confirm `npx office-addin-dev-certs verify` reports certs are trusted.
-- Confirm the dev server is running on HTTPS (check the Vite output for `https://`).
-- Open the browser dev tools inside the task pane (right-click → Inspect) to see errors.
+- Run `npx office-addin-dev-certs verify`; if untrusted, ask the user to
+  re-run `install` themselves (Step 3).
+- Confirm Vite serves `https://`; right-click the pane → Inspect for errors.
 
-**If the ribbon button doesn't appear after sideloading:**
-- Quit PowerPoint completely (Cmd+Q), relaunch, and try again.
+**Ribbon button missing after sideloading:** Cmd+Q PowerPoint, relaunch, retry.
+
+### Windows sideload (documentation only; macOS steps above use `wef`)
+
+- Shared-folder catalog: put `manifest.xml` in a shared folder, add its network
+  path under File → Options → Trust Center → Trusted Add-in Catalogs (tick
+  "Show in Menu", restart PowerPoint), then Home → Add-ins → Advanced →
+  SHARED FOLDER → select the add-in → Add.
+- Or, from `ui/`: `npx office-addin-debugging start addin/manifest.xml desktop`
+  (needs `office-addin-debugging` installed).
+- Source: https://learn.microsoft.com/en-us/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins
+  and https://learn.microsoft.com/en-us/office/dev/add-ins/testing/debug-desktop-using-edge-chromium
 
 ---
 
@@ -364,30 +302,32 @@ On success, mark `- [x] wire-wef-sync` in `.powerpoint-addin-setup-progress.md`.
 full error output. Do not continue. The user must resolve type errors and
 re-run (Step 0 will resume from this step).**
 
-0. Run `npx tsc --noEmit` — fix any type errors before proceeding.
+0. `npx tsc --noEmit` — fix type errors before proceeding.
 1. `npm run dev` starts on `https://localhost:<port>` (not http).
-2. PowerPoint ribbon shows the button after sideloading.
-3. Clicking the button opens the task pane showing "Task pane loaded."
-4. If using the content surface: inserting it via the add-in shows "Content surface loaded."
-5. `npm run build` compiles without errors (both entry points included in output).
+2. After sideloading, the ribbon button opens the task pane ("Task pane
+   loaded."); the content surface (if used) shows "Content surface loaded."
+3. `npm run build` succeeds with both entry points in the output.
 
-On success, mark `- [x] verify` in `.powerpoint-addin-setup-progress.md`.
+Mark `- [x] verify`.
 
 ---
 
 ## Operational Readiness
 
-**SLIs to define before going live:**
-- Sideload success rate: % of `npm run dev` + sideload attempts where the task pane reaches "Task pane loaded" (target: >99%)
-- Dev-cert trust failure rate: % of dev-server starts where PowerPoint refuses `https://localhost` for an untrusted/expired cert (target: 0%)
-- Manifest validation pass rate against the current Office manifest schema at generation time (target: 100%)
+**SLIs:** sideload success rate (task pane reaches "Task pane loaded", target
+>99%); dev-cert trust failures per dev-server start (target 0%); manifest
+passes the current schema at generation (target 100%).
 
-**Key failure modes:**
-- Dev certificate untrusted or expired → PowerPoint shows a blank pane instead of loading it; detected by Step 12's manual verify failing; mitigation: re-run the cert install step, document per-OS manual trust steps
-- Office manifest schema drift → sideload is rejected by PowerPoint; detected by Step 1b's schema check failing before generation; mitigation: re-fetch the schema before writing the manifest, pin a known-good manifest version
-- Stale `wef` sync → sideloaded add-in points at an old manifest/bundle, ribbon button missing or outdated; detected by the ribbon-button check in Step 12; mitigation: run the wef sync on every dev-server start, not just first setup
+**Failure modes:**
+- Dev cert untrusted/expired → blank pane; Step 12 verify fails; the user
+  re-runs the Step 3 install (agent never does).
+- Manifest schema drift → sideload rejected; Step 1b check fails before
+  generation; re-fetch the schema, pin a known-good manifest.
+- Stale `wef` sync → old manifest/ribbon button missing; sync on every
+  dev-server start, not just first setup.
 
-**Rollback classification:** Reversible — manifest and cert artifacts are local/dev-only; no data migration; revert via git and re-run the cert/sideload steps.
+**Rollback:** Reversible — local/dev-only artifacts; revert via git and re-run
+the cert/sideload steps.
 
 ---
 
@@ -400,32 +340,25 @@ Add-in: <display name>
 Surfaces: <task pane only | task pane + content>
 Dev server: https://localhost:<port>
 
-Files written:
-  ui/addin/manifest.xml                    — sideload this in PowerPoint
-  ui/addin/taskpane/index.html             — task pane HTML entry
-  ui/addin/content/index.html              — content surface HTML entry (if applicable)
-  ui/src/addin/taskpane/main.tsx           — Office.onReady → React root
-  ui/src/addin/taskpane/App.tsx            — placeholder task pane UI
-  ui/src/addin/content/main.tsx            — Office.onReady → React root (if applicable)
-  ui/src/addin/content/App.tsx             — placeholder content UI (if applicable)
-  vite.config.ts                           — updated with HTTPS + add-in entry points
+Files written (paths under ui/; content-surface files only if applicable):
+  addin/manifest.xml                       — sideload this in PowerPoint
+  addin/{taskpane,content}/index.html      — HTML entries
+  src/addin/{taskpane,content}/main.tsx    — Office.onReady → React root
+  src/addin/{taskpane,content}/App.tsx     — placeholder UI
+  vite.config.ts                           — HTTPS + add-in entry points
   onebox.sh                                — dev startup with wef manifest sync
 
-One-time machine setup (already done if cert verify passed):
+One-time manual step (user runs it; done if cert verify passed):
   npx office-addin-dev-certs install       — installs trusted localhost cert
 
-Next steps:
-  - Replace placeholder App.tsx files with your actual add-in UI
-  - Update manifest.xml prod URLs before deploying (replace localhost:3000)
-  - Add icon PNGs at ui/public/addin/assets/icon-16.png, icon-32.png, icon-80.png
-  - To reload after manifest changes: Cmd+Q PowerPoint, relaunch, re-sideload
+Next steps: replace placeholder App.tsx files; update manifest.xml prod URLs
+(replace localhost:3000); add icon-16/32/80.png under
+ui/public/addin/assets/; after manifest changes Cmd+Q PowerPoint, relaunch,
+re-sideload.
 ```
 
 ---
 
 ## Cleanup
 
-After the final summary is printed, delete `.powerpoint-addin-setup-progress.md`. It is a
-crash-recovery checkpoint, not a record of the run: left behind, the next
-invocation of this skill in this project would offer to resume into a
-finished run. Do not commit it.
+Delete `.powerpoint-addin-setup-progress.md` per the progress protocol.

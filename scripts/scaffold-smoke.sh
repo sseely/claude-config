@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -uo pipefail
 # scaffold-smoke.sh -- D7 scaffold verification gate.
 #

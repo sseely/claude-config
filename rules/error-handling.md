@@ -31,8 +31,9 @@ try {
 Error messages must answer: *what happened* and *what the caller
 should do next* (if anything).
 
-- Include the relevant identifier or value: "User 42 not found"
-  not "User not found"
+- Include the relevant identifier or value (the identifier the caller
+  supplied, never an internal one): "User 42 not found" not "User not
+  found"
 - Do not include internal details (stack traces, SQL, file paths)
   in messages surfaced to clients
 - Log the full detail server-side at ERROR level

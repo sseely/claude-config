@@ -39,7 +39,10 @@ Failures = list[tuple[str, str]]
 
 
 def run_hook(
-    payload: str, cwd: str, hook_path: str = HOOK
+    payload: str,
+    cwd: str,
+    hook_path: str = HOOK,
+    env: dict[str, str] | None = None,
 ) -> tuple[int, str, str]:
     """Invoke a check-complexity.py copy with `payload` on stdin from `cwd`."""
     proc = subprocess.run(
@@ -48,6 +51,7 @@ def run_hook(
         capture_output=True,
         text=True,
         cwd=cwd,
+        env=env,
     )
     return proc.returncode, proc.stdout, proc.stderr.strip()
 
@@ -177,6 +181,29 @@ def check_ignore_glob_match(failures: Failures) -> None:
         )
         ok = code == 0 and out.strip() == ""
         report(ok, "is_unowned-fnmatch-glob-match", failures)
+
+
+def check_ignore_tilde_expansion(failures: Failures) -> None:
+    """S-018: a `~/...` ignore entry resolves against $HOME (patched here)."""
+    with real_tempdir() as tmp:
+        home = os.path.realpath(tmp)
+        hooks_copy = os.path.join(home, "hooks")
+        os.makedirs(hooks_copy)
+        shutil.copy(HOOK, hooks_copy)
+        shutil.copy(HOOKLIB, hooks_copy)
+        owned_dir = os.path.join(home, "owned")
+        os.makedirs(owned_dir)
+        Path(hooks_copy, "complexity-ignore").write_text("~/owned\n")
+        target = os.path.join(owned_dir, "tilde_target.py")
+        Path(target).write_text(big_function_src("huge_fn", 60))
+        code, out, _err = run_hook(
+            hook_input(target),
+            cwd=home,
+            hook_path=os.path.join(hooks_copy, "check-complexity.py"),
+            env={**os.environ, "HOME": home},
+        )
+        ok = code == 0 and out.strip() == ""
+        report(ok, "is_unowned-tilde-expansion", failures)
 
 
 def check_lizard_missing_fails_open(failures: Failures) -> None:
@@ -334,6 +361,7 @@ def main() -> None:
         check_ignore_exact_match,
         check_ignore_prefix_match,
         check_ignore_glob_match,
+        check_ignore_tilde_expansion,
         check_lizard_missing_fails_open,
         check_malformed_stdin_exits_clean,
         check_dual_output_contract,

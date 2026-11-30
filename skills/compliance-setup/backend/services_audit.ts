@@ -4,7 +4,9 @@
 
 import { createDbClient } from '../db/client';
 import { Env } from '../types';
-import { log } from '../logger';
+import { createLogger } from '../logger';
+
+const logger = createLogger('compliance');
 
 export const AuditAction = {
   USER_DATA_EXPORTED: 'user_data_exported',
@@ -53,7 +55,7 @@ export async function logAuditEvent(
   } catch (err) {
     // Log but never throw — audit logging must not break the request
     const error = err instanceof Error ? err.message : String(err);
-    log('error', 'audit log write failed', { action: params.action, targetId: params.targetId, error });
+    logger.error('audit log write failed', { action: params.action, targetId: params.targetId, error });
   } finally {
     await db.end();
   }

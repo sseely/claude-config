@@ -41,21 +41,21 @@ release pipeline pushing agents/skills/rules to a runtime distinct from the
 repo itself. "Drift" here means three concrete, checkable signals:
 
 1. **Frontmatter parse rate.** Every `agents/**/*.md` and `skills/*/SKILL.md`
-   frontmatter block must parse as YAML. The floor is 159/159 files; any
-   file that fails to parse is drift. `hooks/quality-gate.sh` (T3) appends
-   each run's pass count to `.agent-notes/fleet-signals.md`'s
+   frontmatter block must parse as YAML. Every file must pass; the live
+   count is the newest `Frontmatter Pass/Total` row of
+   `.agent-notes/fleet-signals.md`. Any file that fails to parse is drift.
+   `hooks/quality-gate.sh` appends each run's pass count to `.agent-notes/fleet-signals.md`'s
    `Frontmatter Pass/Total` column (row format: `| Date | Rules Lines |
    Frontmatter Pass/Total | Hook Tests Pass |`).
 2. **Inventory divergence.** A generated fleet inventory is checked against
-   source via a `--check` regeneration gate, landing as
-   `scripts/gen-fleet-inventory.py` (per decision FD-7). This gate does not
-   exist yet — labeled here as unverified intention until that script lands.
+   source via `scripts/gen-fleet-inventory.py --check` (per decision FD-7),
+   which `hooks/quality-gate.sh` runs on every invocation.
 3. **Rules budget.** The aggregate line count across `rules/*.md`
-   (`cat rules/*.md | wc -l`) is capped at 2020 lines. `hooks/quality-gate.sh`
-   (T3) appends the current count to `.agent-notes/fleet-signals.md`'s
+   (`cat rules/*.md | wc -l`) is capped by the `rules-line-cap` gate of `hooks/quality-gate.sh` (the
+   cap itself is stated in `docs/fleet/charter.md`). `hooks/quality-gate.sh`
+   appends the current count to `.agent-notes/fleet-signals.md`'s
    `Rules Lines` column on every run — read the newest row there for the
-   live count rather than trusting a number in this document (1958 as of
-   2026-09-02). Per decision AD-2, the answer to running out of room is a
+   live count rather than trusting a number in this document. Per decision AD-2, the answer to running out of room is a
    new file under `docs/`, not raising the cap.
 
 ## MEASURE 3.1 — risk tracking

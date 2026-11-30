@@ -4,7 +4,8 @@
 // testing-setup's test/helpers/db.ts (e.g. test/routes/me.test.ts).
 import { describe, it, expect, beforeEach } from 'vitest';
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
-import { truncateAll, createUserWithSession, query } from '../helpers/db';
+import { truncateAll, query } from '../helpers/db';
+import { createUserWithSession } from '../helpers/fixtures_auth';
 import { getSessionUserId } from '../../src/utils/oauth';
 import { handleExportData, handleDeleteAccount, handleRestoreAccount } from '../../src/routes/me';
 import type { User } from '../../src/types';

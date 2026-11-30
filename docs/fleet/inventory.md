@@ -6,63 +6,51 @@ Measured tiering of every agent and skill frontmatter file in this repo, on thre
 
 ## Summary
 
-### Agents: 112 total
+### Agents: 38 total
 
 Tool capability (Write/Edit/Bash in the effective tool set, after `disallowedTools` resolves against `tools`):
 
 | Tool capability tier | Count |
 |---|---|
-| write/exec-capable | 105 |
+| write/exec-capable | 34 |
 | inherits-all | 2 |
-| read-only | 5 |
+| read-only | 2 |
 
 Model pinning (an absent `model` key means the entry runs at whatever model the invoking session is on — this is not a safe or low-risk default, it is unbounded):
 
 | Model | Count |
 |---|---|
-| sonnet | 102 |
-| opusplan | 4 |
-| haiku | 3 |
-| opus | 3 |
+| sonnet | 34 |
+| haiku | 2 |
+| opus | 1 |
+| opusplan | 1 |
 
-### Skills: 24 total
+### Skills: 23 total
 
 Model pinning (same unset semantics as agents above):
 
 | Model | Count |
 |---|---|
-| unset | 24 |
+| unset | 23 |
 
 Permission blast radius (`allowed-tools` pre-approves tools for the invoking turn only — it is a blast-radius signal, never a capability restriction; see FD-1):
 
 | Blast radius | Count |
 |---|---|
-| none | 10 |
+| none | 9 |
 | narrow (1-3) | 1 |
-| moderate (4-7) | 4 |
-| broad (8+) | 9 |
+| moderate (4-7) | 3 |
+| broad (8+) | 10 |
 
 ## Agents
 
 | Path | Name | Model | Capability tier | Tool count |
 |---|---|---|---|---|
-| `agents/01-core-development/api-designer.md` | api-designer | sonnet | write/exec-capable | 15 |
-| `agents/01-core-development/backend-developer.md` | backend-developer | sonnet | write/exec-capable | 15 |
-| `agents/01-core-development/electron-pro.md` | electron-pro | sonnet | write/exec-capable | 15 |
 | `agents/01-core-development/frontend-developer.md` | frontend-developer | sonnet | write/exec-capable | 15 |
-| `agents/01-core-development/fullstack-developer.md` | fullstack-developer | sonnet | write/exec-capable | 15 |
-| `agents/01-core-development/graphql-architect.md` | graphql-architect | opusplan | write/exec-capable | 15 |
-| `agents/01-core-development/microservices-architect.md` | microservices-architect | sonnet | write/exec-capable | 15 |
-| `agents/01-core-development/mobile-developer.md` | mobile-developer | sonnet | write/exec-capable | 15 |
-| `agents/01-core-development/ui-designer.md` | ui-designer | sonnet | write/exec-capable | 15 |
-| `agents/01-core-development/websocket-engineer.md` | websocket-engineer | sonnet | write/exec-capable | 15 |
 | `agents/02-language-specialists/angular-architect.md` | angular-architect | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/cpp-pro.md` | cpp-pro | sonnet | write/exec-capable | 15 |
 | `agents/02-language-specialists/csharp-developer.md` | csharp-developer | sonnet | write/exec-capable | 15 |
-| `agents/02-language-specialists/django-developer.md` | django-developer | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/dotnet-framework-4.8-expert.md` | dotnet-framework-4.8-expert | sonnet | write/exec-capable | 17 |
-| `agents/02-language-specialists/elixir-expert.md` | elixir-expert | sonnet | write/exec-capable | 17 |
-| `agents/02-language-specialists/flutter-expert.md` | flutter-expert | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/golang-pro.md` | golang-pro | sonnet | write/exec-capable | 15 |
 | `agents/02-language-specialists/java-architect.md` | java-architect | opusplan | write/exec-capable | 15 |
 | `agents/02-language-specialists/javascript-pro.md` | javascript-pro | sonnet | write/exec-capable | 15 |
@@ -70,91 +58,29 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 | `agents/02-language-specialists/laravel-specialist.md` | laravel-specialist | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/nextjs-developer.md` | nextjs-developer | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/php-pro.md` | php-pro | sonnet | write/exec-capable | 15 |
-| `agents/02-language-specialists/powershell-5.1-expert.md` | powershell-5.1-expert | sonnet | write/exec-capable | 17 |
-| `agents/02-language-specialists/powershell-7-expert.md` | powershell-7-expert | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/python-pro.md` | python-pro | sonnet | write/exec-capable | 15 |
 | `agents/02-language-specialists/rails-expert.md` | rails-expert | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/react-specialist.md` | react-specialist | sonnet | write/exec-capable | 17 |
-| `agents/02-language-specialists/ruby-2-7-specialist.md` | ruby-2-7-specialist | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/ruby-specialist.md` | ruby-specialist | sonnet | write/exec-capable | 17 |
 | `agents/02-language-specialists/rust-engineer.md` | rust-engineer | sonnet | write/exec-capable | 15 |
 | `agents/02-language-specialists/spring-boot-engineer.md` | spring-boot-engineer | sonnet | write/exec-capable | 17 |
-| `agents/02-language-specialists/sql-pro.md` | sql-pro | sonnet | write/exec-capable | 15 |
 | `agents/02-language-specialists/swift-expert.md` | swift-expert | sonnet | write/exec-capable | 15 |
 | `agents/02-language-specialists/typescript-pro.md` | typescript-pro | sonnet | write/exec-capable | 15 |
 | `agents/02-language-specialists/vue-expert.md` | vue-expert | sonnet | write/exec-capable | 17 |
-| `agents/03-infrastructure/azure-infra-engineer.md` | azure-infra-engineer | sonnet | write/exec-capable | 6 |
-| `agents/03-infrastructure/cloud-architect.md` | cloud-architect | opusplan | write/exec-capable | 4 |
-| `agents/03-infrastructure/database-administrator.md` | database-administrator | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/deployment-engineer.md` | deployment-engineer | sonnet | write/exec-capable | 4 |
 | `agents/03-infrastructure/devops-engineer.md` | devops-engineer | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/docker-expert.md` | docker-expert | sonnet | write/exec-capable | 6 |
-| `agents/03-infrastructure/incident-responder.md` | incident-responder | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/kubernetes-specialist.md` | kubernetes-specialist | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/network-engineer.md` | network-engineer | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/platform-engineer.md` | platform-engineer | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/security-engineer.md` | security-engineer | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/sre-engineer.md` | sre-engineer | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/terraform-engineer.md` | terraform-engineer | sonnet | write/exec-capable | 4 |
-| `agents/03-infrastructure/terragrunt-expert.md` | terragrunt-expert | sonnet | write/exec-capable | 6 |
-| `agents/03-infrastructure/windows-infra-admin.md` | windows-infra-admin | sonnet | write/exec-capable | 6 |
-| `agents/04-quality-security/accessibility-tester.md` | accessibility-tester | sonnet | write/exec-capable | 10 |
-| `agents/04-quality-security/ad-security-reviewer.md` | ad-security-reviewer | opus | write/exec-capable | 17 |
-| `agents/04-quality-security/ai-risk-auditor.md` | ai-risk-auditor | sonnet | read-only | 9 |
-| `agents/04-quality-security/architect-reviewer.md` | architect-reviewer | sonnet | read-only | 9 |
-| `agents/04-quality-security/chaos-engineer.md` | chaos-engineer | sonnet | write/exec-capable | 17 |
 | `agents/04-quality-security/code-reviewer.md` | code-reviewer | sonnet | write/exec-capable | 10 |
-| `agents/04-quality-security/compliance-auditor.md` | compliance-auditor | sonnet | write/exec-capable | 10 |
 | `agents/04-quality-security/debugger.md` | debugger | sonnet | write/exec-capable | 17 |
-| `agents/04-quality-security/error-detective.md` | error-detective | sonnet | read-only | 9 |
-| `agents/04-quality-security/penetration-tester.md` | penetration-tester | sonnet | write/exec-capable | 10 |
 | `agents/04-quality-security/performance-engineer.md` | performance-engineer | sonnet | write/exec-capable | 10 |
-| `agents/04-quality-security/powershell-security-hardening.md` | powershell-security-hardening | opus | write/exec-capable | 17 |
 | `agents/04-quality-security/qa-expert.md` | qa-expert | sonnet | read-only | 9 |
 | `agents/04-quality-security/security-auditor.md` | security-auditor | sonnet | read-only | 9 |
 | `agents/04-quality-security/test-automator.md` | test-automator | sonnet | write/exec-capable | 17 |
-| `agents/05-data-ai/ai-engineer.md` | ai-engineer | sonnet | write/exec-capable | 6 |
-| `agents/05-data-ai/data-analyst.md` | data-analyst | sonnet | write/exec-capable | 4 |
-| `agents/05-data-ai/data-engineer.md` | data-engineer | sonnet | write/exec-capable | 6 |
-| `agents/05-data-ai/data-scientist.md` | data-scientist | sonnet | write/exec-capable | 6 |
-| `agents/05-data-ai/database-optimizer.md` | database-optimizer | sonnet | write/exec-capable | 4 |
-| `agents/05-data-ai/llm-architect.md` | llm-architect | opusplan | write/exec-capable | 6 |
-| `agents/05-data-ai/ml-engineer.md` | ml-engineer | sonnet | write/exec-capable | 6 |
-| `agents/05-data-ai/mlops-engineer.md` | mlops-engineer | sonnet | write/exec-capable | 6 |
-| `agents/05-data-ai/nlp-engineer.md` | nlp-engineer | sonnet | write/exec-capable | 4 |
-| `agents/05-data-ai/postgres-pro.md` | postgres-pro | sonnet | write/exec-capable | 5 |
-| `agents/05-data-ai/prompt-engineer.md` | prompt-engineer | sonnet | write/exec-capable | 6 |
 | `agents/06-developer-experience/build-engineer.md` | build-engineer | sonnet | write/exec-capable | 15 |
-| `agents/06-developer-experience/cli-developer.md` | cli-developer | sonnet | write/exec-capable | 15 |
 | `agents/06-developer-experience/dependency-manager.md` | dependency-manager | sonnet | write/exec-capable | 10 |
 | `agents/06-developer-experience/documentation-engineer.md` | documentation-engineer | sonnet | write/exec-capable | 15 |
-| `agents/06-developer-experience/git-workflow-manager.md` | git-workflow-manager | sonnet | write/exec-capable | 10 |
-| `agents/06-developer-experience/legacy-modernizer.md` | legacy-modernizer | sonnet | write/exec-capable | 17 |
-| `agents/06-developer-experience/mcp-developer.md` | mcp-developer | sonnet | write/exec-capable | 15 |
-| `agents/06-developer-experience/powershell-module-architect.md` | powershell-module-architect | sonnet | write/exec-capable | 17 |
-| `agents/06-developer-experience/powershell-ui-architect.md` | powershell-ui-architect | sonnet | write/exec-capable | 17 |
 | `agents/06-developer-experience/refactoring-specialist.md` | refactoring-specialist | sonnet | write/exec-capable | 17 |
-| `agents/06-developer-experience/slack-expert.md` | slack-expert | sonnet | write/exec-capable | 19 |
 | `agents/06-developer-experience/tooling-engineer.md` | tooling-engineer | sonnet | write/exec-capable | 17 |
-| `agents/07-specialized-domains/api-documenter.md` | api-documenter | sonnet | write/exec-capable | 6 |
 | `agents/07-specialized-domains/forge-app-developer.md` | forge-app-developer | sonnet | write/exec-capable | 14 |
-| `agents/07-specialized-domains/m365-admin.md` | m365-admin | sonnet | write/exec-capable | 6 |
-| `agents/07-specialized-domains/mobile-app-developer.md` | mobile-app-developer | sonnet | write/exec-capable | 4 |
-| `agents/07-specialized-domains/payment-integration.md` | payment-integration | sonnet | write/exec-capable | 6 |
-| `agents/07-specialized-domains/risk-manager.md` | risk-manager | sonnet | write/exec-capable | 4 |
-| `agents/08-business-product/business-analyst.md` | business-analyst | sonnet | write/exec-capable | 4 |
-| `agents/08-business-product/content-marketer.md` | content-marketer | sonnet | write/exec-capable | 3 |
-| `agents/08-business-product/legal-advisor.md` | legal-advisor | sonnet | write/exec-capable | 3 |
-| `agents/08-business-product/product-manager.md` | product-manager | sonnet | write/exec-capable | 3 |
-| `agents/08-business-product/project-manager.md` | project-manager | sonnet | write/exec-capable | 3 |
 | `agents/08-business-product/technical-writer.md` | technical-writer | sonnet | write/exec-capable | 5 |
-| `agents/08-business-product/ux-researcher.md` | ux-researcher | sonnet | write/exec-capable | 6 |
-| `agents/09-meta-orchestration/agent-installer.md` | agent-installer | haiku | write/exec-capable | 5 |
-| `agents/09-meta-orchestration/it-ops-orchestrator.md` | it-ops-orchestrator | sonnet | write/exec-capable | 7 |
-| `agents/10-research-analysis/data-researcher.md` | data-researcher | sonnet | write/exec-capable | 5 |
-| `agents/10-research-analysis/market-intelligence-analyst.md` | market-intelligence-analyst | sonnet | write/exec-capable | 5 |
-| `agents/10-research-analysis/research-analyst.md` | research-analyst | sonnet | write/exec-capable | 5 |
-| `agents/10-research-analysis/search-specialist.md` | search-specialist | sonnet | write/exec-capable | 5 |
 | `agents/explore.md` | Explore | haiku | inherits-all | all (inherited) |
 | `agents/plan.md` | Plan | haiku | inherits-all | all (inherited) |
 | `agents/plantuml-visual-qa.md` | plantuml-visual-qa | opus | write/exec-capable | 5 |
@@ -165,21 +91,20 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 |---|---|---|---|---|
 | `skills/analytics-setup/SKILL.md` | analytics-setup | unset | broad (8+) | 8 |
 | `skills/auth-setup/SKILL.md` | auth-setup | unset | broad (8+) | 8 |
-| `skills/brand-knowvah/SKILL.md` | brand-knowvah | unset | moderate (4-7) | 6 |
+| `skills/brand-knowvah/SKILL.md` | brand-knowvah | unset | moderate (4-7) | 7 |
 | `skills/changelog-generator/SKILL.md` | changelog-generator | unset | none | 0 |
 | `skills/code-review/SKILL.md` | code-review | unset | none | 0 |
 | `skills/commit/SKILL.md` | commit | unset | narrow (1-3) | 1 |
-| `skills/compliance-setup/SKILL.md` | compliance-setup | unset | moderate (4-7) | 6 |
+| `skills/compliance-setup/SKILL.md` | compliance-setup | unset | moderate (4-7) | 7 |
 | `skills/explore/SKILL.md` | explore | unset | none | 0 |
 | `skills/file-organizer/SKILL.md` | file-organizer | unset | none | 0 |
 | `skills/fix/SKILL.md` | fix | unset | none | 0 |
-| `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 8 |
+| `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 9 |
 | `skills/i18n-setup/SKILL.md` | i18n-setup | unset | broad (8+) | 8 |
-| `skills/internal-comms/SKILL.md` | internal-comms | unset | none | 0 |
 | `skills/payments-setup/SKILL.md` | payments-setup | unset | broad (8+) | 8 |
-| `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 8 |
+| `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 10 |
 | `skills/powerpoint-addin-setup/SKILL.md` | powerpoint-addin-setup | unset | broad (8+) | 8 |
-| `skills/project-bootstrap/SKILL.md` | project-bootstrap | unset | moderate (4-7) | 6 |
+| `skills/project-bootstrap/SKILL.md` | project-bootstrap | unset | broad (8+) | 8 |
 | `skills/review-pr/SKILL.md` | review-pr | unset | none | 0 |
 | `skills/sandbox/SKILL.md` | sandbox | unset | moderate (4-7) | 4 |
 | `skills/self-improve/SKILL.md` | self-improve | unset | broad (8+) | 10 |

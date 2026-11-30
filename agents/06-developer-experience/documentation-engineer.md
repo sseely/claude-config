@@ -34,7 +34,6 @@ Quality bar: the docs build/link-checker/example-test pipeline passes green.
 
 ## Required Rules
 
-- `~/.claude/rules/naming-conventions.md`
 - `~/.claude/rules/pr-workflow.md`
 - `~/.claude/rules/commits.md`
 - `~/.claude/rules/code-principles.md`

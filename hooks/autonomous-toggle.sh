@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 # autonomous-toggle.sh — Enable or disable autonomous permissions
 # for a project.
@@ -8,8 +8,13 @@ set -euo pipefail
 #   autonomous-toggle.sh off [project-dir]
 #
 # "on"  copies autonomous-settings.json into .claude/settings.json
-#        (backs up any existing settings first)
-# "off" restores the backup, or removes the settings file
+#        (backs up existing non-autonomous settings, never overwriting a
+#        backup) and writes the mission marker .claude/mission-active
+# "off" restores the backup (never deletes the settings file) and removes
+#        the marker
+#
+# Mission marker: <project>/.claude/mission-active, an empty file. quality-gate.sh
+# and edit-counter.py read it to know a mission is active.
 
 ACTION="${1:-}"
 PROJECT_DIR="${2:-.}"
@@ -18,6 +23,7 @@ SETTINGS_FILE="$SETTINGS_DIR/settings.json"
 BACKUP_FILE="$SETTINGS_DIR/settings.pre-autonomous.json"
 PROJECT_AUTONOMOUS="$SETTINGS_DIR/settings.autonomous.json"
 GLOBAL_TEMPLATE="$HOME/.claude/templates/autonomous-settings.json"
+MARKER="$SETTINGS_DIR/mission-active"
 
 if [[ -z "$ACTION" ]]; then
     echo "Usage: autonomous-toggle.sh on|off [project-dir]"
@@ -42,19 +48,30 @@ case "$ACTION" in
         # Guard: if settings already match the source, toggle is already on
         if cmp -s "$SETTINGS_FILE" "$SOURCE"; then
             echo "Already in autonomous mode"
+            mkdir -p "$SETTINGS_DIR"
+            : > "$MARKER"
             exit 0
         fi
 
         mkdir -p "$SETTINGS_DIR"
 
-        # Backup existing settings if present
+        # Back up only a non-autonomous live file, and never overwrite an
+        # existing backup: an older autonomous profile (source changed since)
+        # must not replace the real pre-autonomous settings.
         if [[ -f "$SETTINGS_FILE" ]]; then
-            cp "$SETTINGS_FILE" "$BACKUP_FILE"
-            echo "Backed up existing settings to $BACKUP_FILE"
+            if [[ -f "$BACKUP_FILE" ]]; then
+                echo "Existing backup kept at $BACKUP_FILE"
+            elif cmp -s "$SETTINGS_FILE" "$PROJECT_AUTONOMOUS" || cmp -s "$SETTINGS_FILE" "$GLOBAL_TEMPLATE"; then
+                echo "Live file is an autonomous profile; no backup taken"
+            else
+                cp "$SETTINGS_FILE" "$BACKUP_FILE"
+                echo "Backed up existing settings to $BACKUP_FILE"
+            fi
         fi
 
         cp "$SOURCE" "$SETTINGS_FILE"
         echo "Autonomous permissions enabled in $SETTINGS_FILE"
+        : > "$MARKER"
 
         # Verify .claude/ is actually ignored. Appending to .gitignore does
         # not untrack an already-tracked file, so a bare grep-and-append can
@@ -78,7 +95,9 @@ case "$ACTION" in
         # and the backup is still on disk at $BACKUP_FILE — recover by hand
         # with `cp "$BACKUP_FILE" "$SETTINGS_FILE"`. Never delete either file
         # to "clean up": losing the pre-autonomous profile is how an elevated
-        # profile survives a mission. Runbook: this comment.
+        # profile survives a mission. A leftover $MARKER only causes false
+        # `STOP (condition 2)` lines from quality-gate.sh; `rm <dir>/.claude/mission-active`
+        # is safe. Runbook: this comment.
         if [[ -f "$BACKUP_FILE" ]]; then
             # cp, not mv — the backup must survive until the restore is
             # verified, so a second `off` is a no-op rather than a deletion.
@@ -92,19 +111,22 @@ case "$ACTION" in
                 echo "Backup retained at $BACKUP_FILE. Resolve by hand." >&2
                 exit 1
             fi
-            rm -f "$BACKUP_FILE"
+            rm -f "$BACKUP_FILE" "$MARKER"
             echo "Restored pre-autonomous settings"
         elif [[ -f "$SETTINGS_FILE" ]]; then
             # No backup: either `off` already ran, or `on` was never used here.
             # Deleting the settings file is never the right answer — it would
             # destroy a profile this script did not create.
             if cmp -s "$SETTINGS_FILE" "$PROJECT_AUTONOMOUS" || cmp -s "$SETTINGS_FILE" "$GLOBAL_TEMPLATE"; then
+                rm -f "$MARKER"
                 echo "ERROR: $SETTINGS_FILE still holds the autonomous profile, but no backup exists at $BACKUP_FILE." >&2
                 echo "Not deleting it. Restore the intended profile by hand, or remove the file deliberately." >&2
                 exit 1
             fi
+            rm -f "$MARKER"
             echo "No backup found; $SETTINGS_FILE is not the autonomous profile — already off"
         else
+            rm -f "$MARKER"
             echo "No settings file found — already off"
         fi
         ;;

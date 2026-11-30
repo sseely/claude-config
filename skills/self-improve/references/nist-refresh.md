@@ -63,10 +63,9 @@ triggers.
 
 Agent C fetches at most 3 NIST URLs per run (AD-5), reusing the eight
 canonical rows already tracked in `research-urls.md`'s Agent C section
-(added by C3) rather than discovering new ones. Reason: Phase 1 is a
-synchronization barrier — every other Phase 1 agent waits on Agent C's
-completion — so an unbounded NIST check makes Agent C the long pole for
-the entire run. Prioritize the edition and Playbook audit-log checks
+(added by C3) rather than discovering new ones. Reason: Agent G
+waits on Agent C's note, so an unbounded NIST check makes Agent C the long
+pole for the run. Prioritize the edition and Playbook audit-log checks
 above; spend the third fetch on whichever `docs/nist-ai-rmf/` asset has
 the oldest `last-verified` date.
 

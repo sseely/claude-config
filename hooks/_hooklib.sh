@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # _hooklib.sh — shared shell helpers for hook scripts (sourced, not run).
 #
 # Extracted from the ~15-20 duplicated lines in log-hook-event.sh and
@@ -12,6 +13,7 @@
 
 # Read the hook's stdin payload (bounded by a 5s timeout so a stuck writer
 # cannot stall the session) into the caller's $HOOK_PAYLOAD variable.
+# shellcheck disable=SC2034  # HOOK_PAYLOAD is consumed by the sourcing script
 hook_read_payload() {
     HOOK_PAYLOAD=""
     if ! IFS= read -r -t 5 -d '' HOOK_PAYLOAD; then
@@ -19,13 +21,15 @@ hook_read_payload() {
     fi
 }
 
-# hook_rotate_log <file> [max_bytes=10485760] [max_age_days=30]
-# Renames <file> to "<file>.<timestamp>" once it exceeds either bound.
+# hook_rotate_log <file> [max_bytes=10485760] [max_age_days=30] [retain_days=14]
+# Renames <file> to "<file>.<timestamp>" once it exceeds either bound, then
+# deletes rotated siblings older than retain_days (D14/S-006).
 # Silent no-op when the file doesn't exist; failures are swallowed.
 hook_rotate_log() {
     local file="$1"
     local max_bytes="${2:-10485760}"
     local max_age_days="${3:-30}"
+    local retain_days="${4:-14}"
     [[ -f "$file" ]] || return 0
 
     local size mtime age_days
@@ -39,12 +43,17 @@ hook_rotate_log() {
     if [[ "$size" -gt "$max_bytes" || "$age_days" -gt "$max_age_days" ]]; then
         mv "$file" "$file.$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
     fi
+
+    find "$(dirname "$file")" -maxdepth 1 -name "$(basename "$file").[0-9]*" \
+        -mtime +"$retain_days" -delete 2>/dev/null || true
 }
 
 # hook_append_jsonl <event_name> <payload> <path>
 # Best-effort append of one JSONL row tagged with event_name and logged_at.
 # Any tool_input.command or error value over 200 chars is truncated with a
-# redaction marker before writing. Falls back to a raw printf/append when
+# redaction marker before writing. SubagentStop rows are rebuilt from an
+# allow-list of identifier fields only (D14/S-007); keep the list in sync with
+# ALLOW_KEYS in scripts/scrub-hook-logs.py. Falls back to a raw printf/append when
 # python3 is unavailable or the payload fails to parse as JSON.
 hook_append_jsonl() {
     local event_name="$1"
@@ -67,6 +76,10 @@ try:
         event = {"raw": raw}
 except Exception:
     event = {"raw": raw}
+SUBAGENT_STOP_ALLOW = ("session_id", "agent_id", "agent_type", "cwd",
+                       "stop_hook_active")
+if event_name == "SubagentStop":
+    event = {k: event[k] for k in SUBAGENT_STOP_ALLOW if k in event}
 tool_input = event.get("tool_input")
 if isinstance(tool_input, dict) and "command" in tool_input:
     tool_input["command"] = redact(tool_input["command"])

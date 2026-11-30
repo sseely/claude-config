@@ -37,6 +37,10 @@
       "type": "string",
       "description": "License identifier or note covering this skill's content."
     },
+    "background": {
+      "type": "boolean",
+      "description": "Only applies with 'context: fork'. false waits for the forked subagent's result in the invoking turn (keeping its full tool set); default true runs it in the background (skills.md frontmatter table, v2.1.218+)."
+    },
     "context": {
       "type": "string",
       "description": "Optional additional context string associated with the skill."
