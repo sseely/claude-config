@@ -59,3 +59,9 @@
 - **Finding**: (1) `pgrep -f <text>` inside a test matches the agent harness's own `bash -c` command line when that text appears in the tool command; probe a recorded pid with `kill -0` instead. (2) macOS 15 ships `/usr/bin/timeout` and `/usr/bin/jq`; Homebrew's GNU `timeout` comes first on this PATH. (3) Adding `timeout -k <dur>` in the shared driver broke dot-engine's fake `timeout` stub (it treated `-k` as the duration); stubs must skip options. (4) `f || rc=$?` runs all of `f`'s call tree with `set -e` off (bash 5.3 verified by three reviewers); keep must-not-fail paths out of `||`/`if` contexts.
 - **Impact**: Write stubs that tolerate option flags, and assert on pids, not process names.
 - **Confidence**: High
+
+## Observation: plantuml-engine queue runs in the user's main checkout (2026-11-30)
+- **Context**: Post-T22 guarded smoke of the shared driver through plantuml-engine's pointer
+- **Finding**: P has `QUEUE_DIR` empty (in place), so `prepare_tree` switches the main checkout to `feature/parity-queue`. The checkout was on `chore/release-push-trigger`; the smoke switched it (clean tree) and the orchestrator switched it back. The pre-migration P driver behaved the same.
+- **Impact**: Before any P run (even `next` without --execute), note the current branch and restore it afterwards, or move P to a worktree like D/E.
+- **Confidence**: High
