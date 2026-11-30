@@ -143,14 +143,16 @@ handle_ready() { # path from the ready line
     exit "$EXIT_OK"
   fi
   PLAN_BRIEF="$1"
-  if [[ "$PICKED" == '#'* ]]; then
-    PLAN_ISSUE="${PICKED#\#}"
-  else
-    PLAN_ISSUE="$(planned_issue)"
-  fi
-  if [[ -z "$PLAN_ISSUE" ]]; then
-    say "blocked: no planned issue found for $PLAN_BRIEF"
-    exit "$EXIT_BLOCKED"
+  [[ "$PICKED" != '#'* ]] || PLAN_ISSUE="${PICKED#\#}"
+  # A named source is read with `gh issue view`, which does not lag; for `next`
+  # the loop re-lists queue:planned, so wait until the listing shows the issue
+  # (lib/labels.sh) rather than plan again on a stale listing.
+  if [[ "$IQ_SOURCE" == next ]]; then
+    if ! wait_for_planned present "$PLAN_ISSUE"; then
+      say "blocked: no planned issue found for $PLAN_BRIEF: $PLANNED_LABEL did not list ${PLAN_ISSUE:+#$PLAN_ISSUE }within ${LABEL_WAIT_TIMEOUT}s (label lag)"
+      exit "$EXIT_BLOCKED"
+    fi
+    PLAN_ISSUE="${PLAN_ISSUE:-$LISTED_ISSUE}"
   fi
   PLAN_RESULT=execute
 }

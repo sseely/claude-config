@@ -33,6 +33,20 @@ P = plantuml-engine, D = dot-engine, E = elk-engine.
 (unchanged location). Lock: `$LOG_DIR/driver.lock`. Report:
 `$LOG_DIR/morning-report.md`.
 
+### Label lag (env only, not config.sh)
+
+GitHub's label-filtered issue listing can trail a label write. With source
+`next`, the driver polls `queue:planned` after the two writes the next pass
+depends on (`lib/labels.sh`):
+
+| After | Waits until | On timeout |
+|---|---|---|
+| a planner `ready` | the listing holds the planned issue | exit 2, `… (label lag)` |
+| the `queue:on-branch` relabel | the listing no longer holds the issue | warning; the LANDED guard skips it |
+
+`MISSION_LABEL_WAIT_INTERVAL` (default 5 s) and `MISSION_LABEL_WAIT_TIMEOUT`
+(default 120 s). A named source (`#N`) reads the issue directly and never polls.
+
 ## Exit codes
 
 | Code | Meaning |

@@ -27,7 +27,8 @@ declare -F run_hook >/dev/null || run_hook() {
   shift
   (cd "$IQ_QUEUE_DIR" && "$hook" "$@")
 }
-for lib in session tree execute review; do
+export MISSION_LABEL_WAIT_INTERVAL=0 MISSION_LABEL_WAIT_TIMEOUT=2
+for lib in session tree labels execute review; do
   # shellcheck source=/dev/null
   source "$SCRIPTS/lib/$lib.sh" || { echo "cannot load lib/$lib.sh" >&2; exit 2; }
 done
@@ -119,6 +120,22 @@ check 'exec model and timeout reach claude' 'prompt_of | grep -q -- "--model fab
 check 'review stage runs between verify_landed and the relabel' \
   'v=$(grep -n "^  verify_landed " "$SCRIPTS/lib/execute.sh" | cut -d: -f1); [[ -n $v && "$(sed -n "$((v + 1))p" "$SCRIPTS/lib/execute.sh")" == "  run_review \"\$issue\" \"\$brief\" \"\$base\""* && "$(sed -n "$((v + 2))p" "$SCRIPTS/lib/execute.sh")" == "  _exec_land \"\$issue\"" ]]'
 check 'REVIEW=off skips the review stage here' '! grep -q "REVIEW: " "$ROOT/logs/"*-review-tasks.md 2>/dev/null'
+
+# --- label lag after the on-branch relabel (lib/labels.sh, source next) ---
+setup inplace P
+IQ_SOURCE=next run_exec
+check 'source next: a listing without the issue needs no wait or warning' \
+  '[[ $RC == 0 && "$OUT" != *"label lag"* && "$(gh_calls | grep -c "issue list --label queue:planned")" == 1 ]]'
+setup inplace P
+stub_route gh 'issue list*' "$ISSUE"
+IQ_SOURCE=next run_exec
+check 'source next: a listing that keeps the issue warns, the landing stands' \
+  '[[ $RC == 0 && "$OUT" == *"still lists #$ISSUE after 2s (label lag)"* && "$(gh_calls | grep -c "issue list --label queue:planned")" == 3 ]]'
+check 'the wait comes after the relabel' \
+  '[[ "$(gh_calls | grep -n "" | grep -m1 "issue list" | cut -d: -f1)" -gt "$(gh_calls | grep -nx "$ON_BRANCH_CALL" | cut -d: -f1)" ]]'
+setup inplace P
+run_exec
+check 'a named source never polls the listing' '! gh_calls | grep -q "issue list"'
 
 # --- LANDED guard ---
 setup inplace P

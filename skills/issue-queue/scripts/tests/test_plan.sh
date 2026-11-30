@@ -29,6 +29,8 @@ SCRIPTS="$SCRIPTS"
 source "\$SCRIPTS/lib/env.sh"
 source "\$SCRIPTS/lib/session.sh"
 source "\$SCRIPTS/lib/hooks.sh"
+export MISSION_LABEL_WAIT_INTERVAL=0 MISSION_LABEL_WAIT_TIMEOUT=2
+source "\$SCRIPTS/lib/labels.sh"
 source "\$SCRIPTS/lib/plan.sh"
 export MISSION_REPO_DIR="$REPO" MISSION_LOG_DIR="$ROOT/logs"
 IQ_DRIVER_DIR="\$SCRIPTS"
@@ -184,15 +186,19 @@ check 'ready line gives the brief' '[[ $RC == 0 && "$(cat "$EXECLOG")" == "EXEC 
 check 'lagging planned list is not re-queried' '[[ "$(stub_count gh)" == 1 ]]'
 : >"$EXECLOG"; stub_reset claude gh; stub_script claude "$READY"; stub_script gh ''
 hook pick-issue 'n=$(cat "$IQ_LOG_DIR/pick2.n" 2>/dev/null || echo 0); echo $((n+1)) >"$IQ_LOG_DIR/pick2.n"; if [[ $n == 0 ]]; then echo "#108"; else echo done; fi'
+stub_script gh '' 108 108 ''
 go next --execute
-check 'picked #N + ready: no list after planning' '[[ $RC == 0 && "$(stub_count gh)" == 2 && "$(head -n 1 "$EXECLOG")" == "EXEC issue=108 brief=plans/x/README.md" ]]'
+check 'picked #N + ready: waits until queue:planned lists #N, then runs it' '[[ $RC == 0 && "$(head -n 1 "$EXECLOG")" == "EXEC issue=108 brief=plans/x/README.md" && "$(stub_calls gh | head -n 2 | grep -c "issue list --label queue:planned")" == 2 ]]'
+: >"$EXECLOG"; rm -f "$ROOT/logs/pick2.n"; stub_reset claude gh; stub_script claude "$READY"; stub_script gh '' 107
+go next --execute
+check 'picked #N + ready: a listing that never shows #N blocks (label lag)' '[[ $RC == 2 && "$OUT" == *"did not list #108 within 2s (label lag)"* && "$(stub_count gh)" == 4 && ! -s "$EXECLOG" ]]'
 rm "$IQ_CUSTOM_DIR/scripts/pick-issue"
 : >"$EXECLOG"; stub_reset claude gh; stub_script claude "$READY" 'PLAN-MISSION: done'; stub_script gh '' 108 ''
 go next --execute
 check 'planner pick: planned listed once to name the issue' '[[ "$(head -n 1 "$EXECLOG")" == "EXEC issue=108 brief=plans/x/README.md" ]]'
 stub_reset claude gh; stub_script claude "$READY"; stub_script gh ''
 go next --execute
-check 'planner pick with an empty listing blocks' '[[ $RC == 2 && "$OUT" == *"no planned issue found"* ]]'
+check 'planner pick with an empty listing blocks' '[[ $RC == 2 && "$OUT" == *"no planned issue found"* && "$OUT" == *"(label lag)"* ]]'
 stub_reset claude gh; stub_script claude 'PLAN-MISSION: ready somewhere/else.md'
 go '#108' --execute
 check 'ready without a plans/ path is no outcome' '[[ $RC == 3 ]]'

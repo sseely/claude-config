@@ -103,6 +103,11 @@ _exec_land() {
   LANDED="$LANDED$issue "
   sha="$(git rev-parse --short HEAD)"
   timeout "$GH_TIMEOUT" gh issue edit "$issue" --remove-label "$PLANNED_LABEL" --add-label "$ON_BRANCH_LABEL"
+  # The next pass lists queue:planned (source next): wait out the label lag
+  # (lib/labels.sh); the LANDED guard still covers a listing that never catches up.
+  if [[ "${IQ_SOURCE:-}" == next ]] && ! wait_for_planned absent "$issue"; then
+    say "warning: $PLANNED_LABEL still lists #$issue after ${LABEL_WAIT_TIMEOUT}s (label lag); the LANDED guard skips it"
+  fi
   timeout "$GH_TIMEOUT" gh issue comment "$issue" --body "On \`$WORK_BRANCH\` as $sha, unsigned and not pushed. Closes when the branch merges."
   _exec_after_land "$issue" "$sha"
   write_report "running: #$issue landed, $(date '+%a %H:%M')"

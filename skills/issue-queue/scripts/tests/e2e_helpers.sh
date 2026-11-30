@@ -128,7 +128,8 @@ clock() {
 # run <args...>: sets OUT and RC; run under timeout with the real report
 run() {
   OUT="$(cd "$ROOT" && env "${UNSET_ENV[@]}" MISSION_LOG_DIR="$LOGD" MISSION_REPO_DIR="$REPO" \
-    MISSION_REVIEW=off IQ_STUB_CUTOFF_BASE="$CUTOFF_BASE" ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"} \
+    MISSION_REVIEW=off MISSION_LABEL_WAIT_INTERVAL=0 MISSION_LABEL_WAIT_TIMEOUT=2 \
+    IQ_STUB_CUTOFF_BASE="$CUTOFF_BASE" ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"} \
     timeout "$RUN_TIMEOUT" "$BASH" "$DRV/mission-driver.sh" "$@" 2>&1)"
   RC=$?
 }

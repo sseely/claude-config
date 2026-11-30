@@ -19,7 +19,8 @@ EXIT_BLOCKED=2 EXIT_HALTED=4 EXIT_PLAN_LIMIT=5 EXIT_NOT_PLAN_LOGIN=78
 declare -F write_report >/dev/null || write_report() { echo "$1" >>"$ROOT/report.log"; }
 declare -F brief_of >/dev/null || brief_of() { printf '%s\n' "${TEST_BRIEF-plans/m1/README.md}"; }
 declare -F run_hook >/dev/null || run_hook() { return 0; }
-for lib in session tree execute review; do
+export MISSION_LABEL_WAIT_INTERVAL=0 MISSION_LABEL_WAIT_TIMEOUT=2
+for lib in session tree labels execute review; do
   # shellcheck source=/dev/null
   source "$SCRIPTS/lib/$lib.sh" || { echo "cannot load lib/$lib.sh" >&2; exit 2; }
 done
