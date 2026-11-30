@@ -64,3 +64,7 @@ skills/synced/
 
 .serena/cache/
 .claude/
+
+# Trashed skills (T26 trash-instead-of-delete) and MCP discovery runtime state
+skills/.trash/
+state/
