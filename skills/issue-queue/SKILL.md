@@ -1,0 +1,153 @@
+---
+name: issue-queue
+description: >
+  Run and supervise the current project's GitHub issue queue from this
+  session. Launches the project's mission driver in the background (fresh
+  claude -p sessions plan and execute queue:ready issues), verifies what
+  landed, and reports what needs the maintainer. Project specifics live in
+  .claude/issue-queue-custom/README.md. Use on "resume", "run the queue",
+  "work the issues", or to check on a queue run.
+---
+
+# Issue queue
+
+A mission driver takes the repository's GitHub issues labelled `queue:ready`,
+plans each with `/plan-mission --unattended #N`, and executes the brief, one
+fresh `claude -p` session per step. Each mission lands as one unsigned commit
+with `Refs: #N`. This session checks the state, launches the driver, waits,
+verifies what landed, and reports. The maintainer signs, pushes and merges.
+
+## Project settings
+
+1. Find the repository: `git rev-parse --show-toplevel` and
+   `gh repo view --json nameWithOwner`. The issues are that repository's.
+2. Read `<repo>/.claude/issue-queue-custom/README.md` in full before anything
+   else. If it is missing, stop and say the project has no queue set up.
+3. The README names the driver, the checkout or worktree and branch the queue
+   runs in, the cutoff, the launch commands, and the project's own checks,
+   exit codes, verification, report items, labels and limits. Where it differs
+   from this file, the README wins.
+4. Project scripts live in `.claude/issue-queue-custom/scripts/` when the
+   README mentions them.
+
+A bare "resume" means: check the state and start the queue without asking
+again, unless the README says the queue is held. Any other instruction in the
+same message takes precedence.
+
+## Before launching
+
+1. **Drivers already running:** `pgrep -fl mission-driver`, then for each pid
+   `lsof -a -p <pid> -d cwd -Fn`. A driver whose working directory is in this
+   repository or its queue worktree is ours: wait for it, never start a second.
+   Others share CPU and the plan's usage limit; say so. The README names any
+   queue that must not run at the same time.
+2. **Load:** `uptime`. Above about 12, say so and ask before launching.
+   Timing-capped gates and surveys fake timeouts under load.
+3. **Tree:** `git status -sb` in the queue checkout must be clean. Do not clean
+   it without asking.
+4. **Leftovers:** `git for-each-ref refs/mission-base`. An entry means a
+   mission halted or died part way; read its issue. A planner blocked at
+   Phase 8 parks its brief in `.claude/plan-drafts/<name>/`, and
+   `.plan-mission-progress.md` says how to restore it.
+5. **What will run:** `gh issue list --label queue:ready`, `--label
+   queue:planned` and `--label needs-ruling`. An issue with "Blocked by #N"
+   waits until #N is closed or `queue:on-branch`. Rulings don't block the
+   queue, but tell the maintainer about them.
+6. **Project checks:** run the README's.
+
+## Common causes
+
+The queue works on causes, not only issues. When three or more open issues
+share a mechanism (the same upstream class, source file or construct), propose
+one combined ticket to the maintainer before the queue plans them one by one.
+The README names the project's mechanism (tool, ticket label, body format).
+Open or relabel tickets only on the maintainer's word.
+
+## Launching
+
+Run the driver as a background Bash command (`run_in_background: true`) from
+the directory the README gives. Never run it in the foreground, never with
+`&`, and never under `/loop`. The usual forms:
+
+```sh
+<driver> next --execute     # work the queue until done, halt, limit or cutoff
+<driver> '#N' --execute     # one named issue
+<driver> next               # plan only, then stop (exit 10)
+```
+
+The driver runs on the claude.ai plan login only, never API billing.
+
+Don't poll while it runs; the harness wakes this session when the driver exits.
+If the maintainer asks for progress, read the last lines of the driver's output
+file, then `.claude/mission-logs/morning-report.md`, then the last `assistant`
+text in the newest `.claude/mission-logs/*-exec.jsonl` (via `jq`).
+
+## When it exits
+
+Read the morning report and the driver output. The README may add rows or
+change a row's meaning.
+
+| Exit | Meaning | What to do |
+|---|---|---|
+| 0 | queue done, or one issue finished | verify, then report |
+| 2 | blocked: dirty tree, another driver, a parked named issue | show the reason; don't clean the tree without asking |
+| 3 | planner gave no outcome line | read the plan log's last result; report |
+| 4 | a mission halted or failed verification | read the issue's halt comment and the exec log's last result; state the cause in one or two sentences; don't relaunch without the maintainer |
+| 5 | plan usage limit | say when to rerun |
+| 6 | cutoff reached (the harness may call this "failed") | normal stop; a written brief waits for the next run |
+| 10 | a brief waits for `--execute` | ask whether to execute |
+| 64 | usage error | fix the command line |
+| 78 | not on the plan login | stop; the maintainer fixes auth |
+
+## Verify before reporting
+
+A mission's claims are not evidence. For each new commit:
+
+- The mission is exactly one commit, and its diffstat fits what the message
+  says.
+- Read `permission_denials` in the last `result` event of each exec log.
+- Read every `needs-ruling` issue the mission filed and check its evidence
+  yourself.
+- Check that new issues follow the filing rules: searched before filing, one
+  issue per mechanism, a "Blocked by" line where one applies.
+- Run the README's extra verification.
+
+## Report
+
+Lead with what landed and what needs the maintainer. Always list, from the
+morning report and `gh issue list --label needs-ruling`:
+
+- every ruling waiting, one line each: the issue, the question, the options
+  found. Rulings may be appended to the issue body as the maintainer's notes,
+  so read the body as well as the comments;
+- combined tickets waiting for approval, with the members each subsumes;
+- conformance lost (expect zero), tests that lost lines, new accepted
+  divergences;
+- writes outside a mission's write-set, new dependencies, edits to locked
+  decisions;
+- unreviewed auto-confirmed decisions;
+- the open-issue count, the number filed since the last run, and how many
+  went to an existing ticket instead;
+- the README's extra report items.
+
+## Never
+
+- Sign, push, rebase or open a PR. Signing is the maintainer's; the README
+  says what this session prepares for the hand-over.
+- Relaunch after exit 4, or relabel issues on your own initiative, except to
+  apply a ruling the maintainer gave or to put an issue they named into
+  `queue:ready`.
+- Edit tracked files in the queue checkout while the driver runs.
+- Write outside this repository, apart from `/tmp`, tool caches and this
+  session's memory. Never `~/.claude`; the README lists sibling repositories
+  that are off limits.
+- Replace a driver script in place while a run could be in progress: Bash
+  reads a script incrementally, so replace it atomically (write, then `mv`).
+
+## Labels
+
+`queue:ready` (the planner may pick it), `queue:planned` (brief written,
+mission pending), `queue:on-branch` (landed on the queue branch; closes when
+the branch merges), `needs-ruling` (waits on the maintainer; the queue skips
+it), `follow-up` (found by a mission; not queued until the maintainer says
+so). The README lists the project's other labels.

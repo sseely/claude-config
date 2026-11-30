@@ -1,0 +1,25 @@
+# issue-queue: project skills → one global skill (2026-11-30)
+
+## Observation: project queue files are not in git
+- **Context**: Removing `.claude/skills/issue-queue/` from elk-engine, plantuml-engine, dot-engine
+- **Finding**: None of the three skills, drivers, reports or tools are tracked. elk-engine's whole `.claude/` is untracked (not ignored); plantuml-engine ignores `.claude/` in `.gitignore`; dot-engine excludes the queue files one by one in `.git/info/exclude` (now including `.claude/issue-queue-custom/`). Deleting them cannot be undone with git.
+- **Impact**: Back up before deleting or moving queue files in these repos (Phase 2 driver merge especially).
+- **Confidence**: High
+
+## Observation: driver header comments name the deleted skill path
+- **Context**: Grep for `skills/issue-queue` after deletion
+- **Finding**: `dot-engine/.claude/mission-driver.sh:13` and `elk-engine/.claude/mission-driver.sh:19` still say `.claude/skills/issue-queue/SKILL.md`. Left as-is; the Phase 2 shared driver replaces both files.
+- **Impact**: Fix in Phase 2, not by editing live drivers.
+- **Confidence**: High
+
+## Observation: the elk fork queue's driver escapes `pgrep mission-driver`
+- **Context**: Generalising the "drivers already running" check
+- **Finding**: `elk-engine/.claude/elk-queue/driver.sh` (skill `issue-queue-elk`) is not named `mission-driver`, so the global skill's `pgrep -fl mission-driver` does not see it. elk-engine's README keeps its lock-file check.
+- **Impact**: A shared driver in Phase 2 should use one discoverable process name or a lock registry.
+- **Confidence**: High
+
+## Observation: hook-tests gate fails on stale fixture paths (pre-existing)
+- **Context**: Running `hooks/quality-gate.sh ~/.claude` before committing the skill
+- **Finding**: `hooks/test_check_complexity.py:32-36` fixtures `~/git/knowvah/plantuml-ts/src/core/math/AsciiMath.ts` and `~/git/plantuml/LICENSE` do not exist on this machine, so `is_unowned-exact-match` and `is_unowned-prefix-match` fail with "fixture path missing". Unrelated to the skill change.
+- **Impact**: Needs a dedicated fix (point fixtures at temp files or existing ignore-list paths); `hooks/complexity-ignore` also still names `~/git/plantuml-ts/...`.
+- **Confidence**: High
