@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Temp git fixtures for issue-queue suites. Source this file (it sources
+# stubs.sh from its own directory, so "$IQ_TEST_LIB" must hold both).
+#
+#   fixture_repo inplace|worktree [P|D|E]
+#       creates ROOT (mktemp), a bare ORIGIN ($ROOT/origin.git), a clone REPO
+#       ($ROOT/repo, one commit on main, pushed), writes
+#       $REPO/.claude/issue-queue-custom/config.sh, installs the stubs first on
+#       PATH. Exports ROOT, REPO, ORIGIN, QUEUE, IQ_CUSTOM_DIR.
+#       Shape default: inplace -> P, worktree -> D. Config shape and queue
+#       placement are independent: QUEUE_DIR is empty for inplace and
+#       $ROOT/repo-queue for worktree. QUEUE = $REPO (inplace) or that path
+#       (worktree; not created, the driver creates it).
+#   fixture_cleanup   remove ROOT, restore PATH, unset the exported variables.
+# Shapes (decisions.md "Contract: config.sh"):
+#   P  branch feature/parity-queue, cutoff 2, no links/policy/settings,
+#      untracked ERE ^\.agent-notes/[^/]+\.md$
+#   D  chore/issue-queue, cutoff 22, settings, 1 policy file, links node_modules
+#   E  chore/issue-queue, cutoff 2, settings, 2 policy files, links node_modules
+#      .tools, EXEC_TIMEOUT 24h, untracked ^\.agent-notes/{mission}-planning\.md$
+# Settings/policy/rulings files named by D/E are created empty in REPO.
+
+FIXTURE_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=stubs.sh
+source "$FIXTURE_LIB_DIR/stubs.sh"
+
+FIXTURE_QUEUE_NAME=repo-queue
+FIXTURE_SETTINGS=.claude/queue-settings.json
+FIXTURE_POLICY=.claude/queue-policy.md
+FIXTURE_RULINGS=.claude/queue-rulings.md
+
+fixture_repo() {
+  local placement="$1" shape="${2:-}"
+  [[ -n "$shape" ]] || { [[ "$placement" == inplace ]] && shape=P || shape=D; }
+  ROOT="$(mktemp -d)"
+  ORIGIN="$ROOT/origin.git"
+  REPO="$ROOT/repo"
+  stubs_install
+  _fixture_init_git
+  IQ_CUSTOM_DIR="$REPO/.claude/issue-queue-custom"
+  mkdir -p "$IQ_CUSTOM_DIR/scripts"
+  local qdir=""
+  QUEUE="$REPO"
+  if [[ "$placement" == worktree ]]; then
+    qdir="$ROOT/$FIXTURE_QUEUE_NAME"; QUEUE="$qdir"
+  fi
+  _fixture_config "$shape" "$qdir" >"$IQ_CUSTOM_DIR/config.sh"
+  _fixture_touch_files "$shape"
+  export ROOT REPO ORIGIN QUEUE IQ_CUSTOM_DIR
+}
+
+fixture_cleanup() {
+  [[ -n "${ROOT:-}" ]] && rm -rf "${ROOT:?}"
+  stubs_remove
+  unset ROOT REPO ORIGIN QUEUE IQ_CUSTOM_DIR
+}
+
+_fixture_init_git() {
+  git init -q --bare -b main "$ORIGIN"
+  git clone -q "$ORIGIN" "$REPO" 2>/dev/null
+  git -C "$REPO" config user.email t@example.com
+  git -C "$REPO" config user.name t
+  git -C "$REPO" config commit.gpgsign false
+  echo base >"$REPO/file"
+  git -C "$REPO" add file
+  git -C "$REPO" commit -qm 'chore: base'
+  git -C "$REPO" branch -M main
+  git -C "$REPO" push -q origin main
+  # as the real projects ignore their local tooling
+  printf '.claude/\nnode_modules\n.tools\n' >>"$REPO/.git/info/exclude"
+}
+
+_fixture_touch_files() {
+  [[ "$1" == P ]] && return 0
+  : >"$REPO/$FIXTURE_SETTINGS"
+  : >"$REPO/$FIXTURE_POLICY"
+  [[ "$1" == E ]] && : >"$REPO/$FIXTURE_RULINGS"
+  return 0
+}
+
+_fixture_config() { # shape queue-dir -> config.sh text on stdout
+  local shape="$1" qdir="$2"
+  case "$shape" in
+    P) _fixture_config_p "$qdir" ;;
+    D) _fixture_config_d "$qdir" ;;
+    E) _fixture_config_e "$qdir" ;;
+    *) echo "fixture: unknown shape $shape" >&2; return 1 ;;
+  esac
+}
+
+_fixture_config_p() {
+  cat <<E
+WORK_BRANCH=feature/parity-queue
+QUEUE_DIR='$1'
+CUTOFF_HOUR=2
+EXEC_ALLOWED_UNTRACKED='^\\.agent-notes/[^/]+\\.md\$'
+E
+}
+
+_fixture_config_d() {
+  cat <<E
+WORK_BRANCH=chore/issue-queue
+QUEUE_DIR='$1'
+CUTOFF_HOUR=22
+SETTINGS_FILE=$FIXTURE_SETTINGS
+POLICY_FILES=($FIXTURE_POLICY)
+WORKTREE_LINKS=(node_modules)
+EXEC_ALLOWED_UNTRACKED=
+E
+}
+
+_fixture_config_e() {
+  cat <<E
+WORK_BRANCH=chore/issue-queue
+QUEUE_DIR='$1'
+CUTOFF_HOUR=2
+EXEC_TIMEOUT=24h
+SETTINGS_FILE=$FIXTURE_SETTINGS
+POLICY_FILES=($FIXTURE_POLICY $FIXTURE_RULINGS)
+WORKTREE_LINKS=(node_modules .tools)
+EXEC_ALLOWED_UNTRACKED='^\\.agent-notes/{mission}-planning\\.md\$'
+E
+}
