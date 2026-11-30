@@ -118,7 +118,7 @@ execute_planned() {
   base="$(mission_base "$issue")"
   _exec_check_base "$issue" "$base"
   _exec_session "$issue" "$brief" "$base"
-  verify_landed "$issue" "$base"
+  verify_landed "$issue" "$base"; run_review "$issue" "$brief" "$base" # D12 review stage (lib/review.sh)
   # review stage hook point (T11)
   _exec_land "$issue"
 }
