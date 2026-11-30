@@ -78,7 +78,6 @@
       "Bash(curl -s https://raw.githubusercontent.com/**:*)",
       "Bash(~/.claude/hooks/quality-gate.sh:*)",
       "Read(./**)",
-      "Write(./**)",
       "Edit(./**)",
       "WebFetch",
       "WebSearch",
