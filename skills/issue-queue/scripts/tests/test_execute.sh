@@ -27,7 +27,7 @@ declare -F run_hook >/dev/null || run_hook() {
   shift
   (cd "$IQ_QUEUE_DIR" && "$hook" "$@")
 }
-for lib in session tree execute; do
+for lib in session tree execute review; do
   # shellcheck source=/dev/null
   source "$SCRIPTS/lib/$lib.sh" || { echo "cannot load lib/$lib.sh" >&2; exit 2; }
 done
@@ -51,7 +51,7 @@ setup() {
   SETTINGS_FILE="${SETTINGS_FILE:-}"
   EXEC_MODEL=fable EXEC_TIMEOUT="${EXEC_TIMEOUT:-12h}" GH_TIMEOUT=30s
   EXEC_PROMPT_EXTRA='' RULING_ISSUE_LABELS=needs-ruling TEST_BRIEF=$BRIEF_PATH
-  LANDED=' '
+  LANDED=' ' REVIEW=off # the review stage has its own suite (test_review.sh)
   mkdir -p "$ROOT/logs"
   IQ_REPO_DIR="$REPO" IQ_QUEUE_DIR="${QUEUE_DIR:-$REPO}" LOG_DIR="$ROOT/logs"
   export IQ_REPO_DIR IQ_QUEUE_DIR LOG_DIR
@@ -116,8 +116,9 @@ check 'main untouched' '[[ "$(git -C "$REPO" rev-parse main)" == "$BASE" ]]'
 check 'nothing pushed' '! git --git-dir="$ORIGIN" branch --list | grep -q parity-queue'
 check 'report says running' 'grep -q "running #$ISSUE" "$ROOT/report.log"'
 check 'exec model and timeout reach claude' 'prompt_of | grep -q -- "--model fable"'
-check 'review hook point marker sits between verify_landed and the relabel' \
-  'v=$(grep -n "^  verify_landed " "$SCRIPTS/lib/execute.sh" | cut -d: -f1); m=$(grep -nxF "  # review stage hook point (T11)" "$SCRIPTS/lib/execute.sh" | cut -d: -f1); [[ -n $v && $m == $((v + 1)) && "$(sed -n "$((m + 1))p" "$SCRIPTS/lib/execute.sh")" == "  _exec_land \"\$issue\"" ]]'
+check 'review stage runs between verify_landed and the relabel' \
+  'v=$(grep -n "^  verify_landed " "$SCRIPTS/lib/execute.sh" | cut -d: -f1); [[ -n $v && "$(sed -n "$((v + 1))p" "$SCRIPTS/lib/execute.sh")" == "  run_review \"\$issue\" \"\$brief\" \"\$base\""* && "$(sed -n "$((v + 2))p" "$SCRIPTS/lib/execute.sh")" == "  _exec_land \"\$issue\"" ]]'
+check 'REVIEW=off skips the review stage here' '! grep -q "REVIEW: " "$ROOT/logs/"*-review-tasks.md 2>/dev/null'
 
 # --- LANDED guard ---
 setup inplace P
