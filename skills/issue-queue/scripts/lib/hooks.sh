@@ -64,11 +64,12 @@ run_hook() {
     exit "$EXIT_BLOCKED"
   fi
   HOOK_RAN=1
+  # Captured, so stdout reaches the driver output only once the hook exits.
   HOOK_OUT="$(cd "$IQ_QUEUE_DIR" && "$path" "$@" </dev/null)" || status=$?
+  [[ -n "$HOOK_OUT" ]] && hook_log_stdout "$name"
   if ((status == EXIT_PLAN_LIMIT || status == EXIT_NOT_PLAN_LOGIN)); then
     say "hook $name exited $status"
     exit "$status"
   fi
-  [[ -n "$HOOK_OUT" ]] && hook_log_stdout "$name"
   return "$status"
 }

@@ -29,6 +29,7 @@ EOF
 chmod +x "$ROOT/bin/gh"
 PATH="$ROOT/bin:$PATH"
 GH_TIMEOUT=30s
+say() { echo "$*"; }
 
 # listings <listing>...: one argument per gh call; "\n" separates issues
 listings() {
@@ -86,6 +87,22 @@ check 'absent #N: gives up after 120s' '[[ $rc == 1 && $(gh_count) == 25 ]]'
 listings '@fail' 108
 wait_for_planned present 108; rc=$?
 check 'a failed gh call counts as not yet listed' '[[ $rc == 0 && $(gh_count) == 2 ]]'
+
+listings '@fail' '@fail' 109
+wait_for_planned absent 108; rc=$?
+check 'absent #N: a failed gh call never counts as gone' '[[ $rc == 0 && $(gh_count) == 3 && $LABEL_WAIT_GH_FAILED == 1 ]]'
+
+listings '@fail'
+wait_for_planned present 108; rc=$?
+check 'a timeout during gh failures names gh, not only label lag' \
+  '[[ $rc == 1 && "$(label_wait_cause)" == "gh issue list failed during the wait" ]]'
+
+listings 107
+wait_for_planned present 108; rc=$?
+check 'a timeout on a working listing names label lag' '[[ $rc == 1 && "$(label_wait_cause)" == "label lag" ]]'
+
+check 'non-numeric wait settings are refused, no gh call' \
+  '( LABEL_WAIT_INTERVAL="a[0]"; listings 108; ! wait_for_planned present 108 >/dev/null && [[ $(gh_count) == 0 ]] )'
 
 LABEL_WAIT_INTERVAL=0 LABEL_WAIT_TIMEOUT=2
 listings 107

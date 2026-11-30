@@ -47,3 +47,15 @@
 - **Finding**: `skills/issue-queue/scripts/mission-driver.sh` is git mode 100644. The pointer `exec`s it directly, so the smoke exited 126 "Permission denied". All test suites launch it via `bash <path>` or `"$BASH" <snapshot>`, which never needs the exec bit, so 400+ green checks missed it.
 - **Impact**: Any file another process `exec`s directly needs both `chmod +x` and a test that execs it the same way the real caller does. plantuml-engine was restored from backup; cutover pending.
 - **Confidence**: High
+
+## Observation: `/code-review` task file collides with tracked files (2026-11-30, T22)
+- **Context**: Clean review of the shared driver; the skill writes `code-review-tasks.md` at the repo root
+- **Finding**: `~/.claude/code-review-tasks.md` (the self-improve task list) and `code-review-tasks.md` in dot-engine and plantuml-engine are tracked files. A run in those repos overwrites them; the review stage's "remove it from the tree" would delete a tracked file and halt every reviewed mission.
+- **Impact**: The review prompt now restores a tracked copy instead of deleting it; when running /code-review by hand in such a repo, write the task file elsewhere or `git checkout -- code-review-tasks.md` afterwards.
+- **Confidence**: High (`git ls-files code-review-tasks.md` in each repo)
+
+## Observation: test-harness gotchas met in T22 (2026-11-30)
+- **Context**: Adding signal, timeout and errexit tests to the issue-queue suites
+- **Finding**: (1) `pgrep -f <text>` inside a test matches the agent harness's own `bash -c` command line when that text appears in the tool command; probe a recorded pid with `kill -0` instead. (2) macOS 15 ships `/usr/bin/timeout` and `/usr/bin/jq`; Homebrew's GNU `timeout` comes first on this PATH. (3) Adding `timeout -k <dur>` in the shared driver broke dot-engine's fake `timeout` stub (it treated `-k` as the duration); stubs must skip options. (4) `f || rc=$?` runs all of `f`'s call tree with `set -e` off (bash 5.3 verified by three reviewers); keep must-not-fail paths out of `||`/`if` contexts.
+- **Impact**: Write stubs that tolerate option flags, and assert on pids, not process names.
+- **Confidence**: High

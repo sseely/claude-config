@@ -9,6 +9,8 @@
 #   $ROOT/ready_n     plan sessions that still produce a brief + planned label
 #   $ROOT/mode        what an exec session does (squash|wip|none)
 #   $ROOT/stale       the planned label is not removed on relabel (lag)
+#   $ROOT/nolabel     a named issue's view never shows queue:planned
+#   $ROOT/gh_list_fails, $ROOT/gh_edit_fails   those gh calls exit 1
 # Every driver run is wrapped in `timeout` and gets a fake clock that reaches
 # the cutoff: a constant clock would loop forever.
 # shellcheck disable=SC2016,SC2034,SC2329,SC1091 # check bodies are eval'd strings
@@ -60,10 +62,12 @@ NAME=gh
 . "$(dirname "$0")/.iq_common"
 iq_log "$@"
 case "$*" in
-  "issue list"*) [[ -f "$ROOT/planned" ]] && echo 108 ;;
+  "issue list"*) [[ -f "$ROOT/gh_list_fails" ]] && exit 1; [[ -f "$ROOT/planned" ]] && echo 108 ;;
+  "api user"*) echo queue-bot ;;
   "issue view"*"--json comments"*) echo "brief: plans/m1/README.md" ;;
-  "issue view"*labels*) [[ -f "$ROOT/planned" ]] && echo 108 ;;
-  "issue edit"*"--remove-label queue:planned"*) [[ -f "$ROOT/stale" ]] || rm -f "$ROOT/planned" ;;
+  "issue view"*labels*) [[ -f "$ROOT/planned" && ! -f "$ROOT/nolabel" ]] && echo 108 ;;
+  "issue edit"*) [[ -f "$ROOT/gh_edit_fails" ]] && exit 1
+    [[ "$*" == *"--remove-label queue:planned"* && ! -f "$ROOT/stale" ]] && rm -f "$ROOT/planned" ;;
 esac
 exit 0
 E
@@ -112,8 +116,8 @@ setup() {
   echo squash >"$ROOT/mode"
   echo 1 >"$ROOT/ready_n"
   rm -f "$DRV/lib/zz_"*.sh
-  # default: resume_review undefined, whatever lib/review.sh provides
-  echo 'unset -f resume_review' >"$DRV/lib/zz_no_resume.sh"
+  # default: no resume join, whatever lib/review.sh provides
+  echo 'unset -f resume_applies' >"$DRV/lib/zz_no_resume.sh"
   EXTRA_ENV=()
 }
 
@@ -146,4 +150,3 @@ tree_git() { git -C "$QUEUE" "$@"; }
 aq_count() { if [[ -f "$ROOT/aq.log" ]]; then grep -c . "$ROOT/aq.log"; else echo 0; fi; }
 # an after-queue hook that logs one line per call
 aq_hook() { hook after-queue 'echo fired >>"$ROOT/aq.log"; '"${1:-}"; }
-

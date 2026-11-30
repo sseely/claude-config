@@ -3,19 +3,19 @@
 const DECISION_ROW = /^\|\s*([A-Z]{1,4}\d+[a-z]?)\s*\|\s*(.+?)\s*\|\s*$/;
 const DECISION_HEADER = /^\|\s*ID\s*\|\s*Decision\s*\|\s*$/i;
 const DECISION_SUMMARY_MAX = 90;
-const AUTO_CONFIRMED_HEADING = '## Auto-confirmed';
-const WRITE_SET_HEADING = '## Write-set';
+const AUTO_CONFIRMED_HEADING = /^## Auto-confirmed.*$/m;
+const WRITE_SET_HEADING = /^## Write-set.*$/m;
 const NEXT_SECTION = /^## /m;
 const BACKTICKED_PATH = /`([^`\s]+)`/g;
 const WRITE_SET_LINE = /\*\*Write-set:\*\*([^\n]*(?:\n(?!\*\*)[^\n]+)*)/;
 const AGENT_NOTES = /^\.agent-notes\//;
 const NO_GENERATED_FILES = /(?!)/;
 
-/** The text from `heading` up to the next `## ` heading, or undefined without the heading. */
+/** The text after a `## ` heading line (line-anchored) up to the next `## ` heading, or undefined. */
 function sectionOf(markdown, heading) {
-  const start = markdown.indexOf(heading);
-  if (start < 0) return undefined;
-  const rest = markdown.slice(start + 1);
+  const match = heading.exec(markdown);
+  if (!match) return undefined;
+  const rest = markdown.slice(match.index + match[0].length);
   const end = rest.search(NEXT_SECTION);
   return end < 0 ? rest : rest.slice(0, end);
 }
@@ -50,11 +50,13 @@ function decisionTableRows(text) {
  */
 export function autoConfirmedDecisions(markdown) {
   if (!/auto-confirmed/i.test(markdown)) return [];
-  const section = sectionOf(markdown, AUTO_CONFIRMED_HEADING) ?? markdown;
-  const headings = [...section.matchAll(/^### (.+)$/gm)].map((match) => match[1]);
+  const section = sectionOf(markdown, AUTO_CONFIRMED_HEADING);
+  const headings = [...(section ?? '').matchAll(/^### (.+)$/gm)].map((match) => match[1]);
   if (headings.length > 0) return headings;
   const tableAtTop = markdown.split('\n').some((line) => DECISION_HEADER.test(line));
-  return decisionTableRows(tableAtTop ? markdown : section);
+  if (tableAtTop) return decisionTableRows(markdown);
+  // Without the heading or the table, "auto-confirmed" is only mentioned (e.g. "none were").
+  return section === undefined ? [] : decisionTableRows(section);
 }
 
 const backticked = (text) => [...text.matchAll(BACKTICKED_PATH)].map((match) => match[1]);
@@ -71,9 +73,18 @@ export function writeSetOf(markdown) {
   return line ? backticked(line[1]) : [];
 }
 
+/** Does a write-set entry name this path? Exact, a whole trailing path segment run, or a glob's
+ * non-empty stem (`src/*` -> `src/`); a bare `*.md` names nothing rather than everything. */
+function names(entry, path) {
+  if (path === entry || path.endsWith(`/${entry}`)) return true;
+  if (!entry.includes('*')) return path.startsWith(entry.endsWith('/') ? entry : `${entry}/`);
+  const stem = entry.replace(/\*.*$/, '');
+  return stem !== '' && path.startsWith(stem);
+}
+
 /**
  * Changed paths no write-set names. The brief dir, agent notes and `generatedFile` matches are exempt;
- * entries match by name, suffix, or the text before a `*` glob.
+ * entries match by name, trailing path segments, a directory prefix, or the text before a `*` glob.
  * @param {string[]} changed
  * @param {string[]} writeSet
  * @param {string} briefDir
@@ -82,9 +93,7 @@ export function writeSetOf(markdown) {
  */
 export function outsideWriteSet(changed, writeSet, briefDir, generatedFile = NO_GENERATED_FILES) {
   if (writeSet.length === 0) return [];
-  const stem = (entry) => entry.replace(/\*.*$/, '');
-  const named = (path) =>
-    writeSet.some((entry) => path === entry || path.endsWith(entry) || path.startsWith(stem(entry)));
+  const named = (path) => writeSet.some((entry) => names(entry, path));
   return changed.filter(
     (path) => !path.startsWith(briefDir) && !AGENT_NOTES.test(path) && !generatedFile.test(path) && !named(path),
   );

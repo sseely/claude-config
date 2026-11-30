@@ -161,6 +161,28 @@ prep
 check 'link source missing in the repo is skipped' '[[ ! -e "$QUEUE/.tools" && ! -L "$QUEUE/.tools" ]]'
 fixture_cleanup
 
+# --- fail closed: a broken pattern or git is never a clean tree; fetch only warns ---
+setup worktree E
+mkdir "$REPO/node_modules" "$REPO/.tools"
+prep
+untracked xtools
+check 'a look-alike of a link name (.tools vs xtools) is dirty' '[[ "$(tree_dirty_report)" == "?? xtools" ]]'
+rm "$QUEUE/xtools"
+untracked plans/mX1/README.md
+check 'a regex-special mission name is escaped (m.1 does not allow mX1)' '[[ "$(tree_dirty_report plans/m.1/README.md)" == "?? plans/mX1/README.md" ]]'
+rm -r "$QUEUE/plans"
+EXEC_ALLOWED_UNTRACKED='(unclosed'
+untracked plans/m1/README.md
+prep "$BRIEF"
+check 'an invalid allow pattern blocks instead of reading clean' '[[ $RC == 2 && "$OUT" == *"could not check whether"* ]]'
+fixture_cleanup
+setup inplace P
+git -C "$REPO" remote set-url origin "$ROOT/no-such-remote.git"
+git -C "$REPO" update-ref refs/remotes/origin/main "$(git -C "$REPO" rev-parse HEAD)"
+prep
+check 'a failed fetch warns and carries on with the refs already there' '[[ $RC == 0 && "$OUT" == *"git fetch origin failed or timed out"* && "$(branch_of "$REPO")" == feature/parity-queue ]]'
+fixture_cleanup
+
 # --- allowed_untracked ---
 setup worktree E
 check 'allowed_untracked is empty without a brief' '[[ -z "$(allowed_untracked "")" ]]'

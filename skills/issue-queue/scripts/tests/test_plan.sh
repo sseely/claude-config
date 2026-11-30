@@ -202,6 +202,38 @@ check 'planner pick with an empty listing blocks' '[[ $RC == 2 && "$OUT" == *"no
 stub_reset claude gh; stub_script claude 'PLAN-MISSION: ready somewhere/else.md'
 go '#108' --execute
 check 'ready without a plans/ path is no outcome' '[[ $RC == 3 ]]'
+: >"$EXECLOG"; stub_reset claude gh; stub_script claude 'PLAN-MISSION: ready plans/../README.md'
+go '#108' --execute
+check 'a ready path whose brief dir is .. is no outcome' '[[ $RC == 3 && ! -s "$EXECLOG" ]]'
+
+# --- planner text is never trusted as an argument ---
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked --repo evil/x needs a ruling'
+go next
+check 'a parked line without #N is no outcome and relabels nothing' '[[ $RC == 3 && "$(stub_count gh)" -le 1 ]] && ! stub_calls gh | grep -q "issue edit"'
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked #120 needs a ruling'; stub_script gh '' '@exit 1'
+go next
+check 'a failed park relabel blocks and says to relabel by hand' '[[ $RC == 2 && "$OUT" == *"relabel it by hand"* ]]'
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: frobnicate #3'
+go '#108'
+check 'an unrecognised outcome is named' '[[ $RC == 3 && "$OUT" == *"unrecognised planner outcome: frobnicate #3"* ]]'
+stub_reset claude gh; stub_script gh 'not-a-number'
+go '#108'
+check 'a non-numeric planned answer fails before any session' '[[ $RC != 0 && "$(claude_calls)" == 0 ]]'
+
+# --- brief_of: the planner's own comments only; gh failure is distinct ---
+cat >"$ROOT/brief.sh" <<'B'
+source "$(dirname "${BASH_SOURCE[0]}")/prelude.sh"
+rc=0; out="$(brief_of 108)" || rc=$?; echo "RC=$rc OUT=$out"
+B
+stub_reset gh; stub_route gh 'api user*' 'queue-bot'
+stub_route gh 'issue view*' 'see plans/old/README.md\nready plans/new-one/README.md'
+check 'brief_of: the last brief path, from comments filtered to the gh account' '
+  out="$(bash "$ROOT/brief.sh" 2>&1)"; [[ "$out" == "RC=0 OUT=plans/new-one/README.md" ]] &&
+  stub_calls gh | grep -q "select(.author.login == \"queue-bot\")"'
+stub_reset gh; stub_route gh 'api user*' 'queue-bot'; stub_script gh 'no path here'
+check 'brief_of: no path named returns 1' '[[ "$(bash "$ROOT/brief.sh" 2>&1)" == "RC=1 OUT=" ]]'
+stub_reset gh; stub_script gh '@exit 1'
+check 'brief_of: gh failing returns 2' '[[ "$(bash "$ROOT/brief.sh" 2>&1)" == "RC=2 OUT=" ]]'
 fixture_cleanup
 
 # --- worktree shape: hooks and planner run in the queue dir ---

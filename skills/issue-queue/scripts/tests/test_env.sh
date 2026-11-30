@@ -52,6 +52,7 @@ run_loop() {
       REVIEW_MODEL EXEC_TIMEOUT; do echo "$v=${!v}"; done
   } >"$IQ_LOG_DIR/env.dump"
   if [[ -n "${FAKE_LOOP_SLEEP:-}" ]]; then sleep 3 & wait $!; fi
+  if [[ -n "${FAKE_LOOP_FAIL:-}" ]]; then false; fi
   while true; do
     stop_at_cutoff
     claude -p plan >/dev/null
@@ -234,7 +235,7 @@ usage_checks() {
   run_driver Nonsense
   check "bad source" '[[ $RC == 64 && "$(sessions)" == 0 && ! -d "$(lockdir)" ]]'
   run_driver next --nope
-  check "bad flag" '[[ $RC == 64 ]] && grep -q "unknown argument: --nope" <<<"$OUT"'
+  check "bad flag" '[[ $RC == 64 ]] && grep -q "usage: mission-driver.sh .*got: next --nope" <<<"$OUT"'
   run_driver --execute
   check "flag with no source is a bad source" '[[ $RC == 64 ]]'
   run_driver next --execute extra
@@ -268,7 +269,8 @@ snapshot_checks() {
   local snap pid
   pid="$(dumped pid)"; snap="$LOGD/driver-snapshot/$pid"
   check "snapshot: IQ_DRIVER_DIR is the per-pid copy" '[[ "$(dumped IQ_DRIVER_DIR)" == "$snap" && -f "$snap/lib/env.sh" ]]'
-  check "snapshot: the copy is what runs, with IQ_SNAPSHOT=1" '[[ "$(dumped arg0)" == "$snap/mission-driver.sh" && "$(dumped IQ_SNAPSHOT)" == 1 ]]'
+  check "snapshot: the copy is what runs" '[[ "$(dumped arg0)" == "$snap/mission-driver.sh" ]]'
+  check "snapshot: IQ_SNAPSHOT is not passed on to hooks (a hook-launched driver snapshots)" '[[ -z "$(dumped IQ_SNAPSHOT)" ]]'
   check "snapshot: tests are not copied" '[[ ! -e "$snap/tests" ]]'
   check "snapshot: IQ_CLAUDE_SHA is the scripts repo head" '[[ "$(dumped IQ_CLAUDE_SHA)" == "$(git -C "$DRV" rev-parse --short HEAD)" ]]'
   reset_case
@@ -293,6 +295,13 @@ prune_checks() {
   for n in 1 2 3 4 5 6 7; do mkdir -p "$root/s$n"; touch -t "2000010${n}0000" "$root/s$n"; done
   (source "$DRV/lib/env.sh" && snapshot_prune "$root" s1)
   check "prune: never removes the running one even when oldest" '[[ -d "$root/s1" && ! -d "$root/s2" && -d "$root/s3" ]]'
+  root="$ROOT/prune-live"
+  sleep 300 & local live=$!
+  mkdir -p "$root/$live"; touch -t 200001010000 "$root/$live"
+  for n in 2 3 4 5 6 7; do mkdir -p "$root/s$n"; touch -t "2000010${n}0000" "$root/s$n"; done
+  (source "$DRV/lib/env.sh" && snapshot_prune "$root" s7 >/dev/null)
+  kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
+  check "prune: never removes a live driver's snapshot (a refused launch prunes too)" '[[ -d "$root/$live" && ! -d "$root/s2" ]]'
 }
 
 # --- precedence, exit_meaning (subshells over lib/env.sh) --------------------
@@ -317,6 +326,17 @@ precedence_checks() {
   check "precedence: queue dir defaults to the repo" '[[ "$(with_env -- "echo \$IQ_QUEUE_DIR")" == /r ]]'
   check "precedence: 08 is hour 8" '[[ "$(with_env MISSION_CUTOFF_HOUR=08 -- "echo \$CUTOFF_HOUR \$CUTOFF_LABEL")" == "8 08:00" ]]'
   check "precedence: hour 24 is a usage error" 'with_env MISSION_CUTOFF_HOUR=24 -- true | grep -q "must be 0-23"'
+  check "precedence: hour 0 and hour 23 are valid" '[[ "$(with_env MISSION_CUTOFF_HOUR=0 -- "echo \$CUTOFF_LABEL")" == 00:00 && "$(with_env MISSION_CUTOFF_HOUR=23 -- "echo \$CUTOFF_LABEL")" == 23:00 ]]'
+  check "precedence: hour abc, -1 and 1.5 are usage errors" 'for h in abc -1 1.5; do with_env MISSION_CUTOFF_HOUR=$h -- true | grep -q "must be 0-23" || exit 1; done'
+  check "validate: REVIEW must be on or off" 'with_env MISSION_REVIEW=OFF -- true | grep -q "REVIEW must be on or off, got: OFF"'
+  check "validate: a timeout(1) duration" 'with_env MISSION_EXEC_TIMEOUT=12hours -- true | grep -q "EXEC_TIMEOUT must be a timeout(1) duration"'
+  check "validate: QUEUE_DIR must be absolute" 'with_env MISSION_QUEUE_DIR=rel/q -- true | grep -q "QUEUE_DIR must be an absolute path"'
+  check "validate: an invalid EXEC_ALLOWED_UNTRACKED ERE is refused" '
+    printf "%s\n" "WORK_BRANCH=b" "EXEC_ALLOWED_UNTRACKED=\"(unclosed\"" >"$CFGDIR/config.sh"
+    with_env -- true | grep -q "EXEC_ALLOWED_UNTRACKED is not a valid ERE"'
+  check "validate: declare in config.sh is refused (it would make a function-local copy)" '
+    printf "%s\n" "WORK_BRANCH=b" "declare -a POLICY_FILES=(a b)" >"$CFGDIR/config.sh"
+    with_env -- true | grep -q "uses declare/typeset/local/readonly"'
   : >"$CFGDIR/config.sh"
   check "precedence: no WORK_BRANCH is blocked" 'with_env -- true | grep -q "WORK_BRANCH is not set"'
 }
@@ -330,6 +350,45 @@ meaning_checks() {
     'a mission halted, see its issue' 'plan usage limit reached' 'stopped at the 22:00 cutoff' \
     'a brief is waiting for --execute' 'the next: a cluster' 'refused: not on the plan login' 'exited 99')"
   check "exit_meaning: extra entries first, built-ins, then exited <code>" '[[ "$out" == "$want" ]]'
+  out="$(with_env -- 'for c in 11 64 143; do exit_meaning $c; echo; done')"
+  want="$(printf '%s\n' 'exited 11: the pick-issue hook said hold' 'exited 64: usage error, see the driver output' 'exited 143: stopped by a signal')"
+  check "exit_meaning: built-ins for hold, usage and signal" '[[ "$out" == "$want" ]]'
+}
+
+# --- guards: lock edge cases, tools, missing loop, ERR trap, dirty sha ---------
+
+guard_checks() {
+  reset_case
+  mkdir -p "$(lockdir)"; touch -t 200001010000 "$(lockdir)"
+  run_driver '#108'
+  check "lock: an old lock with no pid is stale and replaced" '[[ $RC == 0 ]] && grep -q "replacing a stale lock (pid none" <<<"$OUT"'
+  reset_case
+  mkdir -p "$(lockdir)"
+  run_driver '#108'
+  check "lock: a fresh lock with no pid yet is held (its driver is starting)" '[[ $RC == 2 && -d "$(lockdir)" ]] && grep -q "unknown (starting)" <<<"$OUT"'
+  rm -rf "$(lockdir)"
+  reset_case
+  EXTRA_ENV=(PATH="$STUB_BIN:/usr/bin:/bin")
+  run_driver '#108'
+  check "tools: a tool missing from PATH blocks with its name" '[[ $RC == 2 ]] && grep -Eq "(jq|node|claude) is not on PATH" <<<"$OUT"'
+  reset_case
+  EXTRA_ENV=(MISSION_CUTOFF_EPOCH='a[0]')
+  run_driver '#108'
+  check "cutoff: a non-numeric MISSION_CUTOFF_EPOCH is a usage error" '[[ $RC == 64 ]] && grep -q "MISSION_CUTOFF_EPOCH must be epoch seconds" <<<"$OUT"'
+  reset_case
+  EXTRA_ENV=(FAKE_LOOP_FAIL=1)
+  run_driver next
+  check "ERR trap: an unexpected failure names the command and line" '[[ $RC == 1 ]] && grep -q "error: '"'"'false'"'"' failed with exit 1 at zz_fake_loop.sh:" <<<"$OUT"'
+  echo 'unset -f run_loop' >"$DRV/lib/zzz_no_loop.sh"
+  reset_case
+  run_driver next
+  rm -f "$DRV/lib/zzz_no_loop.sh"
+  check "entry: no run_loop blocks instead of finishing cleanly" '[[ $RC == 2 ]] && grep -q "no run_loop" <<<"$OUT"'
+  echo "# edit" >>"$DRV/session.sh"
+  reset_case
+  run_driver next
+  git -C "$DRV" checkout -q -- session.sh
+  check "snapshot: uncommitted driver edits mark the sha -dirty" '[[ "$(dumped IQ_CLAUDE_SHA)" == "$(git -C "$DRV" rev-parse --short HEAD)-dirty" ]]'
 }
 
 # --- run ---------------------------------------------------------------------
@@ -347,6 +406,7 @@ snapshot_checks
 prune_checks
 precedence_checks
 meaning_checks
+guard_checks
 fixture_cleanup
 
 setup_fixture worktree D

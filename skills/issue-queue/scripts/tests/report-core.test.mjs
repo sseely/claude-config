@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   autoConfirmedDecisions, writeSetOf, outsideWriteSet, signingAdvice, renderReport, renderMission,
-  referencedIssues, issueRanges, prTitle, prBody, closedBy, closesLines, diffAcross, haltedMissions,
-  prRange, reviewLine,
+  referencedIssues, issueRanges, prTitle, prBody, closesLines, haltedMissions,
+  prRange, reviewLine, inline,
 } from '../report/core.mjs';
+import { projectOf } from '../report/project.mjs';
 
 const PR = { title: 'chore: issue queue (2 missions, #7, #9)', bodyFile: '/l/pr-body.md' };
 const BRANCH = 'chore/issue-queue';
@@ -111,11 +112,11 @@ test('prBody lists the commits, then one Closes line per issue', () => {
   assert.equal(prBody(['docs: y'], []), '- **docs: y**\n');
 });
 
-test('closedBy reads Refs and a combined ticket\'s Subsumes line, nothing else', () => {
+test('referencedIssues reads Refs and a combined ticket\'s Subsumes line, nothing else', () => {
   const message = 'fix(x): y\n\nSee #9 in the body.\n\nRefs: #200\nSubsumes: #150 #151\n';
-  assert.deepEqual(closedBy(message), [200, 150, 151]);
-  assert.deepEqual(closedBy('chore: no footer'), []);
-  assert.deepEqual(closedBy(undefined), []);
+  assert.deepEqual(referencedIssues([message]), [150, 151, 200]);
+  assert.deepEqual(referencedIssues(['chore: no footer']), []);
+  assert.deepEqual(referencedIssues([undefined]), []);
 });
 
 test('closesLines sorts, dedupes and formats across commits', () => {
@@ -123,15 +124,6 @@ test('closesLines sorts, dedupes and formats across commits', () => {
 });
 
 test('prRange uses origin/main..branch', () => assert.equal(prRange(BRANCH), `origin/main..${BRANCH}`));
-
-test('diffAcross tags each finding with its file', () => {
-  const docs = { 'a.json': [1], 'b.json': [2, 3], 'c.txt': [9] };
-  const found = diffAcross({
-    changed: ['a.json', 'b.json', 'c.txt'], pattern: /\.json$/, jsonAt: (_ref, path) => docs[path],
-    compare: (_before, after) => after.map((n) => `n${n}`), sha: 's',
-  });
-  assert.deepEqual(found, ['n1 (a.json)', 'n2 (b.json)', 'n3 (b.json)']);
-});
 
 test('haltedMissions lists the mission base refs as issue numbers', () => {
   assert.deepEqual(haltedMissions(['refs/mission-base/12', 'refs/mission-base/40']), ['#12', '#40']);
@@ -182,4 +174,53 @@ test('renderReport shows unmeasured honestly and lists rulings, halts and refute
 test('the dead brief filters are gone', () => {
   const src = ['core', 'decisions', 'pr', 'render'].map((n) => readFileSync(new URL(`../report/${n}.mjs`, import.meta.url), 'utf8')).join('');
   assert.doesNotMatch(src, /decision-journal\.md|roadmap\.md/);
+});
+
+test('autoConfirmedDecisions: a mere mention without the heading or table is nothing', () => {
+  assert.deepEqual(autoConfirmedDecisions('# T\nNo decisions were auto-confirmed.\n### D1 — reviewed\n'), []);
+  assert.deepEqual(autoConfirmedDecisions('# T\n### Auto-confirmed\n### D1 — x\n'), []);
+});
+
+test('autoConfirmedDecisions: the heading must start a line', () => {
+  assert.deepEqual(autoConfirmedDecisions('# T\nsee ## Auto-confirmed below\n### D9 — no\n'), []);
+});
+
+test('outsideWriteSet: a bare glob names nothing, a short name is not a suffix match', () => {
+  assert.deepEqual(outsideWriteSet(['src/a.js', 'docs/b.md'], ['*.md'], 'plans/x/'), ['src/a.js', 'docs/b.md']);
+  assert.deepEqual(outsideWriteSet(['src-evil/x.js', 'src/y.js'], ['src'], 'plans/x/'), ['src-evil/x.js']);
+  assert.deepEqual(outsideWriteSet(['lib/data.js', 'lib/a.js'], ['a.js'], 'plans/x/'), ['lib/data.js']);
+  assert.deepEqual(outsideWriteSet(['src/a/b.js', 'test/c.js'], ['src/*'], 'plans/x/'), ['test/c.js']);
+});
+
+test('inline keeps an item on one line and defuses code fences', () => {
+  assert.equal(inline('a\n```\nb'), "a ''' b");
+  assert.match(renderReport({ branch: BRANCH, status: 's', missions: [], baseRef: 'b', pushed: true,
+    rulings: ['#3 title\n```sh\nrm -rf /'] }), /- #3 title '''sh rm -rf \//);
+});
+
+test('renderReport puts the driver line under the status', () => {
+  const out = renderReport({ branch: BRANCH, status: 's', driver: 'abc, snapshot /x', missions: [], baseRef: 'b', pushed: true });
+  assert.match(out, /\*\*Status:\*\* s\n\n\*\*Driver:\*\* abc, snapshot \/x\n\n\*\*Unpushed/);
+});
+
+test('projectOf drops mistyped exports and strips g/y from generatedFile', () => {
+  const p = projectOf({ generatedFile: /^gen\//g, signingPrelude: 'not an array', writePrBody: 'yes', extraSignCommands: [1] });
+  assert.equal(p.signingPrelude, undefined);
+  assert.equal(p.extraSignCommands, undefined);
+  assert.equal(p.writePrBody, false);
+  assert.equal(p.generatedFile.flags.includes('g'), false);
+  assert.equal(['gen/a', 'gen/b', 'gen/c'].every((path) => p.generatedFile.test(path)), true);
+  assert.deepEqual(projectOf({}).missionSections({}), []);
+});
+
+test('projectOf turns a throwing or malformed section export into one failure section', () => {
+  const p = projectOf({
+    missionSections: () => { throw new Error('boom'); },
+    openSections: () => [{ title: 'ok', items: ['a', 2] }, { title: 'bad' }, null],
+  });
+  assert.deepEqual(p.missionSections({}), [{ title: 'Project report failed', items: ['missionSections: boom'] }]);
+  assert.deepEqual(p.openSections({}), [{ title: 'ok', items: ['a', '2'], empty: undefined, cap: undefined }]);
+  assert.deepEqual(projectOf({ openSections: () => 'x' }).openSections({}),
+    [{ title: 'Project report failed', items: ['openSections: did not return an array'] }]);
+  assert.match(projectOf({}, new Error('syntax')).openSections({})[0].items[0], /did not load: syntax/);
 });

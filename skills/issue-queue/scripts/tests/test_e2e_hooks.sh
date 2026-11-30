@@ -80,6 +80,7 @@ stub_script claude "$PDONE"; clock 1
 run next --execute
 check 'dirty tree after after-queue: warning in the status' 'grep -q "checked; .*warning: after-queue left the tree dirty" "$R"'
 check 'a dirty tree does not change the exit' '[[ $RC == 0 ]]'
+check 'the dirty files are listed in the driver output' 'grep -q "^?? stray-file" <<<"$OUT"'
 
 setup inplace P; echo 0 >"$ROOT/ready_n"
 hook after-queue 'echo partial; exit 3'
@@ -195,5 +196,50 @@ clock 1
 run triage
 check 'mode hook runs in the queue tree' '[[ "$(cat "$ROOT/mode.cwd")" == "$(cd "$QUEUE" && pwd -P)" ]]'
 
+
+# --- D4: 5/78 pass through from every hook, including after-queue ---
+setup inplace P; echo 0 >"$ROOT/ready_n"
+hook after-queue 'echo partial; exit 5'
+stub_script claude "$PDONE"; clock 1
+run next --execute
+check 'after-queue exit 5 passes through (D4), with its stdout logged' '[[ $RC == 5 ]] && grep -q "hook after-queue exited 5" <<<"$OUT"'
+
+setup inplace P
+hook before-planning 'echo why >&2; exit 78'
+clock 1
+run next
+check 'before-planning exit 78 passes through' '[[ $RC == 78 && "$(claude_calls)" == 0 ]]'
+
+setup inplace P
+hook mode-triage 'echo not logged in; exit 78'
+clock 1
+run triage
+check 'mode hook exit 78 passes through, its stdout logged first' '[[ $RC == 78 ]] && grep -q "hook mode-triage: not logged in" <<<"$OUT"'
+
+setup inplace P
+mkdir "$IQ_CUSTOM_DIR/scripts/before-planning"
+clock 1
+run next
+check 'a directory at a hook path is not an executable hook (exit 2)' '[[ $RC == 2 ]] && grep -q "hook before-planning is not executable" <<<"$OUT"'
+
+setup inplace P
+hook after-land 'true'; chmod -x "$IQ_CUSTOM_DIR/scripts/after-land"
+touch "$ROOT/planned"; mkdir -p "$REPO/plans/m1"; echo brief >"$REPO/plans/m1/README.md"
+stub_script claude "$DONE"; clock 1
+run '#108' --execute
+check 'a non-executable after-land blocks (exit 2) and names itself' '[[ $RC == 2 ]] && grep -q "hook after-land is not executable" <<<"$OUT"'
+
+# --- exit meaning for hold without a project entry; IQ_PASS counts planning passes ---
+setup inplace P
+sed -i '' '/EXTRA_EXIT_MEANINGS/d' "$IQ_CUSTOM_DIR/config.sh"
+hook pick-issue 'echo "hold waiting for CI"'; clock 1
+run next
+check 'hold without EXTRA_EXIT_MEANINGS still reads as a hold' '[[ $RC == 11 ]] && grep -q "the pick-issue hook said hold" "$R"'
+
+setup inplace P
+hook pick-issue 'echo "$IQ_PASS" >>"$ROOT/pass.log"; if [[ ! -f "$ROOT/picked" ]]; then touch "$ROOT/picked"; echo "#108"; else echo done; fi'
+stub_script claude "$READY" "$DONE"; clock 3
+run next --execute
+check 'IQ_PASS counts planning passes only (an execution pass in between)' '[[ $RC == 0 && "$(tr "\n" " " <"$ROOT/pass.log")" == "1 2 " ]]'
 
 summary

@@ -2,7 +2,10 @@
 import { spawnSync } from 'node:child_process';
 
 const EXTERNAL_TIMEOUT_MS = 30_000;
+// An upper bound, not an allocation: P's commits regenerate large survey JSON files.
 const MAX_BUFFER = 1 << 28;
+// Code review: gh lists at most this many issues and says nothing when it cuts
+// off. Revisit if a queue label ever holds more than 200 open issues.
 const ISSUE_LIMIT = '200';
 const NAME_STATUS_FIELDS = 2;
 
@@ -32,15 +35,16 @@ export function jsonAt(sha, path) {
   }
 }
 
-/** `#N title` lines of open issues carrying a label. */
+/** `#N title` lines of open issues carrying a label; undefined when gh fails (never a false "none"). */
 export function issuesLabelled(label) {
-  return lines(gh('issue', 'list', '--label', label, '--state', 'open', '--limit', ISSUE_LIMIT,
-    '--json', 'number,title', '--jq', '.[] | "#\\(.number) \\(.title)"'));
+  const out = gh('issue', 'list', '--label', label, '--state', 'open', '--limit', ISSUE_LIMIT,
+    '--json', 'number,title', '--jq', '.[] | "#\\(.number) \\(.title)"');
+  return out === undefined ? undefined : lines(out);
 }
 
-/** `{status, path}` per file a commit changed (renames keep the new path). */
+/** `{status, path}` per file a commit changed (renames keep the new path; paths unquoted). */
 export function nameStatus(sha) {
-  return lines(git('show', '--name-status', '--format=', sha)).map((line) => {
+  return lines(git('-c', 'core.quotePath=false', 'show', '--name-status', '--format=', sha)).map((line) => {
     const fields = line.split('\t');
     return { status: fields[0], path: fields.length > NAME_STATUS_FIELDS ? fields.at(-1) : fields[1] };
   });

@@ -170,14 +170,17 @@ check 'planned issue without --execute exits 10' '[[ $RC == 10 ]] && grep -q "pa
 check 'waiting run starts no session' '[[ "$(claude_calls)" == 0 ]]'
 
 # --- resume_review join (T11): defined and undefined ---
-fake_review() { # <rc>: define resume_review in the driver copy; rc 99 = exit 4
+fake_review() { # <rc>: define the resume join in the driver copy; 0 resumes, 1 does not, 99 = exit 4
   rm -f "$DRV/lib/zz_no_resume.sh"
   cat >"$DRV/lib/zz_fake_review.sh" <<E
-resume_review() {
+resume_applies() {
   echo "\$1" >>"$ROOT/review.calls"
+  [[ "$1" == 1 ]] && return 1
+  return 0
+}
+resume_run() {
   [[ "$1" == 99 ]] && exit 4
-  [[ "$1" == 0 ]] && rm -rf "$ROOT/planned" "$REPO/plans"
-  return $1
+  rm -rf "$ROOT/planned" "$REPO/plans"
 }
 E
 }
@@ -191,7 +194,7 @@ planned_setup() {
 planned_setup
 clock 1
 run "#$ISSUE" --execute
-check 'resume_review undefined: execute_planned runs' '[[ $RC == 0 && "$(claude_calls)" == 1 ]] && gh_calls | grep -q queue:on-branch'
+check 'no resume join: execute_planned runs' '[[ $RC == 0 && "$(claude_calls)" == 1 ]] && gh_calls | grep -q queue:on-branch'
 
 planned_setup; fake_review 0
 clock 1
@@ -214,6 +217,38 @@ stub_script claude "$PDONE"
 clock 2
 run next --execute
 check 'resume_review 0 in a queue run: loop continues to planner done' '[[ $RC == 0 ]]'
+
+
+# --- gh failures and a missing label never re-plan or pass silently ---
+setup inplace P; touch "$ROOT/gh_list_fails"
+clock 1
+run next --execute
+check 'gh failing to list queue:planned blocks (2) and says so' '[[ $RC == 2 && "$(claude_calls)" == 0 ]] && grep -q "could not list the queue:planned issues" <<<"$OUT"'
+
+setup inplace P; touch "$ROOT/nolabel"
+stub_script claude "$READY" "$READY"; clock 3
+run "#$ISSUE" --execute
+check 'named source: a brief with no planned label blocks instead of planning again' '[[ $RC == 2 && "$(claude_calls)" == 1 ]] && grep -q "has a brief (plans/m1/README.md) but queue:planned does not list it" <<<"$OUT"'
+
+# --- TERM stops the running session, not only the driver ---
+setup inplace P
+# the session itself sleeps (a real claude would be stopped the same way)
+printf '%s\n' '#!/usr/bin/env bash' 'if [[ "${1:-}" == auth ]]; then echo "{\"authMethod\":\"claude.ai\"}"; exit 0; fi' \
+  "echo \$\$ >'$ROOT/session.pid'; pwd -P >>'$ROOT/plan.cwds'" 'exec sleep 31.5' >"$STUB_BIN/claude"
+clock 2
+(cd "$ROOT" && exec env "${UNSET_ENV[@]}" MISSION_LOG_DIR="$LOGD" MISSION_REPO_DIR="$REPO" MISSION_REVIEW=off \
+  IQ_STUB_CUTOFF_BASE="$CUTOFF_BASE" "$BASH" "$DRV/mission-driver.sh" next --execute >"$ROOT/sig.out" 2>&1) &
+SIG_PID=$!
+for _ in $(seq 100); do [[ -s "$ROOT/plan.cwds" ]] && break; sleep 0.1; done
+sleep 0.5
+SIG_T0=$SECONDS
+kill -TERM "$SIG_PID"
+wait "$SIG_PID"; RC=$?
+SESSION_SLEEPER="$(cat "$ROOT/session.pid")"
+for _ in $(seq 50); do kill -0 "$SESSION_SLEEPER" 2>/dev/null || break; sleep 0.1; done
+check 'TERM during a session: exit 143 within seconds' '[[ $RC == 143 && $((SECONDS - SIG_T0)) -lt 15 ]]'
+check 'TERM during a session: the session is stopped too' '[[ -n "$SESSION_SLEEPER" ]] && ! kill -0 "$SESSION_SLEEPER" 2>/dev/null'
+check 'TERM during a session: lock released, report says so' '[[ ! -d "$LOGD/driver.lock" ]] && grep -q "stopped by a signal" "$R"'
 
 # --- review stage through the full driver: the real lib/review.sh, REVIEW on ---
 real_review() { rm -f "$DRV/lib/zz_no_resume.sh"; EXTRA_ENV=(MISSION_REVIEW=on); }
@@ -248,5 +283,16 @@ check 'review resume: only the review session ran, no exec session' '[[ "$(claud
 check 'review resume: relabelled on-branch' 'gh_calls | grep -qx "issue edit $ISSUE --remove-label queue:planned --add-label queue:on-branch"'
 check 'review resume: base ref cleared' '! git -C "$REPO" rev-parse -q --verify refs/mission-base/$ISSUE >/dev/null'
 check 'review resume: tasks file ends with the new REVIEW line' '[[ "$(tail -n 1 "$TASKS")" == "REVIEW: done 0 0" ]]'
+
+planned_setup; real_review; TASKS="$LOGD/m1-review-tasks.md"
+stub_script claude "$DONE" 'REVIEW: halted needs a ruling'
+clock 1
+run "#$ISSUE" --execute
+stub_reset claude gh; touch "$ROOT/gh_edit_fails"
+stub_script claude 'REVIEW: done 0 0'
+clock 1
+run "#$ISSUE" --execute
+check 'review resume: a failed relabel halts (set -e holds on the resume path)' '[[ $RC == 4 ]] && grep -q "relabelling queue:planned -> queue:on-branch failed" <<<"$OUT"'
+check 'review resume: the base ref is kept for the next try' 'git -C "$REPO" rev-parse -q --verify refs/mission-base/$ISSUE >/dev/null'
 
 summary

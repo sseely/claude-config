@@ -7,6 +7,7 @@
 # empty), WORKTREE_LINKS (array, may be empty), EXEC_ALLOWED_UNTRACKED (ERE on
 # porcelain paths, may be empty; {mission} -> brief name), say(),
 # EXIT_BLOCKED, and halt_mission <issue> <reason> (used by verify_landed only).
+# A failing `git status` or grep is an error, never a clean tree.
 
 TREE_PROGRESS_PATTERN='^\?\? \.plan-mission-progress\.md$'
 TREE_UNTRACKED_PREFIX='^\?\? '
@@ -14,6 +15,9 @@ TREE_MAIN_REF=origin/main
 TREE_MISSION_TOKEN='{mission}'
 TREE_NEVER_MATCH='^$'
 TREE_BRIEF_FILE=/README.md
+# A hung remote must not hang the queue; a failed fetch only warns (the
+# existing origin refs are used).
+TREE_FETCH_TIMEOUT=5m
 
 # tree_dir -> the directory the queue works in
 tree_dir() { printf '%s\n' "${QUEUE_DIR:-$IQ_REPO_DIR}"; }
@@ -65,16 +69,25 @@ allowed_untracked() {
     "$(_tree_join_alt "$(_tree_ere_escape "$dir")/" "$custom")"
 }
 
+# _tree_filter <ere> <lines>: the lines that do not match; grep's "no line"
+# (1) is clean, anything above it is an error.
+_tree_filter() {
+  local rc=0
+  [[ -n "$2" ]] || return 0
+  grep -Ev -e "$1" <<<"$2" || rc=$?
+  ((rc <= 1)) || { echo "tree check failed: grep exited $rc on pattern $1" >&2; return 2; }
+}
+
 # tree_dirty_report [brief] -> porcelain lines that make the tree dirty
-# (empty when clean). Untracked files are listed one by one: porcelain
-# otherwise collapses an untracked directory, which an allow pattern cannot
-# match.
+# (empty when clean; non-zero when git or the pattern fails). Untracked files
+# are listed one by one: porcelain otherwise collapses an untracked directory,
+# which an allow pattern cannot match.
 tree_dirty_report() {
-  local pattern
+  local pattern status
   pattern="$(_tree_join_alt "$TREE_PROGRESS_PATTERN" "$(tree_links_pattern)" \
     "$(allowed_untracked "${1:-}")")"
-  git -C "$(tree_dir)" status --porcelain --untracked-files=all |
-    grep -Ev "$pattern" || true
+  status="$(git -C "$(tree_dir)" status --porcelain --untracked-files=all)" || return 2
+  _tree_filter "$pattern" "$status"
 }
 
 _tree_branch_exists() {
@@ -88,6 +101,7 @@ _tree_link_links() {
     dst="$QUEUE_DIR/$name"
     [[ -e "$src" && ! -e "$dst" && ! -L "$dst" ]] || continue
     ln -s "$src" "$dst"
+    say "linked $name into $QUEUE_DIR"
   done
 }
 
@@ -97,7 +111,7 @@ _tree_link_links() {
 ensure_worktree() {
   _tree_in_place && return 0
   if [[ ! -e "$QUEUE_DIR/.git" ]]; then
-    git -C "$IQ_REPO_DIR" fetch --quiet origin
+    _tree_fetch "$IQ_REPO_DIR"
     if _tree_branch_exists "$IQ_REPO_DIR"; then
       git -C "$IQ_REPO_DIR" worktree add --quiet "$QUEUE_DIR" "$WORK_BRANCH"
     else
@@ -107,6 +121,12 @@ ensure_worktree() {
     say "created the queue worktree $QUEUE_DIR on $WORK_BRANCH"
   fi
   _tree_link_links
+}
+
+_tree_fetch() { # <dir>
+  timeout "$TREE_FETCH_TIMEOUT" git -C "$1" fetch --quiet origin ||
+    say "warning: git fetch origin failed or timed out in $1; using the refs already there"
+  return 0
 }
 
 _tree_refuse_dirty() {
@@ -123,6 +143,7 @@ _tree_refuse_dirty() {
 _tree_stand_on_branch() {
   [[ "$(git branch --show-current)" != "$WORK_BRANCH" ]] || return 0
   if _tree_branch_exists .; then
+    say "switching to $WORK_BRANCH (was $(git branch --show-current))"
     git switch --quiet "$WORK_BRANCH"
   else
     git switch --quiet -c "$WORK_BRANCH" "$TREE_MAIN_REF"
@@ -137,20 +158,32 @@ prepare_tree() {
   local dirty
   ensure_worktree
   cd "$(tree_dir)" || return 1
-  dirty="$(tree_dirty_report "${1:-}")"
+  dirty="$(tree_dirty_report "${1:-}")" || {
+    say "blocked: could not check whether $(tree_dir) is clean"
+    exit "$EXIT_BLOCKED"
+  }
   [[ -z "$dirty" ]] || _tree_refuse_dirty "$dirty"
-  git fetch --quiet origin
+  _tree_fetch .
   _tree_stand_on_branch
 }
 
-# verify_landed <issue> <base>: exactly one commit on <base>, on the work
-# branch, tree clean apart from links; otherwise halt_mission. Run in the tree.
-verify_landed() {
+# landing_problem <base>: prints why the landing fails the checks (exactly one
+# commit on <base>, on the work branch, tree clean apart from links) and
+# returns 1; prints nothing and returns 0 when it passes. Run in the tree.
+landing_problem() {
   local branch commits status
   branch="$(git branch --show-current)"
-  commits="$(git rev-list --count "$2..HEAD")"
-  status="$(git status --porcelain | grep -Ev "$(tree_links_pattern)" || true)"
-  if [[ "$branch" != "$WORK_BRANCH" || "$commits" != 1 || -n "$status" ]]; then
-    halt_mission "$1" "reported done but left branch '$branch', $commits commits on $2, and tree: $(printf '%s\n' "$status" | head -n 3)"
-  fi
+  commits="$(git rev-list --count "$1..HEAD" 2>/dev/null || echo '?')"
+  status="$(git status --porcelain)" &&
+    status="$(_tree_filter "$(tree_links_pattern)" "$status")" ||
+    status='(git status failed)'
+  [[ "$branch" == "$WORK_BRANCH" && "$commits" == 1 && -z "$status" ]] && return 0
+  printf '%s' "reported done but left branch '$branch', $commits commits on $1, and tree: $(printf '%s\n' "$status" | head -n 3)"
+  return 1
+}
+
+# verify_landed <issue> <base>: landing_problem, halting the mission on one.
+verify_landed() {
+  local problem
+  problem="$(landing_problem "$2")" || halt_mission "$1" "$problem"
 }

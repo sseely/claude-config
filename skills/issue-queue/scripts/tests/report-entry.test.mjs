@@ -64,14 +64,27 @@ function run(fx, status = 'done', extra = {}, entry = CLI) {
 
 test('parseReviewTasks counts fixed items and lists refuted ones', () => {
   assert.deepEqual(parseReviewTasks(REVIEW_FILE), {
-    fixed: 3, refuted: ['d.js:4 not a bug, see e.js:9'], halted: undefined,
+    fixed: 3, refuted: ['d.js:4 not a bug, see e.js:9'], refutedCount: 1, halted: undefined,
   });
 });
 
 test('parseReviewTasks: a REVIEW line overrides the counts and carries a halt', () => {
   assert.equal(parseReviewTasks('- x\nREVIEW: done 7 0\n').fixed, 7);
   assert.equal(parseReviewTasks('- x\nREVIEW: halted needs a ruling\n').halted, 'needs a ruling');
-  assert.deepEqual(parseReviewTasks(''), { fixed: 0, refuted: [], halted: undefined });
+  assert.deepEqual(parseReviewTasks(''), { fixed: 0, refuted: [], refutedCount: 0, halted: undefined });
+});
+
+test('parseReviewTasks: the last REVIEW line wins and carries the refuted count', () => {
+  const resumed = parseReviewTasks('- x\nREVIEW: halted gates red\n- y\nREVIEW: done 4 2\n');
+  assert.equal(resumed.halted, undefined);
+  assert.equal(resumed.fixed, 4);
+  assert.equal(resumed.refutedCount, 2);
+  assert.equal(parseReviewTasks('REVIEW: done 1 0\nREVIEW: halted again\n').halted, 'again');
+});
+
+test('parseReviewTasks: indented evidence bullets are not findings', () => {
+  const parsed = parseReviewTasks('## Refuted\n- a.js:1 not a bug\n  - evidence b.js:2\n  * more\n');
+  assert.deepEqual(parsed.refuted, ['a.js:1 not a bug']);
 });
 
 test('report is written when invoked through a symlink', () => {
@@ -165,4 +178,79 @@ test('MISSION_BRANCH selects the diffed branch', () => {
   assert.match(report, /^# Morning report, feature\/other/);
   assert.match(report, /feat: mission one/);
   assert.match(report, /git push -u origin feature\/other/);
+});
+
+/** Like run, but the CLI may fail: returns {status, report}. */
+function runRaw(fx, extra = {}) {
+  mkdirSync(fx.logs, { recursive: true });
+  const env = {
+    PATH: `${fx.bin}:${process.env.PATH}`, MISSION_BRANCH: BRANCH, MISSION_LOG_DIR: fx.logs,
+    IQ_CUSTOM_DIR: fx.custom, IQ_DRIVER_DIR: SNAPSHOT, IQ_CLAUDE_SHA: SHA, ...extra,
+  };
+  const result = sh(fx.repo, process.execPath, [CLI, fx.out, 'stopped at the cutoff'], env);
+  return { status: result.status, report: existsSync(fx.out) ? readFileSync(fx.out, 'utf8') : undefined };
+}
+
+test('a project module that throws on import still gets a report, naming the failure', () => {
+  const fx = fixture();
+  mkdirSync(join(fx.custom, 'scripts'), { recursive: true });
+  writeFileSync(join(fx.custom, 'scripts', 'report.mjs'), "throw new Error('broken module');\n");
+  const report = run(fx);
+  assert.match(report, /\*\*Project report failed:\*\*\n- report\.mjs did not load: broken module/);
+  assert.match(report, /### [0-9a-f]+ feat: mission one/);
+});
+
+test('a project section that throws costs only that section', () => {
+  const fx = fixture();
+  mkdirSync(join(fx.custom, 'scripts'), { recursive: true });
+  writeFileSync(join(fx.custom, 'scripts', 'report.mjs'),
+    "export const missionSections = () => { throw new Error('bad json'); };\n");
+  const report = run(fx);
+  assert.match(report, /\*\*Project report failed:\*\*\n- missionSections: bad json/);
+  assert.match(report, /Changed outside the write-set:\*\*\n- stray\.txt/);
+});
+
+test('a failing gh reads "not checked", never "none"', () => {
+  const fx = fixture();
+  writeFileSync(join(fx.bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const report = run(fx);
+  assert.match(report, /Rulings waiting on you:\*\*\n- not checked: gh issue list failed/);
+  assert.match(report, /Briefs written, not finished:\*\*\n- not checked: gh issue list failed/);
+});
+
+test('when the report cannot be built, a short report keeps the status and the error', () => {
+  const fx = fixture();
+  const { status, report } = runRaw(fx, { MISSION_BRANCH: 'no/such-branch' });
+  assert.equal(status, 1);
+  assert.match(report, /\*\*Status:\*\* stopped at the cutoff/);
+  assert.match(report, /\*\*The full report failed:\*\* git rev-list origin\/main\.\.no\/such-branch failed/);
+  assert.match(report, /Do not sign or push from this report/);
+});
+
+test('the brief is read at the mission commit, not from the working tree', () => {
+  const fx = fixture();
+  writeFileSync(join(fx.repo, 'plans', BRIEF, 'T1.md'), '## Write-set\n\n- `stray.txt`\n- `src/a.js`\n');
+  const report = run(fx);
+  assert.match(report, /Changed outside the write-set:\*\*\n- stray\.txt/);
+});
+
+test('nameStatus and jsonAt: unquoted non-ASCII paths, renames, invalid JSON', async () => {
+  const fx = fixture();
+  writeFileSync(join(fx.repo, 'café.txt'), 'c\n');
+  writeFileSync(join(fx.repo, 'bad.json'), '{not json');
+  fx.git('mv', 'src/a.js', 'src/renamed.js');
+  fx.git('add', '-A');
+  fx.git('commit', '-qm', 'feat: accents');
+  const { nameStatus, jsonAt } = await import('../report/shell.mjs');
+  const cwd = process.cwd();
+  process.chdir(fx.repo);
+  try {
+    const entries = nameStatus('HEAD');
+    assert.ok(entries.some((e) => e.path === 'café.txt' && e.status === 'A'));
+    assert.ok(entries.some((e) => e.path === 'src/renamed.js' && e.status.startsWith('R')));
+    assert.equal(jsonAt('HEAD', 'bad.json'), undefined);
+    assert.equal(jsonAt('HEAD', 'missing.json'), undefined);
+  } finally {
+    process.chdir(cwd);
+  }
 });

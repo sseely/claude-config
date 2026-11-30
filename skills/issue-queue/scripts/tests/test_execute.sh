@@ -18,6 +18,7 @@ SCRIPTS="$(cd "$HERE/.." && pwd)"
 # Shared helpers normally come from env.sh; only fall back when undefined.
 declare -F say >/dev/null || say() { printf '[mission-driver] %s\n' "$*"; }
 EXIT_BLOCKED=2 EXIT_HALTED=4 EXIT_PLAN_LIMIT=5 EXIT_NOT_PLAN_LOGIN=78
+TIME_FMT='+%a %H:%M' # from env.sh in the driver
 declare -F write_report >/dev/null || write_report() { echo "$1" >>"$ROOT/report.log"; }
 # T8's functions: brief_of <issue> -> brief path; run_hook <name> [args...]
 declare -F brief_of >/dev/null || brief_of() { printf '%s\n' "${TEST_BRIEF-plans/m1/README.md}"; }
@@ -192,7 +193,7 @@ stub_script claude 'MISSION: halted again'
 echo wip >"$ROOT/mode"
 run_exec
 check 'second mission halts' '[[ $RC == 4 ]]'
-tree_git update-ref refs/mission-base/$ISSUE "$(tree_git commit-tree -m rewritten -p "$BASE" "$(tree_git rev-parse 'HEAD^{tree}')")"
+tree_git update-ref "refs/mission-base/$ISSUE" "$(tree_git commit-tree -m rewritten -p "$BASE" "$(tree_git rev-parse 'HEAD^{tree}')")"
 stub_reset claude
 run_exec
 check 'rewritten base halts' '[[ $RC == 4 && "$OUT" == *"no longer on the branch"* ]]'
@@ -241,6 +242,27 @@ check 'missing brief never reaches claude' '[[ "$(stub_count claude)" == 0 ]]'
 TEST_BRIEF=''
 run_exec
 check 'no brief at all halts and says so' '[[ $RC == 4 && "$OUT" == *"nothing in the comments"* ]]'
+
+# --- D10: the brief the planner just named wins over the comments ---
+setup inplace P
+TEST_BRIEF=plans/elsewhere/README.md PLAN_ISSUE=$ISSUE PLAN_BRIEF=plans/m1/README.md
+run_exec
+check 'D10: execute_planned runs the ready line'"'"'s brief for the planned issue' '[[ $RC == 0 ]] && prompt_of | grep -q "mission brief at plans/m1/README.md"'
+PLAN_ISSUE='' PLAN_BRIEF=''
+
+# --- gh failures: reading the brief, relabelling after the landing ---
+setup inplace P
+brief_of() { return 2; }
+run_exec
+check 'unreadable comments block (2) without a halt comment or a session' \
+  '[[ $RC == 2 && "$OUT" == *"could not read #$ISSUE'"'"'s comments"* && "$(stub_count claude)" == 0 ]] && ! gh_calls | grep -q "issue comment"'
+brief_of() { printf '%s\n' "${TEST_BRIEF-plans/m1/README.md}"; }
+setup inplace P
+stub_script gh '@exit 1'
+run_exec
+check 'a failed relabel after landing halts (4) and keeps the base ref' \
+  '[[ $RC == 4 && "$OUT" == *"relabelling queue:planned -> queue:on-branch failed"* ]] && tree_git rev-parse -q --verify refs/mission-base/$ISSUE >/dev/null'
+check 'the landed mission commit stays on the branch' '[[ "$(tree_git rev-list --count $BASE..HEAD)" == 1 ]]'
 
 # --- exec_prompt ---
 setup inplace P

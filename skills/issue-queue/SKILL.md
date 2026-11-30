@@ -27,16 +27,17 @@ verifies what landed, and reports. The maintainer signs, pushes and merges.
   edits or branch switches in `~/.claude` cannot reach a running queue.
 - **Per-project pointer script:** `<repo>/.claude/mission-driver.sh` keeps its
   name, sets `MISSION_REPO_DIR` to its repository and `exec`s the shared
-  driver. Launch commands and `pgrep mission-driver` work as before.
-  Projects migrate to the pointer one at a time; until then a project may
-  still run its own forked driver.
+  driver. Launch commands and `pgrep mission-driver` work as before. All
+  three projects (plantuml-engine, elk-engine, dot-engine) run on it.
 - **`config.sh`:** `<repo>/.claude/issue-queue-custom/config.sh` holds the
   project's settings (queue checkout, branch, labels, cutoff, models, review
   switch). Reference: [references/config.md](references/config.md).
-- **Hooks:** executable scripts in `<repo>/.claude/issue-queue-custom/`
+- **Hooks:** executable scripts in `<repo>/.claude/issue-queue-custom/scripts/`
   (`before-planning`, `pick-issue`, `mode-<word>`, `after-land`,
   `after-queue`) carry project behaviour; absent hooks are skipped. They run
-  live, not from the snapshot. Contract:
+  live, not from the snapshot, so change the shared driver only when no queue
+  runs, and change a hook contract together with every project's hooks.
+  Contract, runbook, rollback and stop procedure:
   [references/hook-contract.md](references/hook-contract.md).
 - **Project report and tests:** an optional `report.mjs` extends the morning
   report; project tests live beside the hooks.
@@ -96,7 +97,7 @@ the directory the README gives. Never run it in the foreground, never with
 ```sh
 <driver> next --execute     # work the queue until done, halt, limit or cutoff
 <driver> '#N' --execute     # one named issue
-<driver> next               # plan only, then stop (exit 10)
+<driver> next               # plan only: exit 0 once a brief is written, 10 if one already waits
 ```
 
 The driver runs on the claude.ai plan login only, never API billing.
@@ -115,15 +116,17 @@ change a row's meaning.
 
 | Exit | Meaning | What to do |
 |---|---|---|
-| 0 | queue done, or one issue finished | verify, then report |
-| 2 | blocked: dirty tree, another driver, a parked named issue | show the reason; don't clean the tree without asking |
+| 0 | queue done, one issue finished, or (without `--execute`) a brief just written | verify, then report; ask whether to execute a new brief |
+| 2 | blocked: dirty tree, another driver, a parked named issue, label lag or gh failing (`… (label lag)`), a non-executable hook or pick-issue protocol error, a missing tool or REQUIRED_FILES entry | show the reason; don't clean the tree without asking |
 | 3 | planner gave no outcome line | read the plan log's last result; report |
 | 4 | a mission halted or failed verification, including a review halt | read the issue's halt comment (`Review stage: ...` for a review halt) and the exec or review log's last result; state the cause in one or two sentences; don't relaunch without the maintainer |
 | 5 | plan usage limit | say when to rerun |
 | 6 | cutoff reached (the harness may call this "failed") | normal stop; a written brief waits for the next run |
-| 10 | a brief waits for `--execute` | ask whether to execute |
-| 64 | usage error | fix the command line |
+| 10 | a brief was already waiting for `--execute` | ask whether to execute |
+| 11 | `pick-issue` said `hold` | report the hold text (report status and driver output) |
+| 64 | usage error, bad config value, bash < 4 | fix the command line or `config.sh` |
 | 78 | not on the plan login | stop; the maintainer fixes auth |
+| 143 | the driver was stopped by a signal | say so; a mission stopped mid-session resumes or halts on the next run |
 
 ## Verify before reporting
 
@@ -147,8 +150,9 @@ fixes every finding. Verify it too:
 
 - **Tags:** the mission has two tags, `<mission>/pre-squash` (before the
   execution session squashed to one commit) and `<mission>/pre-review` (the
-  landed commit before the review). `git diff <mission>/pre-review HEAD`
-  (or the landed sha) is exactly what the review changed.
+  landed commit before the first review; a resumed review keeps it).
+  `git diff <mission>/pre-review HEAD` (or the landed sha) is exactly what the
+  review stage changed.
 - **Read the review diff.** Check that each fix is correct and within the
   write-set; the review session's claims are not evidence.
 - **Review line in the report:** the morning report shows

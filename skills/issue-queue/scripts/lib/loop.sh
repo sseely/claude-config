@@ -8,9 +8,11 @@
 #   require_plan_login (session.sh); ensure_worktree, prepare_tree,
 #   tree_dirty_report (tree.sh); run_hook, hook_path, HOOK_OUT (hooks.sh);
 #   planned_issue, pick_issue, plan_once, handle_outcome, PICKED, PLAN_OUTCOME,
-#   PLAN_RESULT (plan.sh); execute_planned, already_landed (execute.sh);
-#   resume_review <issue> (review.sh, optional: 0 ran the review and landing,
-#   1 no resume applies; it may exit 4/5/78 itself).
+#   PLAN_RESULT, PLAN_ISSUE (plan.sh); execute_planned, already_landed
+#   (execute.sh); resume_applies <issue> / resume_run <issue> (review.sh,
+#   optional: resume_applies decides, 0 = resume at the review; resume_run then
+#   does it and may exit 4/5/78). resume_run is called outside any `||`/`if`,
+#   so `set -e` stays in force for the whole resume path.
 #
 # API
 #   run_loop              the driver's flow; never returns (always exits):
@@ -20,16 +22,20 @@
 #     3. loop, one clock read per pass:
 #        past cutoff -> after-queue, exit 6
 #        planned issue (not landed in this run): without --execute exit 10;
-#          else resume_review (when defined) or execute_planned; a named
+#          else resume_run (when resume_applies) or execute_planned; a named
 #          source exits 0 afterwards
-#        else prepare_tree, before-planning (once, source next), pick_issue,
-#          plan_once, handle_outcome; `done` -> after-queue, exit 0
+#        none, but the last pass planned one: exit 2 (its label is missing;
+#          planning again would only write the same brief)
+#        else prepare_tree, before-planning (once, source next), pick_issue
+#          (IQ_PASS counts planning passes only), plan_once, handle_outcome;
+#          `done` -> after-queue, exit 0
 #   run_mode_hook <word>  run mode-<word> after the cutoff gate; exit with its
 #                         code; no hook -> exit 64
 #   run_after_queue       `next --execute` only: write "running after-queue
 #                         checks", run the hook, append its stdout lines joined
-#                         "; " to FINISH_NOTE, warn on a dirty tree; never
-#                         changes the exit code
+#                         "; " to FINISH_NOTE, warn on a dirty tree (listing it);
+#                         never changes the exit code except 5/78 (D4: those
+#                         pass through from any hook)
 #   run_before_planning   once per run, source next; hook exit 1 -> 2, else the
 #                         hook's code; 0 continues
 
@@ -40,7 +46,7 @@ LOOP_STATUS_SEPARATOR='; '
 LOOP_AFTER_QUEUE_STATUS='running after-queue checks'
 LOOP_DIRTY_WARNING='warning: after-queue left the tree dirty'
 LOOP_BEFORE_DONE=0
-LOOP_PASS=0
+LOOP_PLAN_PASS=0
 LOOP_PLANNED=''
 
 # Status lines of the after-queue hook, blank ones dropped, joined with "; ".
@@ -68,8 +74,10 @@ run_after_queue() {
   say "$LOOP_AFTER_QUEUE_HOOK hook exited $rc"
   loop_add_note "$(loop_join_lines "$HOOK_OUT")"
   dirty="$(tree_dirty_report)"
-  [[ -z "$dirty" ]] || loop_add_note "$LOOP_DIRTY_WARNING"
-  return 0
+  [[ -n "$dirty" ]] || return 0
+  say "$LOOP_DIRTY_WARNING:"
+  printf '%s\n' "$dirty"
+  loop_add_note "$LOOP_DIRTY_WARNING"
 }
 
 # The queue is finished for this run: after-queue (when it applies), then exit.
@@ -85,6 +93,7 @@ run_mode_hook() {
     exit "$EXIT_USAGE"
   fi
   run_hook "$name" || rc=$?
+  say "hook $name exited $rc"
   exit "$rc"
 }
 
@@ -99,22 +108,25 @@ run_before_planning() {
   exit "$rc"
 }
 
-# A planned issue: resume an interrupted review first, else execute it.
+# A planned issue: resume an interrupted review first, else execute it. The
+# brief the planner just named (PLAN_BRIEF, D10) is used once, then cleared.
 loop_run_planned() { # <issue>
-  local rc=1
-  if declare -F resume_review >/dev/null; then
-    rc=0
-    resume_review "$1" || rc=$?
+  if declare -F resume_applies >/dev/null && resume_applies "$1"; then
+    resume_run "$1"
+  else
+    execute_planned "$1"
   fi
-  ((rc <= 1)) || exit "$rc"
-  ((rc == 0)) || execute_planned "$1"
+  PLAN_RESULT='' PLAN_BRIEF='' PLAN_ISSUE=''
   [[ "$IQ_SOURCE" == next ]] || exit "$EXIT_OK"
 }
 
 # The issue to run now into LOOP_PLANNED: empty when none or when it already
 # landed in this run. Never call in `$(...)`: already_landed logs with say.
 loop_planned() {
-  LOOP_PLANNED="$(planned_issue)"
+  LOOP_PLANNED="$(planned_issue)" || {
+    say "blocked: could not list the $PLANNED_LABEL issues (gh failed or answered no number)"
+    exit "$EXIT_BLOCKED"
+  }
   if [[ -n "$LOOP_PLANNED" ]] && already_landed "$LOOP_PLANNED"; then
     LOOP_PLANNED=''
   fi
@@ -124,7 +136,8 @@ loop_planned() {
 loop_plan_pass() {
   prepare_tree
   run_before_planning
-  pick_issue "$LOOP_PASS"
+  LOOP_PLAN_PASS=$((LOOP_PLAN_PASS + 1))
+  pick_issue "$LOOP_PLAN_PASS"
   if [[ "$PICKED" == "done" ]]; then
     say "queue done: the pick-issue hook has nothing more"
     loop_end "$EXIT_OK"
@@ -136,12 +149,15 @@ loop_plan_pass() {
 }
 
 loop_pass() {
-  LOOP_PASS=$((LOOP_PASS + 1))
   if past_cutoff; then
-    say "cutoff: it is past $CUTOFF_LABEL, so no mission starts"
+    say_cutoff
     loop_end "$EXIT_CUTOFF"
   fi
   loop_planned
+  if [[ -z "$LOOP_PLANNED" && "$PLAN_RESULT" == execute ]]; then
+    say "blocked: #${PLAN_ISSUE:-?} has a brief ($PLAN_BRIEF) but $PLANNED_LABEL does not list it"
+    exit "$EXIT_BLOCKED"
+  fi
   if [[ -z "$LOOP_PLANNED" ]]; then
     loop_plan_pass
     return 0

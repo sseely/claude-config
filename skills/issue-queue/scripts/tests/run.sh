@@ -12,6 +12,10 @@ for t in "$DIR"/test_*.sh; do
   echo "== $(basename "$t")"
   "${BASH:-bash}" "$t" || failed+=("$(basename "$t")")
 done
+if ((count == 0)); then
+  echo "no test_*.sh files in $DIR"
+  exit 1
+fi
 if [[ ${#failed[@]} -gt 0 ]]; then
   echo "FAILED: ${failed[*]}"
   exit 1

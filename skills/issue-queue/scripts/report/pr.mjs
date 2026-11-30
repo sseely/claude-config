@@ -23,12 +23,8 @@ export function referencedIssues(messages) {
   return [...new Set(messages.flatMap(footerRefs))].sort((a, b) => a - b);
 }
 
-/** Issues one commit message closes, in footer order. @param {string} [message] @returns {number[]} */
-export function closedBy(message) {
-  return footerRefs(message);
-}
-
-/** The PR's `Closes #N` lines, ascending and unique, for every commit message given. @param {string[]} messages */
+/** The PR's `Closes #N` lines, ascending and unique, for every commit message given (used by project
+ * tests that check a project's PR text). @param {string[]} messages */
 export function closesLines(messages) {
   return referencedIssues(messages).map((n) => `Closes #${n}`);
 }
@@ -66,14 +62,4 @@ export const prRange = (branch) => `${FIRST_BASE_REF}..${branch}`;
 /** `#N` for each `refs/mission-base/N` ref name: the missions halted part way. */
 export function haltedMissions(refNames, prefix = BASE_REF_PREFIX) {
   return refNames.map((ref) => `#${ref.slice(prefix.length)}`);
-}
-
-/**
- * Findings of `compare(before, after)` for every changed path matching `pattern`, each tagged `(path)`.
- * @param {{sha: string, changed: string[], pattern: RegExp, compare: Function, jsonAt: Function}} input
- */
-export function diffAcross({ sha, changed, pattern, compare, jsonAt }) {
-  return changed
-    .filter((path) => pattern.test(path))
-    .flatMap((path) => compare(jsonAt(`${sha}^`, path), jsonAt(sha, path)).map((x) => `${x} (${path})`));
 }

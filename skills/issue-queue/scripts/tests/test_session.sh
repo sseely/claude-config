@@ -36,6 +36,17 @@ setup() {
   stub_script claude "$READY"
 }
 argv() { stub_calls claude | head -n 1; }
+# A timeout(1) that times out the session (`claude -p`) but runs the auth check.
+fake_session_timeout() {
+  cat >"$STUB_BIN/timeout" <<'E'
+#!/usr/bin/env bash
+for a; do [[ "$a" == -p ]] && exit 124; done
+while [[ "${1:-}" == -* ]]; do shift 2; done
+shift
+exec "$@"
+E
+  chmod +x "$STUB_BIN/timeout"
+}
 
 # --- plan login ---
 setup inplace P
@@ -92,13 +103,28 @@ run_claude "$LOGF" opus 5s hi >/dev/null 2>&1
 check 'result_field reads the final result text' '[[ "$(result_field "$LOGF" result)" == *"tail" ]]'
 check 'result_field names a missing field as empty' '[[ -z "$(result_field "$LOGF" nope)" ]]'
 check 'outcome_of is the last outcome line without prefix' '[[ "$(outcome_of "$LOGF")" == "ready plans/x/README.md" ]]'
-check 'outcome_of takes another prefix' '[[ "$(outcome_of "$LOGF" "noise")" == "" || -z "$(outcome_of "$LOGF" "zzz")" ]]'
+check 'outcome_of takes another prefix' '[[ "$(outcome_of "$LOGF" "PLAN-")" == "MISSION: ready plans/x/README.md" ]]'
+check 'outcome_of with an unmatched prefix is empty' '[[ -z "$(outcome_of "$LOGF" "zzz")" ]]'
 check 'api_key_source_of reads the init event' '[[ "$(api_key_source_of "$LOGF")" == none ]]'
 check 'timeout passes 124 through' '
-  printf "#!/usr/bin/env bash\nexit 124\n" >"$STUB_BIN/timeout"; chmod +x "$STUB_BIN/timeout"
+  fake_session_timeout
   r="$(rc run_claude "$LOGF" opus 5s hi)"; rm "$STUB_BIN/timeout"; [[ "$r" == 124 ]]'
 check 'claude failure exit passes through' '
   stub_reset claude; stub_script claude "@exit 3"; [[ "$(rc run_claude "$LOGF" opus 5s hi)" == 3 ]]'
+check 'a failed session names its stderr file' '
+  stub_reset claude; stub_script claude "@exit 3"; run_claude "$LOGF" opus 5s hi 2>&1 | grep -q "session exited 3; stderr in $LOGF.err"'
+check 'a finished session that quotes the limit phrase is not a plan limit' '
+  stub_reset claude; stub_script claude "done. The doc says: You'"'"'ve hit your limit when ..."; [[ "$(rc run_claude "$LOGF" opus 5s hi)" == 0 ]]'
+check 'a failing auth check refuses with 78, not its own exit' '
+  mv "$STUB_BIN/claude" "$STUB_BIN/claude.real"
+  printf "#!/usr/bin/env bash\n[[ \$1 == auth ]] && exit 1\nexec \"\$(dirname \"\$0\")/claude.real\" \"\$@\"\n" >"$STUB_BIN/claude"
+  chmod +x "$STUB_BIN/claude"
+  out="$( (require_plan_login) 2>&1)"; r=$?
+  mv "$STUB_BIN/claude.real" "$STUB_BIN/claude"
+  [[ $r == 78 && "$out" == *"auth method is '"'"'unknown'"'"'"* ]]'
+printf '%s\n' '{"type":"result","result":"ok","session_id":"s9","permission_denials":[{"tool_name":"Bash","tool_input":{"command":"echo SECRET-TOKEN"}},{"tool_name":"Write","tool_input":{"content":"x"}}]}' >"$ROOT/denied.jsonl"
+check 'permission denials: count and tool names only, never the inputs' '
+  out="$(report_run "$ROOT/denied.jsonl" t 2>&1)"; [[ "$out" == *"denials: 2 (Bash, Write)"* && "$out" != *SECRET-TOKEN* ]]'
 
 # --- helper ---
 hrun() { # <extra env...> -- <args...>; prints stdout, sets nothing
@@ -121,7 +147,7 @@ stub_reset claude; stub_script claude '@limit'
 check 'helper: plan limit exits 5' '[[ "$(rc hrun "$HELPER" "$LOGF" haiku 5s p)" == 5 ]]'
 stub_reset claude; stub_script claude '@exit 3'
 check 'helper: claude failure exit passes through' '[[ "$(rc hrun "$HELPER" "$LOGF" haiku 5s p)" == 3 ]]'
-printf '#!/usr/bin/env bash\nexit 124\n' >"$STUB_BIN/timeout"; chmod +x "$STUB_BIN/timeout"
+fake_session_timeout
 check 'helper: timeout exits 124' '[[ "$(rc hrun "$HELPER" "$LOGF" haiku 5s p)" == 124 ]]'
 rm "$STUB_BIN/timeout"
 check 'helper: wrong arg count exits 64' '[[ "$(rc hrun "$HELPER" "$LOGF" haiku)" == 64 ]]'

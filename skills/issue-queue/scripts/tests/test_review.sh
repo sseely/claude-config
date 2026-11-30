@@ -16,6 +16,7 @@ source "$IQ_TEST_LIB/fixture.sh" || { echo "cannot load $IQ_TEST_LIB/fixture.sh"
 SCRIPTS="$(cd "$HERE/.." && pwd)"
 declare -F say >/dev/null || say() { printf '[mission-driver] %s\n' "$*"; }
 EXIT_BLOCKED=2 EXIT_HALTED=4 EXIT_PLAN_LIMIT=5 EXIT_NOT_PLAN_LOGIN=78
+TIME_FMT='+%a %H:%M' # from env.sh in the driver
 declare -F write_report >/dev/null || write_report() { echo "$1" >>"$ROOT/report.log"; }
 declare -F brief_of >/dev/null || brief_of() { printf '%s\n' "${TEST_BRIEF-plans/m1/README.md}"; }
 declare -F run_hook >/dev/null || run_hook() { return 0; }
@@ -182,6 +183,24 @@ tree_git tag m1/pre-review HEAD
 check 'step 5: a tag without a landed mission commit means no resume' '! resume_review $ISSUE >/dev/null 2>&1 && [[ "$(stub_count claude)" == 0 && -z "$(gh_calls)" ]]'
 TEST_BRIEF=''
 check 'step 5: no brief means no resume' '! resume_review $ISSUE >/dev/null 2>&1'
+
+setup inplace P
+stub_script claude "$DONE" 'REVIEW: halted after a fix'
+run_exec
+TAG1="$(tree_git rev-parse refs/tags/m1/pre-review)"
+stub_script claude 'REVIEW: done 1 0'
+( resume_review "$ISSUE" ) >/dev/null 2>&1
+check 'step 2: a resumed review keeps pre-review at the first landed sha' \
+  '[[ "$(tree_git rev-parse refs/tags/m1/pre-review)" == "$TAG1" && "$TAG1" != "$(tree_git rev-parse HEAD)" ]]'
+
+setup inplace P
+stub_script claude "$DONE" 'REVIEW: halted not yet'
+echo none >"$ROOT/rmode"
+run_exec
+CALLS="$(stub_count claude)"
+OUT="$( ( REVIEW=off; resume_review "$ISSUE"; echo "rc=$?" ) 2>&1 )"
+check 'REVIEW=off with a left-over pre-review tag: lands without a review session' \
+  '[[ "$OUT" == *"rc=0"* && "$OUT" == *"review stage skipped"* && "$(stub_count claude)" == "$CALLS" ]] && gh_calls | grep -qx "$ON_BRANCH_CALL"'
 
 # --- step 6: exit 5 and 78 inside the review session ---
 setup inplace P

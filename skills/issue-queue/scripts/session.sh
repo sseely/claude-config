@@ -5,7 +5,8 @@
 # the session's final result text. Exit 0 ok, 5 plan limit, 78 not plan login,
 # 124 timeout, 64 usage, else claude's exit.
 # Env (exported by the driver): IQ_REPO_DIR, IQ_QUEUE_DIR, IQ_CUSTOM_DIR, IQ_LOG_DIR.
-# Runs as a fresh process, so it carries its own `say` and exit-code defaults.
+# Runs as a fresh process, so it carries its own `say` and exit-code defaults
+# (lib/env.sh's `say` writes to stdout, which here is the result text).
 set -u
 EXIT_USAGE=64
 if [[ "${BASH_VERSINFO[0]}" -lt 4 ]]; then
@@ -23,7 +24,7 @@ declare -F say >/dev/null || say() { echo "$*" >&2; }
 SESSION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib/session.sh
-source "$SESSION_DIR/lib/session.sh" || exit 2
+source "$SESSION_DIR/lib/session.sh" || { echo "session.sh: cannot load $SESSION_DIR/lib/session.sh" >&2; exit 2; }
 
 main() {
   local log="$1" model="$2" limit="$3" prompt="$4" status=0
@@ -33,7 +34,7 @@ main() {
   # shellcheck disable=SC2034 # read by lib/session.sh
   POLICY_FILES=()
   # shellcheck disable=SC1091
-  source "${IQ_CUSTOM_DIR:?}/config.sh" || exit 2
+  source "${IQ_CUSTOM_DIR:?}/config.sh" || { echo "session.sh: cannot load $IQ_CUSTOM_DIR/config.sh" >&2; exit 2; }
   LOG_DIR="${LOG_DIR:-${IQ_LOG_DIR:?}}"
   run_claude "$log" "$model" "$limit" "$prompt" || status=$?
   result_field "$log" result
