@@ -358,4 +358,11 @@ required_files_checks
 reset_case
 run_driver next
 check "D: queue tree comes from QUEUE_DIR" '[[ "$(dumped IQ_QUEUE_DIR)" == "$QUEUE" ]]'
+# --- direct exec: pointer scripts and hooks exec these files, never via bash ---
+check 'entry and session helper are executable' '[[ -x "$SCRIPTS/mission-driver.sh" && -x "$SCRIPTS/session.sh" ]]'
+check 'git records the exec bit on both' \
+  '[[ "$(git -C "$SCRIPTS" ls-files -s mission-driver.sh session.sh | cut -d" " -f1 | sort -u)" == 100755 ]]'
+OUT="$(env MISSION_REPO_DIR=/nonexistent "$SCRIPTS/mission-driver.sh" Bad_Source 2>&1)"; RC=$?
+check 'a pointer-style direct exec reaches the driver (usage 64, not 126)' '[[ $RC == 64 ]]'
+
 summary
