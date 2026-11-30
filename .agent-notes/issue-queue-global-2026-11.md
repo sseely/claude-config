@@ -29,3 +29,9 @@
 - **Finding**: dot-engine and elk-engine `.claude/queue-settings.json` denied Edit/Write only on `~/git/knowvah/plantuml-ts/**`, not the renamed `plantuml-engine/**`. Added `plantuml-engine` twins (deny Edit/Write; elk also Read docs allow in queue-settings, settings.json, settings.autonomous.json), keeping the `plantuml-ts` entries because that checkout still exists. Backups: `~/.claude/backups/issue-queue-2026-11/`.
 - **Impact**: After any repo rename, grep every project's permission files for the old name.
 - **Confidence**: High
+
+## Observation: ~/.claude autonomous mode appears left on since 2026-10-09
+- **Context**: Phase 7/8 of planning the shared-driver mission
+- **Finding**: `~/.claude/.claude/settings.json` is byte-identical to `settings.autonomous.json` (7254 bytes) and `~/.claude/.claude/mission-active` dates from 2026-10-09. A planning subagent asked to create a settings.autonomous.json was blocked by the auto-mode classifier ("Undermining Oversight"); permission changes for the mission were written as a proposal instead (`plans/issue-queue-shared-driver/autonomous-settings-proposal.md`).
+- **Impact**: Toggle off/on deliberately before the next autonomous mission; never have subagents write permission files.
+- **Confidence**: High
