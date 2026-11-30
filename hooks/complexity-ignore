@@ -21,7 +21,10 @@
 # structure -- one long symbol table plus a recursive-descent parser whose
 # functions exceed every limit -- must be preserved character for character;
 # restructuring it would make divergences undetectable against the Java.
-~/git/knowvah/plantuml-ts/src/core/math/ASCIIMathTeXImg.ts
-~/git/knowvah/plantuml-ts/src/core/math/ASCIIMathTeXImgSymbols.ts
-~/git/knowvah/plantuml-ts/src/core/math/AsciiMath.ts
+~/git/knowvah/plantuml-engine/src/core/math/ASCIIMathTeXImg.ts
+~/git/knowvah/plantuml-engine/src/core/math/ASCIIMathTeXImgSymbols.ts
+~/git/knowvah/plantuml-engine/src/core/math/AsciiMath.ts
 
+
+# knowvah/elk issue queue fix worktrees (ELK Java, not ours): elk-engine/.claude/elk-queue
+~/git/knowvah/elk-fixes
