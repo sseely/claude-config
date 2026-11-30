@@ -23,3 +23,9 @@
 - **Finding**: `hooks/test_check_complexity.py:32-36` fixtures `~/git/knowvah/plantuml-ts/src/core/math/AsciiMath.ts` and `~/git/plantuml/LICENSE` do not exist on this machine, so `is_unowned-exact-match` and `is_unowned-prefix-match` fail with "fixture path missing". Unrelated to the skill change.
 - **Impact**: Needs a dedicated fix (point fixtures at temp files or existing ignore-list paths); `hooks/complexity-ignore` also still names `~/git/plantuml-ts/...`.
 - **Confidence**: High
+
+## Observation: queue child sessions could write into plantuml-engine (fixed 2026-11-30)
+- **Context**: Divergence scan for the shared-driver plan
+- **Finding**: dot-engine and elk-engine `.claude/queue-settings.json` denied Edit/Write only on `~/git/knowvah/plantuml-ts/**`, not the renamed `plantuml-engine/**`. Added `plantuml-engine` twins (deny Edit/Write; elk also Read docs allow in queue-settings, settings.json, settings.autonomous.json), keeping the `plantuml-ts` entries because that checkout still exists. Backups: `~/.claude/backups/issue-queue-2026-11/`.
+- **Impact**: After any repo rename, grep every project's permission files for the old name.
+- **Confidence**: High
