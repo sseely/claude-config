@@ -25,7 +25,7 @@ Rules live in `~/.claude/rules/`: unscoped rules load every session; rules with 
 In the main session, for multi-part tasks or more than ~2 pages of output (a subagent follows its caller's review instructions):
 1. Present an outline for review before executing
 2. Complete one section at a time
-3. Progress tracking: see `docs/reference/autonomous-execution.md` when a
+3. Progress tracking: see `~/.claude/docs/reference/autonomous-execution.md` when a
    mission brief is active.
 
 For features requiring 1-4 hours of autonomous work, use `/plan-mission` to generate a mission brief first.

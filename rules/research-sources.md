@@ -11,4 +11,4 @@ tier backing a claim sets the ceiling on what may be declared:
 | **LOW** | Memory only, unverified — say so plainly | Tier 4 preprint, or Tier 5 with nothing under it |
 | **UNKNOWN** | Cannot verify | Nothing retrievable — admit it rather than fabricate |
 
-Full tier list and citation format: `docs/reference/research-sources.md`.
+Full tier list and citation format: `~/.claude/docs/reference/research-sources.md`.

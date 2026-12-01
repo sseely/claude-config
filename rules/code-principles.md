@@ -79,4 +79,4 @@ For ported code we do not own, add a path/glob to `hooks/complexity-ignore`
   `fk_<table>_<ref>`; tables/columns snake_case.
 
 Detail (file-naming table, test colocation):
-`docs/reference/naming-conventions.md`.
+`~/.claude/docs/reference/naming-conventions.md`.

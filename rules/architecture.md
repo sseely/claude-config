@@ -23,7 +23,7 @@ is far more dangerous than one that touches 30 files internally.
 Write an ADR when a decision affects multiple services/teams, changes a
 data model or API contract, adds a new runtime service/framework
 dependency, is expensive to reverse,
-or contradicts an existing pattern. Format: `docs/reference/architecture.md`.
+or contradicts an existing pattern. Format: `~/.claude/docs/reference/architecture.md`.
 
 ## Fitness functions
 
@@ -49,11 +49,11 @@ staged rollout (dark launch or feature flag) where possible.
 ## Backwards compatibility and migrations
 
 Choose the migration pattern and write the rollback path before the
-forward path. Taxonomy and patterns: `docs/reference/architecture.md`.
+forward path. Taxonomy and patterns: `~/.claude/docs/reference/architecture.md`.
 
 ## Evolutionary architecture
 
-Hide what is likeliest to change behind an interface, limit coupling, prefer composition over inheritance, and design explicitly for team-ownership seams (Conway's Law): `docs/reference/architecture.md`.
+Hide what is likeliest to change behind an interface, limit coupling, prefer composition over inheritance, and design explicitly for team-ownership seams (Conway's Law): `~/.claude/docs/reference/architecture.md`.
 
 ## When to escalate
 

@@ -14,7 +14,7 @@ paths:
   attempts × timeout + backoff
 
 A worked TypeScript `withRetry` implementing this policy, including the
-non-retryable classifier, is in `docs/reference/retry-idempotency.md`.
+non-retryable classifier, is in `~/.claude/docs/reference/retry-idempotency.md`.
 
 ## When NOT to retry
 

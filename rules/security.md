@@ -58,4 +58,4 @@ from outside the process.
 - Never log a secret's raw value, even in debug mode — log only presence
   (`AUTH_JWT_SECRET: set`).
 
-Detail: `docs/reference/environment.md`.
+Detail: `~/.claude/docs/reference/environment.md`.

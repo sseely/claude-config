@@ -25,4 +25,4 @@ approach's trade-offs (decision journal in autonomous mode) before
 choosing. Single-path decisions and routine operations don't qualify
 regardless of complexity.
 
-Provenance and rationale: `docs/reference/extended-thinking.md`.
+Provenance and rationale: `~/.claude/docs/reference/extended-thinking.md`.

@@ -19,4 +19,4 @@ Two exceptions only:
 
 Full rubric (diagram type by question), tie-breakers, and quality bar
 (label every edge, cap ~15 nodes, current-or-proposed not both):
-`docs/reference/diagrams.md`.
+`~/.claude/docs/reference/diagrams.md`.

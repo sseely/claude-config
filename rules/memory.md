@@ -35,4 +35,4 @@ Entry template (factual only; no opinions or speculation):
 
 After the task: review this session's notes; if none, confirm no novel
 discoveries. Do not write task-specific context, temporary state, or anything
-derivable from source/docs or `git log`; detail: `docs/reference/memory.md`.
+derivable from source/docs or `git log`; detail: `~/.claude/docs/reference/memory.md`.
