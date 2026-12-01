@@ -1,412 +1,458 @@
-# Self-improve Phase 2 — Agent E2: project-scaffolding skills (2026-10-08)
+# Self-improve Phase 2 — Agent E2: scaffolding skills (2026-11-30)
 
-Scope: project-bootstrap, auth-setup, payments-setup, analytics-setup, compliance-setup,
-i18n-setup, testing-setup, powerpoint-addin-setup, brand-knowvah (SKILL.md + linked references +
-sampled templates). Read-only audit. Dedup'd against ~/.claude/code-review-tasks.md (F047 skipped;
-F029/F049/F095/F103 etc. are marked fixed and re-checked only for regressions).
+Scope: `skills/project-bootstrap`, `skills/*-setup` (analytics, auth, compliance, i18n,
+payments, powerpoint-addin, testing), `skills/brand-knowvah` (SKILL.md + both references),
+`skills/_shared` (progress-protocol.md, templates/logger.ts). `git check-ignore`: no
+in-scope directory ignored; `brand-knowvah/.gitignore` covers its `.mcp.json`, `.serena/`,
+`.agent-notes/` (prior Suggestion resolved). Read-only audit; templates sampled where a
+SKILL.md step depends on them.
 
-Version check (npm view, 2026-10-08): stripe latest 23.0.0 (skill pins 22.6.2); posthog-js 1.438.3
-(pins 1.434.2); react-i18next 17.0.16 (pins 17.0.14); @anthropic-ai/sdk 0.132.1 (pins 0.127.0);
-i18next 26.4.2 and tsx 4.23.15 current; @cloudflare/vitest-plugin 1.4.0 peer vitest "^4.1.0 || ^5.0.0".
+Evidence sources beyond the skill files:
+- Prior run `.agent-notes/self-improve-2026-10-08-phase2-E2.md`; fixes T30-T39 (2026-10-09).
+- **scaffold-smoke D15 result, recovered from the kept project** `~/temp/scaffold-smoke/`
+  (run with `SCAFFOLD_SMOKE_KEEP=1`, finished 2026-10-09 20:11): see Cross-skill X1.
+- Smoke agent notes `~/temp/scaffold-smoke/.agent-notes/bootstrap-smoke-2026-10.md`
+  (8 template defects; none applied — the only commit touching scope after T39/13a545c
+  is 729d530, a hooks change).
+- `npm view` 2026-11-30: stripe 23.2.0, posthog-js 1.456.2, vitest 5.1.2,
+  @vitest/coverage-istanbul 5.1.2, @cloudflare/vitest-plugin 1.10.1 (peer vitest
+  `^4.1.0 || ^5.0.0`), i18next 27.2.10, react-i18next 18.0.3, @anthropic-ai/sdk 1.15.0,
+  tsx 4.23.15.
 
-Dimension notes common to all nine (details in cross-skill section): none spawn subagents (dim 5 N/A);
-none cite any `rules/` file from SKILL.md (dim 9 restatement risk is instead *absence of linkage*);
-all are sequential (dim 6); all have a resume/progress file (dim 7, strong) and Operational Readiness
-(dim 8, strong for 7 of 9).
+Dimension notes common to all nine: research (dim 3) strong — every setup skill except
+brand's React path has a WebFetch doc-verification step; operational readiness (dim 8)
+present in 8/9; parallelism (dim 6) correctly sequential (sub-skills share
+`src/types.ts`, `src/index.ts`, the users table); no skill spawns subagents, but the
+bootstrap's actual run did (dim 5, see project-bootstrap).
 
----
-
-## project-bootstrap (205 lines)
-
-**Strengths**: single input-gathering turn, explicit dependency table, stale-progress guard
-(`repo_root`), fail-stop per sub-skill, cleanup of checkpoint file.
-
-**Gaps**
-- [Warning, 85] SKILL.md:130-138 — progress-file template lists `testing-setup` FIRST, then i18n,
-  auth, ...; the same SKILL says (line 106-108) testing runs LAST and the template claims
-  "(in execution order)". Step 0 resumes from "first unchecked", so a resumed run would execute in
-  the wrong order. Quote: `- [ ] testing-setup` (l.135 region) vs "6. `testing-setup` (runs last".
-- [Warning, 80] SKILL.md:87,108 vs auth-setup:429, payments-setup:420, compliance-setup:370,
-  i18n-setup:236 — F029 fix moved testing-setup last, but every earlier sub-skill's "write tests"
-  step imports `../helpers/db` (`truncateAll`, `createUserWithSession`) which only exists after
-  testing-setup runs. Auth Step 15.0 / payments 16.0 / compliance 7.1 run `npx tsc --noEmit`, which
-  fails on the missing module; fail-stop rule then halts the bootstrap at the first test-writing
-  skill. Dependency table says testing-setup "requires nothing" — false for the other direction.
-  Fix: split testing-setup into 3a (helpers + vitest config, run first with "unknown" answers) and
-  3b (final bindings/CI, run last), or have bootstrap defer every `write-tests` step to a final
-  pass after testing-setup. Needs a design decision.
-- [Suggestion, 80] l.69 — "Vitest + Workers pool" is stale; testing-setup now uses
-  `@cloudflare/vitest-plugin` (pool package is the "predecessor").
-- [Suggestion, 70] l.5 — `allowed-tools` lacks WebFetch/WebSearch though every delegated sub-skill
-  has a mandatory WebFetch "verify against current docs" step (auth 1b, payments 2b, analytics 4b,
-  i18n 1b, testing 1b). Tool allowlist is per-skill invocation, so the inline sub-skill steps run
-  under bootstrap's narrower list.
-- [Note, 60] Step 5 does not say whether each sub-skill also writes its own `.X-progress.md`
-  (their Step 1 mandates it) or only the bootstrap file is used; two checkpoint systems can
-  disagree after a crash. State: sub-skills skip their own Step 0/1 progress file when invoked from
-  bootstrap.
-- [Note, 55] Loads ~2,500 lines of sub-skill text into one context (about 35k tokens) with no
-  suggestion to compact between sub-skills or to delegate each to a fresh agent per sub-skill.
-
-**Priority**: High (ordering/test-helper contradiction breaks the headline use case).
-**Recommendation**: fix progress template order; resolve helper/ordering contradiction (see above);
-add a per-sub-skill "run in a fresh subagent with the inputs block" option.
-**Verdict leaning**: KEEP (trim 1-2 lines of menu text). Cheap (205 lines) orchestrator; value is
-the ordering table.
+Prior findings verified FIXED (not re-reported): bootstrap progress order, testing
+helper/order contradiction (phase split), stale "Workers pool" text, bootstrap/compliance
+allowed-tools, OAuth state binding + PKCE, auth JWT/refresh readiness drift, duplicate
+Response gotcha, Stripe `payment_status` guard, Stripe timeout/retries, buy idempotency key,
+stale @ts-expect-error note, analytics hook-in-module (bridge), POSTHOG_API_KEY out of
+vars, PostHog timeout + logger, consent withdrawal (syncConsent), dangling README ref,
+compliance secrets-in-vars + `R2_SECRET_ACCESS_KEY`, footer-key single owner, IRREVERSIBLE
+rendering, translate model/SDK retry/timeout, vitest-5 cap, CI-red-on-first-push
+(`COVERAGE_ENFORCE`), globalSetup silent migration failure (`ON_ERROR_STOP`), cert install
+user-run, `VITE_PID` init, Windows sideload docs, brand translate script name, policy
+links, Tailwind v4, brand split, shared progress protocol, shared logger.
 
 ---
 
-## auth-setup (497 lines + 12 templates)
+## project-bootstrap (211 lines)
 
-**Strengths**: Step 1b doc verification with URLs; Workers response-reuse gotcha documented twice
-(l.~214 and l.~246 — duplicate, see below); timeouts present on OAuth fetches (`utils_oauth.ts:78,102`,
-F049 fixed); constant-time state compare; tests shipped; structured `logger.ts`; rollback classified.
+**Strengths**: two-phase testing-setup placement solves the helper-ordering defect;
+explicit dependency table; single input turn; bootstrap file is the declared authority over
+sub-skill progress files (Step 5, :158-166); fail-stop per sub-skill. The smoke run
+completed end to end (60 turns, $15.73, 44 min).
 
 **Gaps**
-- [Warning, 75] backend/utils_oauth.ts:25-45 + routes_auth.ts:199-205 — OAuth `state` is
-  `<timestamp>.<HMAC(timestamp)>` with no binding to the browser (no state cookie, nonce, or PKCE).
-  Any attacker can mint a valid state from `/auth/<provider>` and have a victim complete a callback
-  carrying the attacker's code (login CSRF / session fixation to attacker account) within the 10-min
-  window; states are also replayable. security.md "Authentication & Authorization". Fix: set a
-  short-lived HttpOnly `oauth_state` cookie containing a random nonce, include the nonce in the
-  signed state, compare on callback; add PKCE.
-- [Warning, 90] SKILL.md:460,465 — Operational Readiness lists "Token refresh failure rate" and
-  "all JWTs rejected ... token signing key", but the skill implements opaque KV sessions + an
-  HMAC-signed state; there is no refresh flow and no JWT. Copy-paste drift from another template;
-  an on-call engineer would chase non-existent metrics. Replace with `state_verify_failures`,
-  KV `get` error rate, session-index growth.
-- [Suggestion, 70] SKILL.md Step 9 and Step 10 both carry the identical ~6-line explanation of the
-  module-scope `Response` pitfall — keep one.
-- [Suggestion, 60] No per-step model routing (global Sonnet line only); fine here.
-- [Note, 55] "Step 14b" is not in the progress checklist as a separate id (`write-tests` is) and the
-  checklist ends at `verify` while the step is numbered 15 — step numbers vs checklist ids diverge
-  (cosmetic).
-- [Note, 50] api-design.md (not cited): templates return `new Response('Unauthorized')` and
-  `{error}` without `message`.
+- [Warning, 85] SKILL.md:87-95 — order puts `i18n-setup` (2) before `auth-setup` (3), but
+  i18n Step 8 (i18n-setup/SKILL.md:202-228) needs the users table, `/api/me`, `src/types.ts`
+  and auth middleware, all created by auth-setup. Smoke agent had to improvise ("auth owns
+  `src/db/schema.sql`; i18n writes an idempotent ALTER migration + minimal types").
+  Fix: either move i18n after auth, or state in Step 3 that i18n's server-persistence
+  step (8/8b) is deferred until auth-setup is `[x]`.
+- [Warning, 85] SKILL.md:176-202 — final-summary template has drifted from the
+  sub-skills: Stripe webhook line (:200) lists only `checkout.session.completed`, while
+  payments-setup/SKILL.md:369-373 says all three `checkout.session.*` events are required
+  ("An endpoint missing it never credits them"); no analytics-setup line; secrets omit
+  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `POSTHOG_API_KEY`, Google/Microsoft creds,
+  and the ANTHROPIC_API_KEY translate rerun. Fix: replace the literal list with "concatenate
+  each sub-skill's Summary/Next-steps block", removing the duplicated copy.
+- [Warning, 80] SKILL.md:32-42 — the base-prototype contract is undocumented: every backend
+  template imports `createDbClient`/`DbClient` from `../db/client`, globalSetup needs
+  `src/db/schema.sql`, routes need a `src/index.ts` router. Only compliance-setup asks
+  (compliance-setup/SKILL.md:44-48) — and it runs 5th. scaffold-smoke.sh:187-213 supplies
+  the client itself, so the smoke never tests this. Fix: Step 1 checks for these files and
+  states the required `DbClient` interface (incl. a transaction method — see compliance).
+- [Warning, 75] SKILL.md:151-154 vs auth-setup/SKILL.md:447-454, payments-setup:430-444,
+  analytics-setup:412-420 — bootstrap fail-stops on each sub-skill's verify step, but those
+  steps require live OAuth/Stripe/PostHog credentials that bootstrap defers to "Remaining
+  manual steps" (:188-196). As written the run must halt or the agent silently substitutes
+  checks (the smoke agent substituted test runs). Fix: see Cross-skill X3.
+- [Suggestion, 75] SKILL.md:143-168 (dim 5) — no subagent contract, yet the smoke run spawned
+  7 general-purpose Sonnet subagents ("as the skill specifies" — it only has the line-9
+  routing sentence) and re-ran each phase's checks itself. That pattern worked; write it
+  down: one fresh Sonnet subagent per sub-skill with the `## Inputs` block, sub-skill path,
+  phase arg, write-set, and verify command; orchestrator re-runs verify before marking `[x]`.
+- [Suggestion, 70] SKILL.md:105-113, 143-158 — analytics-setup Step 3 blocks on "explicit
+  approval of the event plan" mid-run; bootstrap's "all inputs upfront" never mentions it
+  and a headless run cannot answer. State: bootstrap pauses for the plan, or pre-collects
+  Q4/Q5 and auto-approves with the plan recorded in the progress file.
+- [Suggestion, 70] SKILL.md:127 — progress file uses `## Sub-skills`; the shared protocol
+  it delegates to finds "the first checkbox in `## Steps`" (_shared/progress-protocol.md:18,44).
+  Rename to `## Steps` or make the protocol section-name-agnostic.
 
-**Priority**: Medium (state binding), Low (readiness drift).
-**Recommendation**: add nonce-cookie binding to template + one step; rewrite the two readiness
-bullets.
-**Verdict leaning**: KEEP. Largest value-per-token of the set; trim duplicate gotcha paragraph.
+**Priority**: High (ordering + base-contract gaps break real-project runs; summary drift
+loses delayed payments).
+**Recommendation**: reorder/defer i18n Step 8; document the prototype contract; derive the
+summary from sub-skills; codify the subagent-per-sub-skill pattern.
+**Verdict leaning**: KEEP.
 
 ---
 
-## payments-setup (493 lines + references/i18n-keys.md + 15 templates)
+## testing-setup (472 lines + 9 templates)
 
-**Strengths**: Stripe API verification step (2b); webhook idempotency via UNIQUE + ON CONFLICT;
-environment gate on `STRIPE_BASE_URL` (F014 fixed); `try/catch` around session create (F050 fixed);
-tests shipped for webhook/idempotency/signature; reference file correctly linked from Step 14.
+**Strengths**: dynamic exact-version selection with peer checks (:158-168); conditional
+thresholds; `runPsql` with `ON_ERROR_STOP` and credential-free error text
+(test/globalSetup.ts:22-47); table-discovering `truncateAll`; port variables; foundation/ci
+phase split cleanly documented (:20-33).
 
 **Gaps**
-- [Warning, 65] backend/routes_payments.ts:140-160 — `checkout.session.completed` grants the pack
-  without checking `session.payment_status === 'paid'`. With dynamic payment methods enabled on the
-  Stripe account, delayed-notification methods emit `completed` with `payment_status: 'unpaid'`
-  before funds clear; the credit is issued early and `async_payment_failed` is never handled. Add
-  the `paid` check and handle `checkout.session.async_payment_succeeded`.
-- [Warning, 60] routes_payments.ts:29 — Stripe client has no `timeout`/`maxNetworkRetries`; SDK
-  default is 80 s, contradicting error-handling.md "External calls" (5 s sync default). Add
-  `timeout: 10_000` (or env-configurable) and `maxNetworkRetries: 2`.
-- [Suggestion, 65] SKILL.md:114 — `stripe@22.6.2` pinned while latest is 23.0.0 (major). The pin
-  will rot; Step 2b already verifies docs. Either say `npm install stripe` and then read the pinned
-  `apiVersion` (Step 2 already instructs to do that) or refresh the pin.
-- [Suggestion, 55] `handleBuyPack` passes no Stripe `idempotencyKey`; double-click creates two
-  sessions (retry-idempotency.md "Idempotency keys"). Cheap fix: `{ idempotencyKey: \`${user.id}:${pack}:${minuteBucket}\` }`.
-- [Note, 50] `constants_payments.ts:6-9` references "the @ts-expect-error in routes_payments.ts
-  must come back" — no such directive exists in the file now.
-- [Note, 45] Defaults ($14/$37/$109, "live polling") are one product's pricing baked into a
-  generic template (`routes_payments.ts` description string). Step 8 does say to adapt name only.
+- [Warning, 85] SKILL.md:372-388 — Step 11 "Write `.github/workflows/ci.yml`" has no
+  merge-if-exists clause (unlike Steps 7/8), and it runs last in bootstrap; compliance-setup
+  Step 6 (compliance-setup/SKILL.md:363-378) runs earlier and "merges" SBOM + i18n-audit jobs
+  into a ci.yml that does not exist yet — they are then overwritten. Both own an `i18n-audit`
+  job (github/ci.yml:79-100 vs compliance-setup/github/workflow_i18n_audit.yml:5): a duplicate
+  YAML key when merged. Smoke agent worked around it with separate `sbom.yml`/`i18n-audit.yml`.
+  Fix: testing-setup owns `ci.yml` (incl. i18n-audit); compliance writes
+  `.github/workflows/sbom.yml` as its own file and drops workflow_i18n_audit.yml.
+- [Warning, 80] SKILL.md:25-28 — the foundation phase has no verify step (Step 13 belongs to
+  ci-coverage), yet bootstrap :151 runs "that skill's verify step" after foundation. Fix: add
+  a foundation verify: `npx tsc --noEmit` (helpers + vitest.config), `docker compose config`,
+  and a psql probe of `DATABASE_URL`.
+- [Suggestion, 80] test/helpers/db.ts:80 — default `test-…@example.com` collides with
+  payments-setup's admin-domain trigger (payments-setup/SKILL.md:42-44; smoke made every test
+  user an admin). Use the reserved `@users.test`.
+- [Suggestion, 80] SKILL.md:397-411 and 7 test templates (auth, payments, compliance) — `SELF`
+  and `env` from `cloudflare:test` are `@deprecated` in @cloudflare/vitest-plugin 1.4.0
+  (`types/cloudflare-test.d.ts:3,11`: use `env`/`exports` from `cloudflare:workers`). Migrate
+  before removal.
+- [Suggestion, 65] test/globalSetup.ts:84 — `readdirSync(migrationsDir)` throws ENOENT when
+  `src/db/migrations/` does not exist; foundation runs first and auth/payments never write
+  there (Cross-skill X2). Guard with `existsSync`.
+- [Suggestion, 60] config/vitest.config.ts — smoke needed a narrow `onUnhandledError` filter
+  for pg-cloudflare "This socket has been closed." on `pool.end()` plus a pool `'error'`
+  listener in the prototype client (smoke notes, mechanism Medium confidence). Ship the
+  filter commented with ADAPT, or document it in Step 4.
+- [Note, 45] SKILL.md:337-341 — lint-staged runs only Prettier; ESLint not in pre-commit
+  (prior Note, still present).
+- [Note, 55] smoke: npm 11.5.2 crashed resolving vitest 5 + plugin; ci.yml needed npm 12.2.0.
+  Environment-specific; record in Step 3 as a known failure mode.
 
-**Priority**: Medium. **Recommendation**: add `payment_status` guard + Stripe timeout (2 template
-edits + 2 test cases).
-**Verdict leaning**: KEEP. Trim: i18n-keys reference is fine (35 lines, loaded only when i18n ran).
+**Priority**: High (CI ownership collision, unverified foundation phase).
+**Recommendation**: own ci.yml exclusively; add foundation verify; fixture domain.
+**Verdict leaning**: KEEP.
 
 ---
 
-## analytics-setup (466 lines + 4 templates)
+## auth-setup (500 lines + 11 templates)
 
-**Strengths**: the only skill with an explicit research-then-approve gate (Step 3 event plan);
-consent parameter on `captureEvent` is required (F041 fixed); events constant rule; no-consent test.
-Best use of a planning step — this is the one place a stronger model (Opus, effort high) pays off.
+**Strengths**: login-CSRF defence specified precisely (:201-212) with reason enum and
+"never the values" logging; PKCE gated on per-provider docs; tests enumerate binding cases;
+readiness section now matches the implementation.
 
 **Gaps**
-- [Warning, 85] SKILL.md:343-350 — Step 12 shows `const { capture } = useAnalytics();` inside the
-  fetch-wrapper snippet. `useAnalytics` is a React hook (`AnalyticsContext.tsx:103`); `api.ts` is a
-  plain module so this violates the Rules of Hooks and throws "Invalid hook call" at runtime. Needs
-  a module-level `setAnalyticsCapture()` registration or `window.dispatchEvent` bridge, or
-  instruct to wire `capture` from a component.
-- [Warning, 80] SKILL.md:363 + :378,453 — Step 13 puts `POSTHOG_API_KEY = ""` in `wrangler.toml
-  [vars]`, then tells the user to `wrangler secret put POSTHOG_API_KEY`. Wrangler rejects/overrides
-  a secret that shares a name with a var (deploy error "binding name already in use" in current
-  Wrangler). Also violates environment.md/security.md: key names suffixed `_KEY` are secrets, not
-  vars. Remove it from `[vars]` (keep `POSTHOG_HOST`); declare in `.dev.vars.example`.
-- [Warning, 75] backend/services_analytics.ts:50 — external `fetch` has no timeout
-  (error-handling.md "External calls"); F049 fixed auth/SendGrid only. Fire-and-forget inside
-  `waitUntil` still holds the isolate; add `signal: AbortSignal.timeout(1000)`.
-- [Warning, 70] services_analytics.ts:62,67 — free-form `console.warn('[posthog]', ...)` (logging.md:
-  structured JSON). Every other backend skill ships `logger.ts`; this one does not (F095 residual).
-- [Warning, 60] frontend/AnalyticsContext.tsx:46-75 — consent subscription only ever calls `init()`
-  on `analytics === true`; a later withdrawal never calls `posthog.opt_out_capturing()`/`reset()`.
-  GDPR withdrawal of consent must stop capture. (This is the compliance-setup counterpart the
-  skill claims to gate on.)
-- [Suggestion, 80] SKILL.md:218 — `posthog-js@1.434.2` vs latest 1.438.3 (patch-level drift).
-- [Note, 80] AnalyticsContext.tsx:21 — "see the skill's README/commit note" — there is no README in
-  the skill; dangling reference.
-- [Note, 55] Step 3 event plan template uses "rehearsal_mode"/"poll" vocabulary from the source
-  project in what is meant to be a generic example (minor).
+- [Warning, 85] SKILL.md:121-138 — migration is applied with
+  `psql "$DATABASE_URL" -f migrations/001_users_auth.sql` ("against Neon") and never written
+  to `src/db/migrations/`, which is what globalSetup applies (testing-setup/test/globalSetup.ts:83).
+  The test DB lacks the auth schema, and the agent runs DDL against whatever `DATABASE_URL`
+  is in its shell (possibly production) with no confirmation. See Cross-skill X2.
+- [Warning, 75] SKILL.md:444-454 — verify never runs the tests written in Step 14b; steps 1-7
+  need real provider credentials. See X3.
+- [Suggestion, 70] SKILL.md is exactly 500 lines (Anthropic's SKILL.md ceiling); every fix
+  must be net-zero. Move Operational Readiness (:458-473) and the Step 14b case list to
+  `references/` as payments did with i18n keys.
+- [Suggestion, 60] SKILL.md:473 — rollback "no data migration is required" ignores Step 3's
+  schema change (new table/columns). State the down-migration or mark additive-only.
+- [Note, 80] SKILL.md:3,15 — "HMAC-signed stateless OAuth state": state is now bound to an
+  HttpOnly nonce cookie (:203-212); drop "stateless".
 
-**Priority**: High (hook-in-module bug and var/secret collision are copy-paste-runtime failures).
-**Recommendation**: fix the three Warning items in SKILL.md; add logger + timeout to the service.
-**Verdict leaning**: KEEP; add a Step 3 routing note: "Opus/high for the event plan, Sonnet for
-the rest" (the only step in this family where model choice changes output quality).
+**Priority**: Medium-High (migration location/blast radius).
+**Recommendation**: write migrations into the project's migrations dir; apply via the
+test harness; gate any remote apply behind explicit user approval.
+**Verdict leaning**: KEEP (trim to make headroom).
 
 ---
 
-## compliance-setup (428 lines + 24 files)
+## payments-setup (497 lines + references/i18n-keys.md + 15 templates)
 
-**Strengths**: Step 1b verification of four external services; honest placeholders that THROW
-(`generateR2PresignedUrl`, F039 fixed); transient vs terminal SendGrid classification (F190 fixed);
-`on-call:` comment in `sbom_cron.ts:121`; IRREVERSIBLE marker; migrations idempotent; tests for me/sbom.
+**Strengths**: paid-only granting with async events, idempotency key scoped user+pack,
+10 s Stripe timeout, production guard on `STRIPE_BASE_URL`, tests enumerated per branch;
+readiness section covers the delayed-payment mode; reference file linked once (:335).
 
 **Gaps**
-- [Warning, 85] SKILL.md:6 — `allowed-tools: Read, Write, Edit, Bash, Glob, Grep` but Step 1b
-  (l.~77-104) requires WebFetch of four URLs. Every sibling that has an "X docs" step lists
-  WebFetch/WebSearch. Step cannot run as designed (or silently gets skipped).
-- [Warning, 80] SKILL.md:300-312 — Step 4f tells the user to add `R2_ACCESS_KEY_ID = ""`,
-  `SENDGRID_API_KEY = ""` to wrangler.toml `[vars]`. These are secrets (security.md "Secrets",
-  environment.md `_KEY` suffix); a `vars` entry plus a later `wrangler secret put` collides, and the
-  `R2_SECRET_ACCESS_KEY` the cron requires (`sbom_cron.ts:5-6,96`) is not mentioned anywhere in the
-  SKILL.md steps at all. Move all four to `wrangler secret put` + a Remaining-manual-steps list.
-- [Warning, 85] i18n footer-key collision across three skills — compliance `i18n/en_auth_consent.json`
-  `login.footer = {privacy:"Privacy Policy", terms:"Terms", cookies:"Cookie Policy"}`;
-  auth-setup Step 13 `{privacy:"Privacy Policy", terms:"Terms of Service", cookies:"Cookie Policy"}`;
-  brand-knowvah Step 15 `{privacy:"Privacy", terms:"Terms", cookies:"Cookies"}`. Same keys, three
-  different English values, and Step 5's "do not overwrite existing keys" rule makes the winner
-  depend on run order. Pick one owner (compliance-setup) and have auth/brand reference it.
-- [Warning, 55] Test coverage gap vs testing.md 90/90/90: shipped tests cover `routes_me` and
-  `routes_sbom` only. `routes_feedback.ts`, `sbom_cron.ts` (the most branch-heavy file), and
-  `services_audit.ts` have none; testing-setup's 90% threshold applies to `src/**/*.ts`, so a
-  freshly bootstrapped project's `test:coverage` fails CI. Step 7.3 even runs `test/feedback.test.ts`
-  (l.393) which no step creates.
-- [Suggestion, 60] SKILL.md:~212 — the IRREVERSIBLE note is a bare `//` comment in prose, not in a
-  code block; it renders as stray text. Put it in a blockquote.
-- [Suggestion, 55] Step 0 says "Skip Steps 1–2" while the checklist names `verify-external-docs`
-  (Step 1b) — resume can skip the docs check.
-- F047 (routes_sbom.ts race) already tracked — not re-reported.
+- [Warning, 85] SKILL.md:143-150 — same migration defect as auth (applied directly to
+  `$DATABASE_URL`, never written to `src/db/migrations/`); and both skills name their first
+  file `001_`, so copying both into one directory sorts `001_session_packs.sql` (FK to
+  `users`) before `001_users_auth.sql`. See X2.
+- [Warning, 75] backend/routes_coupons.ts:122,246,346 — logs the raw coupon `code` at info
+  (a bearer credential redeemable for paid credits; security.md "Never log … tokens") plus raw
+  `issuedBy`/`userId`; routes_payments.ts:215 logs raw `user_id`. Fix: log `code_prefix`
+  (first 4 chars) or a hash; ids per X5.
+- [Warning, 70] SKILL.md:377-381 with :345-348 — local-dev recipe
+  `STRIPE_BASE_URL=http://localhost:12111 npx wrangler dev` does not reach the Worker (bindings
+  come from `[vars]`/`.dev.vars`, not the shell), and `ENVIRONMENT = "production"` in top-level
+  `[vars]` applies to `wrangler dev` too, so `createStripeClient` (backend/routes_payments.ts:30-31)
+  throws once the URL is supplied via `.dev.vars`. Fix: `.dev.vars` with
+  `ENVIRONMENT=development` and `STRIPE_BASE_URL=…`, or move ENVIRONMENT to
+  `[env.production.vars]`.
+- [Suggestion, 60] SKILL.md:395-396 — tests go to `src/routes/*.test.ts`; auth and compliance
+  use `test/routes/`. Pick one (test/) so coverage `include: src/**` never sees test files.
+- [Suggestion, 60] SKILL.md:199-206 — Step 7b (logger) has no checklist id; a resume after
+  `code-generation-utility` can skip it.
+- [Note, 60] SKILL.md:92 — `stripe@23.0.0` (latest 23.2.0). See X7.
 
-**Priority**: High (allowed-tools + vars-secrets). **Recommendation**: 3 one-line SKILL.md edits
-plus a shared footer-key owner.
-**Verdict leaning**: KEEP, trim the 4a-4f frontend wiring prose by pointing at templates' ADAPT
-comments (~30 lines).
+**Priority**: Medium. **Recommendation**: X2 migration fix; stop logging coupon codes; fix
+local-dev env recipe.
+**Verdict leaning**: KEEP.
 
 ---
 
-## i18n-setup (374 lines + 12 files)
+## compliance-setup (464 lines + 24 files)
 
-**Strengths**: single-source `SUPPORTED_LANGUAGES` isomorphic module; `check-namespaces.ts` guard for
-the three-file drift risk; route test shipped; translate script has inline `withRetry` honoring
-Retry-After; graceful skip when `ANTHROPIC_API_KEY` is missing; resumable (generate step left `[ ]`).
+**Strengths**: only skill that writes migrations into `src/db/migrations/` with renumbering
+(:101-118); asks for the `db/client` prerequisite; F047 race fixed with row lock and a real
+Postgres harness; secrets handling and `.dev.vars` gitignore negation correct; honest
+untested-files disclosure (:413-414).
 
 **Gaps**
-- [Warning, 70] scripts/translate.ts:175 — default model `claude-opus-4-8` for bulk UI-string
-  translation: Opus for routine, high-volume work is the model-routing.md "Opus for trivial edits"
-  anti-pattern (5-10x cost); 17 locales x N namespaces. Default to `claude-sonnet-5-5`; allow
-  override via `ANTHROPIC_MODEL` (already supported). Also the pinned default is not the current
-  `opus` alias target (`claude-opus-5-5`).
-- [Suggestion, 65] translate.ts:31-47 — hand-rolled `withRetry` wraps `client.messages.create`, but
-  the Anthropic SDK retries 429/5xx twice by default (up to 3 x 3 = 9 attempts total) and its error
-  objects carry a `Headers` instance, so `headers?.['retry-after']` (record lookup) never matches.
-  Prefer `new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000 })` and drop the copy (also removes
-  a restated copy of docs/reference/retry-idempotency.md that can drift). `timeout` is also unset
-  (error-handling.md).
-- [Suggestion, 80] SKILL.md:103-104 — `react-i18next@17.0.14`, `@anthropic-ai/sdk@0.127.0` behind
-  current (17.0.16, 0.132.1); i18next and tsx current.
-- [Suggestion, 55] Step 12 "Summarise" appears after Step 11 "Verify" but Operational Readiness is
-  wedged between them (l.~290-320); readers following numbers miss it. Cosmetic.
-- [Note, 45] Locale count is hard-coded as "18"/"17" in four places in SKILL.md and bootstrap; will
-  drift if `SUPPORTED_LANGUAGES` changes.
+- [Warning, 85] backend/sbom_cron.ts:120 — `err.status < 500` makes SendGrid 429 terminal; the
+  comment at :42 cites `rules/retry-idempotency.md`, which says "4xx errors (except 429)" fail
+  immediately and "429: retry after the `Retry-After` header value". Fix: treat 429 as transient.
+  Also :129 retries 5xx "indefinitely" vs the rule's "Max attempts: 3" — add an attempt
+  counter column or a max-age cutoff [Suggestion, 65].
+- [Warning, 80] SKILL.md:450,454 — readiness: "Data export delivery rate: % of export requests
+  where R2 URL is returned within 60s" and "R2 presigned URL generation fails → export hangs";
+  export returns an inline JSON attachment (backend/routes_me.ts:95-114); R2 is used only for
+  the deletion backup and SBOM. Replace with export 5xx rate / payload build latency, and an
+  R2 backup-write failure mode.
+- [Warning, 75] backend/routes_sbom.ts:55-86 — `BEGIN … FOR UPDATE … COMMIT` issued as separate
+  `DbClient.query` calls. Correct only if the client pins one connection (true for the smoke
+  prototype's fresh `pg.Pool`, scaffold-smoke.sh:204-212, by sequencing luck); with a Neon HTTP
+  driver or a shared pool the statements land on different connections and the F047 race
+  returns silently. Fix: require `DbClient.transaction(fn)` in the prototype contract
+  (project-bootstrap gap) and use it here.
+- [Warning, 80] logging: routes_me.ts:173,210,269 log raw `userId`; services_audit.ts:58 raw
+  `targetId`; SKILL.md:199 itself demands "hashed user ID"; routes_sbom.ts:43 truncates.
+  See X5.
+- [Suggestion, 75] SKILL.md:105 "Do not modify the SQL" vs :112 ADAPT; migrations/002_user_feedback.sql:6
+  hard-codes FK to the source product's `polls` table. Make the FK optional (commented) and
+  drop the "do not modify" sentence.
+- [Suggestion, 70] SKILL.md:411 — "call a data endpoint without consent cookie": consent is
+  the `terms_accepted_at` column surfaced as `consent_required` (:334-335), not a cookie. The
+  smoke agent's improvised consent test is the gate's one failure (X1). Ship a template test
+  for the consent gate instead of a one-line instruction.
+- [Suggestion, 80] SKILL.md:413-414 — `sbom_cron.ts`, `services_audit.ts` and the Step 3f
+  hard-delete (prose only, :190-206) are untested; smoke coverage 87.9% lines / 77.4% branches
+  / 87.2% functions with sbom_cron ~8%, so `COVERAGE_ENFORCE=1` fails CI on a fresh scaffold.
+  Ship `sbom_cron.test.ts` (classification + mark paths are pure-ish) and template the 3f block.
+- [Suggestion, 65] SKILL.md:350 — the agent hand-translates every new key into every locale
+  inline; i18n-setup's translate script (and brand's Step 15) is the cheaper path. Add English
+  keys, then `cd ui && npm run translate`.
+- [Note, 50] SKILL.md:6 — only setup skill without WebSearch in allowed-tools.
 
-**Priority**: Medium. **Recommendation**: switch translate default to Sonnet; use SDK retry.
-**Verdict leaning**: KEEP (trim ~20 lines of duplicated per-step "mark ... in progress" boilerplate).
+**Priority**: Medium-High. **Recommendation**: fix 429 classification, readiness drift,
+transaction contract; own `sbom.yml` (see testing-setup).
+**Verdict leaning**: KEEP.
 
 ---
 
-## testing-setup (437 lines + 6 templates)
+## analytics-setup (472 lines + 9 templates)
 
-**Strengths**: thresholds now 90/90/90/90 in `config/vitest.config.ts:104-109` (F103 fixed);
-Istanbul explanation; per-project port variables; shared-state option; docs-verification step with
-the predecessor-API warning; helpers directory matches testing.md (`test/helpers/db.ts`).
+**Strengths**: research-then-approve event plan (Step 3) with resume reuse of the approved
+plan (:26, :62-63); pure bridge + consent_sync with tests; required consent parameter on
+`captureEvent`; event-constant rule (:236-237).
 
 **Gaps**
-- [Warning, 90] SKILL.md:140-145 and config/vitest.config.ts:1-12 — claim "vitest 5 is not yet
-  supported by either" and pin `vitest@^4.1.0`. `npm view @cloudflare/vitest-plugin peerDependencies`
-  (v1.4.0, published today) = `vitest "^4.1.0 || ^5.0.0"`; vitest 5.0.3 is `latest`. Stale
-  claim, repeated in two files; also contradicts the new-install default by capping at the
-  previous major. Remove the cap or re-verify `@vitest/coverage-istanbul` peer ranges first.
-- [Warning, 80] SKILL.md Step 12 vs config/vitest.config.ts:104-109 — Step 12 adds a single
-  bootstrap test "to avoid the CI workflow failing immediately", but the 90% thresholds make
-  `npm run test:coverage` exit non-zero on that lone test, and ci.yml:72 runs exactly that command.
-  Step 13.4 says "if below 90/90/90 ... don't fail the setup" yet CI is red on first push. Either
-  gate thresholds behind `COVERAGE_ENFORCE` / ratchet, or state that CI will be red until tests land
-  (the i18n skill does state its equivalent).
-- [Warning, 80] test/globalSetup.ts (migration loop, ~l.57-62) — `spawnSync('psql', [... '-f',
-  migration], { stdio: 'pipe' })` ignores `status`; a failed migration is silently swallowed and the
-  suite then fails with misleading "relation does not exist" errors (error-handling.md: no silent
-  swallow). Check `status !== 0` and surface stderr. Also re-applies every migration on each run, so
-  non-idempotent migrations break the second run (F-note: compliance templates are idempotent,
-  others untested).
-- [Suggestion, 65] vitest.config.ts coverage `include: ['src/**/*.ts']` — frontend `ui/src` is
-  excluded from the "90/90/90" the summary advertises (and ESLint/Prettier cover it). State the
-  scope in the SKILL.md summary or add a `ui` vitest project.
-- [Suggestion, 50] ci.yml: `STRIPE_*`/`SESSION_STORE` bindings in vitest.config are unconditional
-  in the template; Step 4 handles via ADAPT, but Step 1 Q2 "remove if No" is the only guard.
-- [Note, 45] husky `lint-staged` runs only `prettier --write` — ESLint is not in pre-commit
-  despite the "ESLint + husky" description (CI/`npm test` covers lint).
+- [Warning, 85] SKILL.md:246-247 vs :252 — first bullet says, when compliance-setup was not
+  run, "replace the Termly consent block with a direct `init()` call"; the third says
+  "Replace the no-Termly block with `applyConsent(true);` (not `init()`)", matching the
+  template (frontend/AnalyticsContext.tsx:71-73). Direct `init()` leaves `granted.current`
+  false, so `capture`/`identify` silently no-op forever. Delete the first instruction.
+- [Suggestion, 75] SKILL.md:405 — "Identify test: call login endpoint — assert `identify()`
+  fires": identify is browser posthog-js and testing-setup has no jsdom project
+  (testing-setup/SKILL.md:210-212). Replace with a unit test of the identify effect or drop.
+- [Suggestion, 70] SKILL.md:327-328 — "the `.catch(() => {})` in the service handles this
+  safely": stale (services_analytics.ts:70 logs) and names a pattern error-handling.md forbids.
+  Delete the sentence.
+- [Suggestion, 65] frontend/AnalyticsContext.tsx:84-88 — polls for `window.Termly` every
+  200 ms with no cap; an ad-blocked Termly script polls for the page's lifetime. Cap (e.g. 50
+  attempts) and stay opted out.
+- [Suggestion, 65] SKILL.md:198-203 — "Frontend only" but `npm install posthog-js@…` runs in
+  the repo root; use `npm --prefix ui install`. Same in brand react-app-path.md:72-81.
+- [Suggestion, 65] SKILL.md:114-165 — the event plan is the family's one judgment step
+  and still carries only the uniform Sonnet line (prior recommendation unadopted). Add
+  "Step 3: orchestrator model / effort high; Steps 4-14: Sonnet".
+- [Suggestion, 60] SKILL.md:347-351 — `api_error` sends `path: url` (full URL with query
+  string) to a third party; send `new URL(url, location.origin).pathname`.
+- [Note, 60] SKILL.md:200 — `posthog-js@1.438.7` (latest 1.456.2). See X7.
 
-**Priority**: High (stale vitest cap, CI-red-on-first-push).
-**Recommendation**: update the cap; make globalSetup fail loudly; resolve threshold/CI contradiction.
-**Verdict leaning**: KEEP. Foundational — other skills' tests depend on its helpers.
+**Priority**: Medium (contradiction silently disables analytics without compliance).
+**Recommendation**: delete the stale init()/catch sentences; cap the poll.
+**Verdict leaning**: KEEP.
 
 ---
 
-## powerpoint-addin-setup (431 lines + 7 templates)
+## i18n-setup (364 lines + 12 files)
 
-**Strengths**: the "everyone forgets the HTTPS cert" step with troubleshooting; manifest docs check
-(1b) and unified-vs-XML manifest awareness; Office.onReady ordering called out; clear `wef` sync.
+**Strengths**: isomorphic `SUPPORTED_LANGUAGES`; `check-namespaces.ts` fitness function;
+graceful skip without `ANTHROPIC_API_KEY` leaving the step resumable; route test asserts the
+persisted value.
 
 **Gaps**
-- [Suggestion, 65] SKILL.md:137,153 — instructs the agent to run `npx office-addin-dev-certs install`,
-  which installs a root cert into the OS trust store (password prompt, security-setting change).
-  Under the repo's safety posture an agent must not do that unprompted; Step 3 should be framed as a
-  user-run command ("run this in your own terminal") with `verify` as the agent-run part.
-- [Suggestion, 60] wef sync is macOS-only (`uname -s` = Darwin); Windows (`%LOCALAPPDATA%` sideload
-  folder / network share) and web sideload are not covered though the cert section mentions Windows.
-- [Suggestion, 55] templates/onebox_addin_snippet.sh and Step 10 fallback script: with `set -euo
-  pipefail`, `cleanup` references `$VITE_PID` which is unset until Vite starts; an early INT/EXIT
-  trips `unbound variable`. Initialise `VITE_PID=""` before the trap.
-- [Suggestion, 50] Manifest: only XML (`OfficeApp`) is templated; Step 1b only says "confirm". Record
-  which manifest type was chosen and why (unified manifest GA for PowerPoint) so the skill does not
-  quietly become legacy.
-- [Note, 50] No tests step (UI scaffold) — acceptable per testing.md exceptions ("UI markup").
+- [Warning, 85] SKILL.md:202-228 — Step 8 needs auth artifacts but runs before auth-setup in
+  bootstrap (see project-bootstrap). The migration target is also unspecified ("database
+  schema / next migration", :212) — see X2.
+- [Suggestion, 90] SKILL.md:89-90 — pins `i18next@26.4.2` (latest 27.2.10),
+  `react-i18next@17.0.16` (18.0.3), `@anthropic-ai/sdk@0.133.0` (1.15.0): three majors behind
+  seven weeks after the T36 refresh. See X7.
+- [Suggestion, 70] SKILL.md:19 — "skip Steps 1–2": Step 2 is the checklisted
+  `install-dependencies`, and Step 1b has no checkbox, so a resume skips the docs check.
+  See X8.
+- [Note, 45] SKILL.md:101,284,312 — locale counts hard-coded (prior Note, still present).
 
-**Priority**: Low. **Recommendation**: reword Step 3, init `VITE_PID`.
-**Verdict leaning**: KEEP but trim (~431 lines for a niche; compress Steps 4/6/7 file-tree and
-placeholder blocks, ~60 lines). If never used for a second add-in, MERGE-candidate into a reference
-folder, but low token cost since disable-model-invocation=true.
+**Priority**: Medium. **Recommendation**: resolve ordering; adopt X7 for pins.
+**Verdict leaning**: KEEP.
 
 ---
 
-## brand-knowvah (498 lines + references/vitepress-docs-site.md 184 lines + 11 assets)
+## powerpoint-addin-setup (364 lines + 7 templates)
 
-**Strengths**: two paths separated cleanly (App steps 2-16 / docs-site D0-D6 in a reference);
-D6 has executable assertions instead of eyeballing; registry-split rationale recorded with date;
-checklists match (`d1-registry ... d6-verify` identical in SKILL.md and reference — no drift found);
-Operational Readiness includes the docs failure modes.
+**Strengths**: all prior items fixed (cert install user-run with read-only verify, guarded
+`VITE_PID`, Windows sideload sourced from MS Learn); trimmed 414 → 364; troubleshooting
+section practical.
 
 **Gaps**
-- [Warning, 85] SKILL.md:376 — `npm run i18n:translate`; i18n-setup defines the script as
-  `translate` (`i18n-setup/SKILL.md:204`). The "(if the translate script exists)" hedge hides it —
-  the check will always say "no". Use `npm run translate`.
-- [Warning, 75] SKILL.md Step 9 — only the Canny link is removed when compliance-setup was not run;
-  `Layout.tsx:51-53` still renders links to `ROUTES.PRIVACY_POLICY/TERMS/COOKIE_POLICY` that exist
-  only if compliance-setup ran (Step 6 also keeps those routes "only if compliance-setup was run").
-  Result: broken `<Link>` + undefined constants and a tsc failure. Add: remove the three policy links.
-- [Warning, 85] i18n footer value collision with auth-setup/compliance-setup (see compliance).
-- [Warning, 65] SKILL.md:327-331 — Step 14 "Configure Tailwind ... `tailwind.config.ts` includes
-  `ui/src/**` glob" is Tailwind v3 guidance; the skill's own intro says v4 and `ui/index.css:1` uses
-  `@import "tailwindcss"` (v4 auto-detects sources, no config file). Replace with a v4 check
-  (`@tailwindcss/vite` plugin present; add `@source` only for outside-root paths).
-- [Suggestion, 70] allowed-tools lacks WebFetch although the shared "WebFetch verification" routing
-  line is present and D1 uses `npm view ... --registry=...` (Bash is fine). Not blocking.
-- [Suggestion, 60] Sidebar.tsx real CCN is ~13 (T28 note: lizard mis-parse masked it) — template
-  violates the repo's own 10-CCN hook; extract nav/credits/admin sub-components. Template is a
-  product-specific component (credits badge, admin) scaffolded into every app.
-- [Suggestion, 55] Directory hygiene: `brand-knowvah/.mcp.json` (absolute path to a personal serena
-  checkout and the skill dir) and `.serena/`, `.agent-notes/` are present on disk (F102 noted;
-  `.mcp.json` is not git-tracked but is not in the skill's .gitignore either — verify it cannot be
-  committed).
-- [Suggestion, 50] `npm install posthog-js` unpinned here vs pinned 1.434.2 in analytics-setup —
-  inconsistent versions in a bootstrapped project.
-- [Note, 50] D-path is pnpm-specific and calls out one source repo ("dot-atlassian"); good
-  provenance, but D1 grep checks assume pnpm lockfile format.
+- [Suggestion, 75] SKILL.md:299-311 — no manifest validation, yet readiness SLI (:319) is
+  "manifest passes the current schema at generation (target 100%)". Add
+  `npx office-addin-manifest validate ui/addin/manifest.xml` to Step 12.
+- [Suggestion, 70] SKILL.md:25 — "skip Steps 1–2" skips checklisted `install-dependencies`;
+  1b unchecklisted. See X8.
+- [Note, 50] SKILL.md:76-86 — XML manifest only; the XML-vs-unified decision is still not
+  recorded (prior Suggestion, downgraded).
 
-**Priority**: Medium. **Recommendation**: fix the three concrete mismatches (translate script
-name, policy links, Tailwind v4).
-**Verdict leaning**: KEEP, but SPLIT: move the React-app path into `references/react-app.md` like the
-docs path, leaving a ~60-line router SKILL.md (it is two independent skills in one file; F104
-already flagged size, now 498 lines only because the docs path was extracted).
+**Priority**: Low. **Recommendation**: add manifest validate.
+**Verdict leaning**: KEEP.
+
+---
+
+## brand-knowvah (47-line router + react-app-path.md 395 + vitepress-docs-site.md 245)
+
+**Strengths**: router split done (481 → 47); docs path has executable Playwright assertions
+and lockfile-integrity guidance; Tailwind v4 instructions correct; footer keys referenced,
+not redefined; Layout policy-link removal fixed.
+
+**Gaps**
+- [Warning, 80] references/react-app-path.md:358 lists "`ThemeContext` `localStorage` read
+  throws (private browsing) → provider crashes on mount" as a failure mode, but
+  ui/ThemeContext.tsx:43,49,55,104-119 call `localStorage` unguarded. Ship a
+  `safeGet/safeSet` try/catch helper in the template; the readiness line then becomes true.
+- [Suggestion, 70] SKILL.md:28 — router resume says skip Steps 1–2 and jump to the first
+  unchecked step, but the step ids live in the path reference, which only Step 1 (skipped)
+  tells the agent to read, and the Q0 answer is not required in `## Inputs`. Record
+  `project_type:` in Inputs; on resume read the matching reference first.
+- [Suggestion, 75] references/react-app-path.md:88-93 — "Copy `ui/index.css`" vs "If
+  `ui/src/index.css` already exists, replace it"; summary (:375) and main.tsx import (:250)
+  mean `ui/src/index.css`. Name one target.
+- [Suggestion, 55] references/vitepress-docs-site.md:196 — "Open a PR" as a verify step; the
+  user's rules allow commits/PRs only on request. Make it "offer to open a PR".
+- [Note, 60] react-app-path.md:369, vitepress-docs-site.md:215 — summary header says
+  "knowvah-brand complete" (skill is brand-knowvah).
+- [Note, 50] vitepress-docs-site.md:168-191 — D6.3 assumes `@playwright/test` is installed.
+
+**Priority**: Low-Medium. **Recommendation**: guard localStorage; record project type.
+**Verdict leaning**: KEEP.
+
+---
+
+## _shared (progress-protocol.md 66 lines, templates/logger.ts 59 + test 83)
+
+**Strengths**: protocol removed ~250 duplicated lines; stale-file guard; explicit cleanup
+rationale. Logger: W3C traceparent → cf-ray → UUID trace id, no query string in `path`,
+child loggers, tests.
+
+**Gaps**
+- [Warning, 80] logger follow-up from `.agent-notes/scaffold-logger-2026-10.md` / decision
+  journal T39 ("Raw internal ids … still logged") is **unaddressed**. See X5.
+- [Suggestion, 70] progress-protocol.md:44-49 — "do not skip unchecked verification steps"
+  cannot protect steps that have no checkbox (testing/i18n/powerpoint Step 1b, payments 7b).
+  Add: "every step, including doc-verification steps, has a checklist id".
+- [Suggestion, 70] progress-protocol.md:51-56 — add "write files with Write/Edit, never shell
+  heredocs": smoke agents wrote payments/compliance/analytics files via shell, so the
+  PostToolUse complexity hook never ran on them (bootstrap-stdout.log "Complexity hook skipped").
+- [Suggestion, 55] progress-protocol.md:11,34 — `repo_root` requires git; in a non-git
+  directory `git rev-parse` fails, the file is "missing" a valid root and is discarded every
+  run. Say: require `git init` first, or store `pwd` when not a repo.
+
+**Priority**: Medium (logger follow-up). **Verdict leaning**: KEEP.
 
 ---
 
 ## Cross-skill patterns
 
-1. **Boilerplate duplication (performance per token)**: Step 0 resume block (~20 lines), cleanup
-   block (~5 lines), stale-progress text, and ~60 "On success, mark `- [x] X` in `.Y-progress.md`"
-   lines are copy-pasted across all nine (about 330 lines, roughly 4-5k tokens per bootstrap run
-   and every maintenance edit must be made 9 times — they have already diverged: payments says
-   "Skip Steps 1 entirely", others "Steps 1-2", brand says "Steps 1-2" though only Step 1 exists
-   before the checklist). Extract to `skills/_shared/progress-protocol.md` (read once by
-   bootstrap) and replace the per-step "mark" lines with one sentence. Estimated saving: ~250
-   lines. All nine are `disable-model-invocation: true`, so zero resident-context cost; savings are
-   per-invocation only.
-2. **Rules linkage is absent in SKILL.md**: none cites `rules/*.md`. Behaviors that mirror rules
-   (timeouts, retry, structured logs, 90/90/90) are implemented in templates, so they drift
-   silently (e.g. vitest-5 cap, analytics fetch without timeout, free-form logs). Add one line per
-   skill: "Templates follow rules/error-handling.md, logging.md, security.md; do not weaken."
-3. **Shared uniform routing line** ("Model routing: Sonnet for implementation steps; WebFetch
-   verification steps need no routing.") is identical in all nine, and appears even where the skill
-   has no WebFetch (compliance, brand, bootstrap). Only analytics Step 3 (event plan) and
-   project-bootstrap Step 4 (input synthesis) have a real routing decision; everything else is
-   mechanical templating where Sonnet (or Haiku for the pure-copy steps) is right. Replace the line
-   with per-step overrides only where they exist.
-4. **Version pins in SKILL.md rot**: stripe, posthog-js, react-i18next, @anthropic-ai/sdk, vitest
-   all behind or capped incorrectly within weeks, while a docs-verification step already exists.
-   Prefer "install latest, then record version" over literal pins, or add a pin-check line to the
-   self-improve routine.
-5. **Template defaults vs rules**:
-   - testing.md 90/90/90: thresholds correct (90 lines/functions/branches/statements), but shipped
-     scaffolding includes untested files (compliance feedback/sbom_cron/audit, payments
-     utils_code_generation, auth utils_oauth, all frontend) -> CI red on first run; no TDD ordering
-     (templates ship implementation first, tests as a final step) contrary to testing.md TDD.
-   - security.md: secrets in `[vars]` (analytics, compliance); OAuth state not browser-bound;
-     generic error bodies mostly OK (no stack leaks found; `err.message` only logged).
-   - logging.md: structured JSON logger exists in auth/payments/compliance (identical file, three
-     copies differing only by SERVICE_NAME, none with `trace_id` which is required for request
-     contexts); analytics and tests use free-form console.warn. Consolidate into one shared
-     `logger.ts` with request-scoped child (`trace_id`, `method`, `path`).
-   - error-handling.md: timeouts present on OAuth + SendGrid; missing on PostHog capture, Stripe
-     client, Anthropic client, and browser fetches (AuthContext, api_payments, persistLanguage).
-   - retry-idempotency.md: SendGrid 4xx/5xx classification correct; Stripe webhook idempotent;
-     Stripe checkout create has no idempotency key; translate.ts duplicates the reference
-     implementation and stacks on SDK retries.
-   - api-design.md (not cited, noted): error shapes vary (`{error}`, plain text) vs `{error,message}`.
-6. **Cross-skill ownership conflicts**: i18n footer keys (auth/compliance/brand); `APP_URL`;
-   `src/logger.ts` (three templates, "merge" instructions only); `ROUTES` constants (compliance 4e
-   vs brand Step 6); wrangler.toml var/secret naming (analytics, compliance). Declare one owner per
-   artifact in a table in project-bootstrap.
-7. **Parallelism (dim 6)**: every skill says "Read all template files" then writes serially. One
-   multi-Read call (same message) and, where write-sets are disjoint (backend vs frontend vs
-   i18n JSON), a two-agent split would cut wall-time; but token cost multiplier (parallelism.md
-   ~15x) is not justified for ~15 small files. Recommend only: batch the template Reads in one
-   response; do not add subagents.
-8. **Tool allowlists**: compliance-setup (WebFetch needed), project-bootstrap (delegates WebFetch
-   steps), brand-knowvah (no docs step) — align allowed-tools to the steps actually present.
-9. **Verification step (dim 4)** is strong: every skill ends with `tsc --noEmit` + functional
-   checks and a fail-stop policy. Weak spots: compliance `verify` only runs tests that may not
-   exist; brand-knowvah verify has no automated check (manual visual only) outside the D-path.
-10. **Operational Readiness (dim 8)**: present in 8/9; project-bootstrap has none (it only
-    orchestrates; fine). Drift risk concentrated in auth-setup (JWT/refresh text).
+- **X1 [Warning, 95] D15 scaffold-smoke gate result was FAIL and was never recorded.**
+  `~/temp/scaffold-smoke/`: bootstrap-stdout.log `"subtype":"success"` (agent claimed "153
+  tests pass"); tsc.log empty (pass); vitest.log "Test Files 1 failed | 15 passed; Tests 1
+  failed | 152 passed" — `test/routes/me.test.ts > consent gate > requires consent again
+  after the accepted version is bumped` timed out (152 s), alongside an `audit_logs_actor_id_fkey`
+  violation logged by a `waitUntil` audit write (likely racing `truncateAll`; mechanism
+  unconfirmed). Per scaffold-smoke.sh:11-12 that is exit 1. The bootstrap's own pass vs the
+  gate's fail on the same tree suggests a flaky or hanging test. The decision journal's last
+  row says "Batch 6 held until the D15 gate reports". Fix: record the result in
+  `plans/code-review-tasks-2026-10-08/decision-journal.md`, triage the 8 smoke observations
+  into tasks, re-run the gate after fixes.
+- **X2 [Warning, 85] Migration location has no owner.** compliance writes
+  `src/db/migrations/NNN_*` (compliance-setup/SKILL.md:101-118); auth (:121-138) and payments
+  (:143-150) apply files directly to `$DATABASE_URL`; i18n (:212) says "schema / next
+  migration"; globalSetup reads `src/db/migrations` (testing-setup/test/globalSetup.ts:83).
+  Consequences: test DB missing auth/payments tables unless the agent improvises (the smoke
+  agent moved users into schema.sql); FK-ordering collision on `001_` prefixes; remote DDL
+  by the agent without confirmation. Fix: one rule in the shared protocol — "write each
+  migration to `src/db/migrations/` with the next free prefix (compliance's procedure); never
+  apply to a remote DB without explicit user approval; the test harness applies them".
+- **X3 [Warning, 75] Verify steps don't gate on the tests the skill just wrote, and depend on
+  live credentials.** auth :444-454, payments :427-444, analytics :409-420 run `tsc` then
+  manual live flows; none runs its `write-tests` output. Fix: gating verify = `tsc --noEmit`
+  + `npx vitest run <the skill's test files>`; move live-flow checks to a
+  "Manual checks after secrets are set" list in the summary.
+- **X4 [Warning, 85] CI workflow ownership collision** (testing-setup Step 11 vs
+  compliance-setup Step 6) — detailed under testing-setup.
+- **X5 [Warning, 80] Raw internal identifiers in logs (logger follow-up unaddressed).**
+  Sites: payments routes_payments.ts:215 (`user_id`), routes_coupons.ts:246 (`issuedBy`),
+  :346 (`userId`, plus coupon `code` at :122,:246,:346); compliance routes_me.ts:173,210,269
+  (`userId`), services_audit.ts:58 (`targetId`). Only routes_sbom.ts:43 truncates. Field
+  names also drift (`err` vs `error`, `userId` vs `user_id`). logging.md: "log a hashed or
+  truncated form, not the raw value". Fix: add `idForLog(id)` (8-char prefix or SHA-256
+  prefix) to `_shared/templates/logger.ts` with a test, migrate the sites, standardize on
+  snake_case `user_id`/`error`.
+- **X6 [Warning, 80] Undocumented `DbClient` contract** — every backend template imports
+  `../db/client`; no skill ships or specifies it; compliance's transaction depends on
+  connection pinning. Fix in project-bootstrap Step 1 (contract incl. `transaction(fn)`).
+- **X7 [Suggestion, 90] Version pins rot within weeks — second consecutive run.** The T-tasks
+  refreshed pins instead of adopting the prior recommendation; seven weeks later: stripe
+  23.0.0→23.2.0, posthog-js 1.438.7→1.456.2 (pinned in two skills), i18next/react-i18next/
+  @anthropic-ai/sdk each a major behind. testing-setup's dynamic "pick `<V>` via `npm view`,
+  record it" (:158-168) is the pattern to copy everywhere.
+- **X8 [Suggestion, 70] Resume stubs say "skip Steps 1–2"** in testing (:40), i18n (:19),
+  powerpoint (:25), brand router (:28) and react-app-path.md:6 — where Step 2 is a checklisted
+  install step (i18n, powerpoint, brand) and Step 1b has no checkbox (testing, i18n,
+  powerpoint). Replace every stub with "skip Step 1 (inputs); jump to the first unchecked id"
+  and give every 1b step an id.
+- **X9 [Suggestion, 65] Uniform routing line** (`Model routing: Sonnet for implementation
+  steps…`, line 9 of all nine) still unchanged. Smoke cost split: Opus orchestrator $5.00,
+  Sonnet sub-agents $10.68, Haiku $0.05. Only analytics Step 3 and bootstrap Step 4 warrant
+  an override; say so there and delete the line elsewhere.
+- **X10 [Suggestion, 70] SKILL.md size ceiling**: auth 500, payments 497, analytics 472,
+  testing 472, compliance 464 — every fix above must be net-zero. Extract Operational
+  Readiness and test-case lists to `references/` per skill (payments' i18n-keys precedent).
+- **X11 [Note] Rule linkage (dim 9)**: only two template comments cite rules
+  (sbom_cron.ts:42 → retry-idempotency.md, mismatched on 429; check-namespaces.ts:3 →
+  architecture.md "Fitness functions", consistent). No SKILL.md restates rule text, so drift
+  risk is limited to template behavior (X5, sbom 429).
 
 ## Verdict summary (performance per token)
 
 | Skill | Lines | Verdict leaning | One-line reason |
 |---|---|---|---|
-| project-bootstrap | 205 | KEEP | Cheap orchestrator; fix order template + helper-dependency contradiction |
-| auth-setup | 497 | KEEP (trim) | High value; fix state binding, readiness drift, duplicate gotcha text |
-| payments-setup | 493 | KEEP | Strong idempotency; add payment_status guard + Stripe timeout |
-| analytics-setup | 466 | KEEP | Only real planning step; fix hook-in-module, var/secret clash |
-| compliance-setup | 428 | KEEP (trim) | Valuable GDPR/CRA scope; fix tools, secrets-in-vars, tests |
-| i18n-setup | 374 | KEEP | Good guards; switch translate model/retry |
-| testing-setup | 437 | KEEP | Foundation; fix stale vitest cap and first-CI-red |
-| powerpoint-addin-setup | 431 | TRIM | Niche; compress scaffolding prose; reframe cert install as user-run |
-| brand-knowvah | 498+184 | SPLIT | Two independent skills in one file; move React path to a reference |
-| (shared boilerplate) | ~330 lines | MERGE | Extract Step 0 / cleanup / mark-lines into one shared protocol file |
+| project-bootstrap | 211 | KEEP | Cheap orchestrator; fix i18n ordering, prototype contract, summary drift |
+| testing-setup | 472 | KEEP | Foundation; own ci.yml, add foundation verify |
+| auth-setup | 500 | KEEP (trim) | Strong security spec; migration location; at size ceiling |
+| payments-setup | 497 | KEEP | Correct money paths; migration location, coupon codes in logs |
+| compliance-setup | 464 | KEEP | Broad scope; 429 rule mismatch, readiness drift, txn contract |
+| analytics-setup | 472 | KEEP | Only real planning step; delete contradictory init() line |
+| i18n-setup | 364 | KEEP | Good guards; ordering + pins |
+| powerpoint-addin-setup | 364 | KEEP | Prior fixes landed; add manifest validate |
+| brand-knowvah | 47+395+245 | KEEP | Split done; guard localStorage, record project type |
+| _shared | 66+59 | KEEP | Protocol paid off; logger needs id redaction |

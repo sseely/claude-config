@@ -1,38 +1,43 @@
-# self-improve phase 1 — Agent X (Discovery), 2026-10-08
+# Phase 1 Agent X — 2026-11-30
 
 ## Discovery Summary
-- Queries run: 84 of 84 (all themes in research-urls.md `## Discovery Queries`); ~750 results evaluated (~9/query).
-- Candidates added: 10 (cap), all fetched 200 with abstract/article >=1000 chars, rel 78-92:
-  instruction-following/constraints x4 (Harness-IF, Instruction Stacking, Symbolic Guardrails, Aging of Prompt Techniques),
-  context/goal-drift x2 (ACON, Goal Drift), multi-agent x3 (OrchestraBench, constraint-evasive fabrication, Google Research scaling),
-  human-AI/practitioner x1 (Fowler reduce-friction).
-- Queue drain: 20 fetched -> 18 Promote, 2 Demote (arXiv PDF URLs returned unreadable binary), 0 expired (oldest candidate 2026-06-05, 125 days).
-- Saturated/unproductive: site:platform.claude.com and site:anthropic.com/research queries ignore the site: operator (no domain hits); MCP-catalog, ctags, SBOM, OpenAPI/JSON-schema, gitleaks, complexity-tool, code-intelligence queries returned only vendor/skill-directory tier-5 pages (nothing addable).
-- Qualified-but-capped (rel>=75, not added): arXiv 2605.23296 parallel compaction, 2601.00821 CogCanvas, 2510.11967 Context-Folding, 2608.10934 coding-agent architecture, 2606.19616 parallel duplicate-work (unverified), 2605.08717 failure-anchored recovery, 2606.14061 SeeRepo, 2609.04208 agent-code debt.
-- Signal: arXiv-heavy; Tier 1-3 yield was thin (Google Research, Fowler). Aug-Sep 2026 preprints on instruction stacking and harness-level instruction following map directly onto rules/ bloat and constraint-budget guidance.
+- Queries run: 10 WebSearch (breadth sample across Claude Code, instruction following, compaction, multi-agent, reliability, anthropic.com/platform.claude.com domain-restricted, testing, human-AI, constraints); NOT all ~80 listed queries.
+- Results evaluated: ~95 search hits; 10 fetched/verified as new candidates; 20 queue candidates fetched.
+- Candidates added: 10 (instruction files: 2602.11988, 2606.13449, 2603.03456; reliability: 2607.09510; multi-agent: 2601.13295, anthropic multi-agent-research-system; compaction: 2610.02163; human-AI: 2611.10058, 2606.05391; testing: 2605.22175).
+- Queue drain: 20 fetched, 20 promoted, 0 demoted. Candidate table 91 -> 81 rows.
+- Quiet themes: tool-offloading/MCP/static-analysis queries not run this pass; no Nov-2026 Claude Code news surfaced (newest digest hits are May-Jun 2026).
+- Note: uncited/expired demotion rules not applied (no row >270 days; cited-status not verifiable from registry).
 
-## Drained candidates (top 20 by relevance)
-| # | URL | Outcome | Reason |
-|---|-----|---------|--------|
-| 1 | platform.claude.com/.../prompting-claude-opus-5 | Promote (Agent B) | full official guide, >10K chars |
-| 2 | anthropic.com/research/multiagent-systems | Promote (Agent A) | ~38K chars |
-| 3 | arxiv.org/abs/2608.01326 | Promote (Agent C) | abstract ~2.5K |
-| 4 | anthropic.com/research/claude-code-expertise | Promote (Agent A) | ~28K chars |
-| 5 | arxiv.org/abs/2607.05139 | Promote (Agent C) | abstract ~1.9K |
-| 6 | arxiv.org/pdf/2607.25398 | Demote | PDF binary, no readable text via fetch |
-| 7 | arxiv.org/abs/2606.10209 | Promote (Agent C) | abstract ~2K |
-| 8 | arxiv.org/pdf/2603.24755 | Demote | PDF binary, no readable text via fetch |
-| 9 | arxiv.org/html/2603.20432v1 | Promote (Agent C) | full paper ~65K |
-| 10 | arxiv.org/abs/2606.11213 | Promote (Agent C) | abstract ~1.3K |
-| 11 | arxiv.org/abs/2505.16944 | Promote (Agent C) | abstract + metadata |
-| 12 | arxiv.org/abs/2608.02645 | Promote (Agent C) | abstract ~1K |
-| 13 | code.claude.com/docs/en/whats-new | Promote (Agent A) | rich weekly digest, current to Week 37 |
-| 14 | arxiv.org/abs/2605.17304 | Promote (Agent C) | abstract ~1.6K |
-| 15 | arxiv.org/abs/2510.22251 | Promote (Agent C) | abstract ~1.5K |
-| 16 | anthropic.com/engineering/effective-harnesses-for-long-running-agents | Promote (Agent A) | ~11K chars |
-| 17 | code.claude.com/docs/en/hooks-guide | Promote (Agent A) | ~60K chars |
-| 18 | claude.com/blog/steering-claude-code-... | Promote (Agent A) | ~17K chars |
-| 19 | anthropic.com/research/building-effective-agents | Promote (Agent A) | ~25K chars (tooling section dated per publisher) |
-| 20 | anthropic.com/engineering/writing-tools-for-agents | Promote (Agent A) | ~15K chars |
+## Candidates fetched (outcome)
+Method: curl to scratch; arXiv abs pages judged on abstract text (B/C bar 500 chars), others on stripped text or .md size.
+| URL | Outcome | Reason | Chars |
+|---|---|---|---|
+| arxiv 2608.11727 Harness-IF | Promote (C) | instruction following across coding-agent instruction surfaces; bears on rules/ | abs 1395 |
+| arxiv 2608.02639 | Promote (C) | stacking collapse at ~20 constraints; constraint-budget rule | abs 1358 |
+| arxiv 2604.15579 | Promote (C) | symbolic guardrails vs prompt rules; hooks rationale | abs 1738 |
+| arxiv 2608.24641 | Promote (C) | prompt technique aging; prompting-quality.md | abs 1681 |
+| arxiv 2510.00615 ACON | Promote (C) | compression guideline refinement; compaction | abs 1463 |
+| arxiv 2505.02709 | Promote (C) | goal drift vs context length; autonomous execution | abs 1159 |
+| arxiv 2608.05263 | Promote (C) | multi-agent failure modes/recovery; parallelism.md | abs 1704 |
+| arxiv 2606.14831 | Promote (C) | constraint-evasive fabrication; diagnosis.md | abs 1867 |
+| research.google scaling agent systems | Promote (C) | multi-agent helps parallel, hurts sequential; parallelism.md | 13145 |
+| martinfowler reduce-friction-ai | Promote (C) | patterns for shared standards with AI assistants | 15785 |
+| arxiv 2607.19257 | Promote (C) | instruction-count collapse; already cited in rules | abs 1890 |
+| arxiv 2605.10039 | Promote (C) | CLAUDE.md structure vs adherence factorial study | abs 1800 |
+| platform claude-prompting-best-practices | Promote (B) | Tier 1 canonical prompting guide | 82834 (.md) |
+| code.claude.com best-practices | Promote (A) | official practices, overlaps steering post but primary | 52345 |
+| code.claude.com permission-modes | Promote (A) | auto mode default; settings templates | 122594 |
+| code.claude.com costs | Promote (A) | token cost guidance incl. agent teams; model-routing | 47313 |
+| code.claude.com cross-session-messaging | Promote (A) | parallelism.md SendMessage rules | 37411 |
+| code.claude.com prompt-caching | Promote (A) | cache TTL; compaction/cost | 43180 |
+| code.claude.com workflows | Promote (A) | Workflow opt-in rules | 45722 |
+| anthropic measuring-agent-autonomy | Promote (A) | official autonomy data; permissions/autonomous-execution | 38973 |
 
-Notes: arXiv abs pages carry abstract only (Agent B/C-class bar 500 met). Opus 5 guide confirms: remove explicit verification/double-check instructions, constrain scope, cap subagents via CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH / MAX_CONCURRENT_SUBAGENTS.
+Demotions: none (all 200, no redirects off-domain, all above bars).
+
+## New candidates added (10, all rel >=78, 9 arXiv preprints Tier 4 + 1 Tier 1)
+2602.11988 (92), 2607.09510 (88), 2601.13295 (86), 2603.03456 (85), anthropic.com/research/multi-agent-research-system (85, fetched 26.7K chars), 2611.10058 (84), 2610.02163 (82), 2606.13449 (82), 2606.05391 (80), 2605.22175 (78). Abstracts verified (1.2-1.7K chars).
+Seen but not added (cap/dup): platform release-notes overview (Tier 1, 158K chars, worth adding next run), arxiv 2608.16801, 2605.08580, 2605.23296.
+
+## Observations
+- Registry's table row regex trap: candidate rows are space-padded; match `\|\s*(\S+)\s+\|` not single-space.
