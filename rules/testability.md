@@ -15,8 +15,8 @@ are *written*.
 
 2. **Functional core, imperative shell.** Domain logic computes *what*
    should happen and returns a data structure. A thin outer layer *does*
-   it (writes to DB, fires HTTP, schedules alarms). Never mix decisions
-   with effects in the same function.
+   it (writes to DB, fires HTTP, schedules alarms). Keep decisions
+   and effects in separate functions.
 
 3. **Observe, don't mock.** Prefer designs where the thing under test
    *returns* observable data rather than *calls* a collaborator. If a
