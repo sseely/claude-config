@@ -5,10 +5,13 @@ Downloads videos from YouTube with customizable quality and format options.
 """
 
 import argparse
+import os
 import shutil
 import sys
 import subprocess
 import json
+
+DEFAULT_OUTPUT_DIR = os.path.expanduser("~/Downloads")
 
 
 def check_yt_dlp(install: bool = False) -> None:
@@ -112,7 +115,7 @@ def _print_download_header(
 
 def download_video(
     url: str,
-    output_path: str = "/mnt/user-data/outputs",
+    output_path: str = DEFAULT_OUTPUT_DIR,
     quality: str = "best",
     format_type: str = "mp4",
     audio_only: bool = False,
@@ -160,8 +163,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("url", help="YouTube video URL")
     parser.add_argument(
         "-o", "--output",
-        default="/mnt/user-data/outputs",
-        help="Output directory (default: /mnt/user-data/outputs)"
+        default=DEFAULT_OUTPUT_DIR,
+        help=f"Output directory (default: {DEFAULT_OUTPUT_DIR})"
     )
     parser.add_argument(
         "-q", "--quality",

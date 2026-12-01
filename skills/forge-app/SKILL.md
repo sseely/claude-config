@@ -7,7 +7,7 @@ description: >
   module, the @forge/* SDKs, or the forge CLI. Routes platform decisions
   through Atlassian's official Forge MCP server.
 disable-model-invocation: false
-allowed-tools: Bash, Read, Edit, Write, Grep, Glob, Agent, TodoWrite, Monitor
+allowed-tools: Bash, Read, Edit, Write, Grep, Glob, Agent, Monitor
 ---
 
 # Forge App
@@ -35,9 +35,11 @@ next.
 
 ## Before anything else
 
-Confirm the Forge MCP is reachable. It is configured globally in
-`~/.claude/.mcp.json` as `forge` →
-`https://mcp.atlassian.com/v1/forge/mcp` (no authentication).
+Confirm the Forge MCP is reachable. It is not configured at user scope: the
+`forge` entry (`https://mcp.atlassian.com/v1/forge/mcp`, no authentication) is
+project scope in `~/.claude/.mcp.json` and disabled there. Adding it at user
+scope is a human-applied post-flight step (`claude mcp add`; see the mission's
+post-flight notes).
 
 If its tools are absent, say so plainly rather than proceeding from memory, and
 fall back to `https://developer.atlassian.com/platform/forge/llms.txt` — an
@@ -78,8 +80,10 @@ code covers several causes — a status, a parse failure, and a shape mismatch
 all reporting "unavailable" — add a probe that varies one thing at a time and
 reports each result. Guessing between them wastes a deploy cycle per guess.
 
-Two hard-won rules about probes:
+Three rules about probes:
 
+- **Mark every probe `FORGE-PROBE`** (in the code or its log line) so it can
+  be found and removed; see "Before finishing".
 - **Never gate a probe on something unverified.** A probe that silently
   no-ops is indistinguishable from a code path that did not run, and will send
   you chasing the wrong thing.
@@ -105,6 +109,6 @@ action to take and what to send back.
 - `forge lint` clean
 - The emitted bundle loads:
   `node --input-type=module -e "import('./<bundle>.js')"`
-- Remove temporary probes (record each in a TodoWrite list when added —
-  file:line and marker string — and tick them off here), and check `forge eligibility` if Marketplace
-  distribution matters
+- Remove temporary probes: every temporary probe carries the marker
+  `FORGE-PROBE`, and `grep -rn FORGE-PROBE src/` must print nothing before you
+  finish. Also check `forge eligibility` if Marketplace distribution matters

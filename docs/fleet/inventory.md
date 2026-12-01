@@ -99,7 +99,7 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 | `skills/explore/SKILL.md` | explore | unset | none | 0 |
 | `skills/file-organizer/SKILL.md` | file-organizer | unset | none | 0 |
 | `skills/fix/SKILL.md` | fix | unset | none | 0 |
-| `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 9 |
+| `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 8 |
 | `skills/i18n-setup/SKILL.md` | i18n-setup | unset | broad (8+) | 8 |
 | `skills/issue-queue/SKILL.md` | issue-queue | unset | none | 0 |
 | `skills/payments-setup/SKILL.md` | payments-setup | unset | broad (8+) | 8 |
