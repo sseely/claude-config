@@ -49,3 +49,9 @@ ast-grep run -p 'foo($A)' -r 'bar($A)' --lang ts
 
 Wildcards: `$VAR` matches a single node; `$$$ARGS` matches zero-or-more
 nodes.
+
+## When to use Grep/Glob
+
+Only for non-code content or file types ast-grep doesn't support: string
+literals in comments/docs, which files mention a topic, or discovery when
+the symbol name is unknown.

@@ -10,14 +10,7 @@ semantic navigation that is faster and more precise than text search.
 2. **ast-grep** — pattern is structural; use when shape matters, not
    just text
 3. **Grep/Glob** — last resort: non-code content, unknown symbol name,
-   unsupported file type
-
-## When to use LSP vs. ast-grep vs. Grep
-
-Task-by-task tables: `docs/reference/lsp.md`. Use Grep/Glob only for
-non-code content or file types ast-grep doesn't support: string literals
-in comments/docs, which files mention a topic, or discovery when the
-symbol name is unknown.
+   unsupported file type. Tables: `~/.claude/docs/reference/lsp.md`
 
 ## Diagnostics
 
@@ -37,3 +30,6 @@ structural searches. After edits, run the project's typecheck command
 (`tsc --noEmit`, `mypy`, etc.) as the quality bar. Serena is registered
 at user scope, so it's available in every project — if `find_symbol` is
 missing, verify with `claude mcp list` before falling back to Grep.
+
+<!-- Code review: path-scoped rules load on Read/Write/Edit; Serena-only edits may skip them. Revisit if an InstructionsLoaded probe shows no load after replace_symbol_body. -->
+<!-- Code review: MCP client v2 only since 2.1.323. Revisit if serena fails to connect after an upgrade. -->
