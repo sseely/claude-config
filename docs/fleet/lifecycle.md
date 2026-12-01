@@ -124,3 +124,29 @@ open gap is the same one `docs/fleet/monitoring.md` already names for
 MEASURE 1.2 — self-improve runs are operator-triggered, not scheduled, so
 "periodic" monitoring of model/API drift today means "whenever the
 operator invokes it," not a calendar guarantee.
+
+## Agent frontmatter knobs (S-150)
+
+Verdicts recorded 2026-11-30 against
+`https://code.claude.com/docs/en/sub-agents` (fetched that day). No agent
+frontmatter changed: a knob is applied only on measured evidence, and none
+was measured in this run.
+
+- **`omitClaudeMd`: defer.** The field (v2.1.271+) starts a subagent without
+  the user, project and local CLAUDE.md files; the doc row does not say it
+  omits `rules/`. CLAUDE.md is 37 lines here and `rules/` is 1160, so the
+  saving per spawn is small next to what still loads. CLAUDE.md does load
+  into subagents by default, so the knob is relevant for read-only agents
+  that take everything from the delegation prompt. Revisit with a headless
+  token comparison on one read-only agent; `agent.frontmatter.schema.json`
+  must accept the key first.
+- **`maxTurns`: reject for now.** The doc gives no default. At the limit the
+  subagent returns output marked partial (v2.1.246+) and can be resumed. No
+  live agent has a recorded runaway, so a cap has no number to be set from.
+  Revisit if `logs/hook-events.jsonl` shows a subagent that needed stopping.
+- **`isolation: worktree`: reject for fleet agents.** The worktree copy
+  branches from the default branch, not the parent session's `HEAD`, so an
+  agent working a mission brief on a feature branch would not see that
+  branch's earlier task commits. Mission briefs also rely on one shared tree
+  with disjoint write-sets and orchestrator commits. Revisit for a read-only
+  or default-branch-only agent, where the base-branch behaviour is harmless.
