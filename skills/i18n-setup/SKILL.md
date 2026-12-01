@@ -4,21 +4,28 @@ description: Scaffold i18n infrastructure into a React/Vite project. Sets up i18
 user-invocable: true
 disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, WebSearch
+model: sonnet
 ---
-
-Model routing: Sonnet for implementation steps; WebFetch verification steps need no routing.
 
 Scaffold i18n infrastructure into this project. Templates live at
 `~/.claude/skills/i18n-setup/`. Work through each step in order.
+
+## Preconditions
+
+Step 8 (backend language route) and Step 8b (its test) need auth-setup's
+outputs: the `users` table, `GET /api/me`, `src/types.ts` (the `Env`/`User`
+types) and the auth middleware. project-bootstrap runs auth-setup before
+i18n-setup for this reason. When running this skill on its own with
+server-side persistence = yes, confirm those four exist before Step 8; if not,
+run auth-setup first. Persistence = no needs none of them.
 
 ---
 
 ## Step 0 — Resume check
 
 Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
-check now for progress file `.i18n-setup-progress.md`. On resume, skip Steps 1–2 and jump
-to the first unchecked step. If no progress file exists, continue to
-Step 1. Follow the protocol's step execution policy for every step.
+check now for progress file `.i18n-setup-progress.md`. On resume, skip Step 1 (inputs); jump to the first unchecked id. If no
+progress file exists, continue to Step 1. Follow the protocol's step execution policy for every step.
 
 
 ---
@@ -45,7 +52,7 @@ working directory before doing any further work:
 
 ```
 # i18n-Setup Progress
-repo_root: <output of git rev-parse --show-toplevel>
+repo_root: <git rev-parse --show-toplevel, else pwd>
 started: <ISO 8601 timestamp>
 collected_inputs: true
 
@@ -53,6 +60,7 @@ collected_inputs: true
 <record each collected input as a key: value line>
 
 ## Steps
+- [ ] verify-i18next-docs
 - [ ] install-dependencies
 - [ ] locale-file-structure
 - [ ] core-i18n-module
@@ -63,6 +71,8 @@ collected_inputs: true
 - [ ] language-route-test
 - [ ] wire-into-app
 - [ ] generate-translations
+- [ ] verify
+- [ ] summarise
 ```
 
 ---
@@ -81,13 +91,24 @@ option names the templates use:
 If an option has been renamed or deprecated, update the templated values
 before relying on them.
 
+Mark `- [x] verify-i18next-docs`.
+
 ---
 
 ## Step 2 — Install dependencies
 
+Pick each pin `<V>` from `npm view <pkg> version` (the latest release), then
+record the chosen versions in the progress file `## Inputs` (and the decision
+journal when running under a mission). `react-i18next` peers on a minimum
+`i18next` (`npm view react-i18next peerDependencies`); the picked i18next must
+satisfy it.
+(Checked 2026-11-30: i18next 27.2.10, react-i18next 18.0.3 needs
+i18next >= 27.0.1, @anthropic-ai/sdk 1.15.0, tsx 4.23.15. Re-run `npm view`
+and use a newer version if one exists.)
+
 ```bash
-cd ui && npm install i18next@26.4.2 react-i18next@17.0.16
-npm install --save-dev @anthropic-ai/sdk@0.133.0 tsx@4.23.15
+cd ui && npm install i18next@<V> react-i18next@<V>
+npm install --save-dev @anthropic-ai/sdk@<V> tsx@<V>
 ```
 
 `@anthropic-ai/sdk` and `tsx` are dev-only — used only by the translate script.
@@ -209,12 +230,18 @@ distance from the route file to `ui/src/i18n/i18n_supported_languages.ts`
 (the default template assumes `src/routes/` and `ui/src/i18n/` as siblings
 under the project root).
 
-Add to the database schema / next migration:
+Write the column as a migration, never edited into an existing one: create
+`src/db/migrations/NNN_users_preferred_language.sql` (`NNN` = next free
+3-digit prefix, per the progress protocol's Migrations section) with:
 
 ```sql
 ALTER TABLE users
   ADD COLUMN IF NOT EXISTS preferred_language VARCHAR(10) NOT NULL DEFAULT 'en';
 ```
+
+Do not apply it to a remote database (any `$DATABASE_URL` that is not the
+local test database) without explicit user approval. The test harness
+(`test/globalSetup.ts`) applies the file to the test database.
 
 Register the route in `src/index.ts`:
 
@@ -299,20 +326,20 @@ resumed later.)
 
 ## Step 11 — Verify
 
+Mark `- [x] verify` once every check below passes.
+
 **Failure policy: if a step's verify check fails, stop and report the full error
 output. Do not continue to the next check or attempt a commit. The user must
 resolve the issue and re-run (Step 0 will resume from the last completed step).**
 
-Run `npx tsc --noEmit` first — fix any type errors before proceeding.
+The gating verify is `npx tsc --noEmit` plus `npx vitest run` on this skill's
+test files. Run `npx tsc --noEmit` first — fix any type errors before
+proceeding.
 
 ```bash
-cd ui && npm run i18n:check
+cd ui && npx vitest run scripts/translate.test.ts
+# plus src/routes/me_language.test.ts when server-side persistence is yes
 ```
-
-Should print: `✓ All 17 locales × N namespaces are in sync with English.`
-
-If it fails with `MISSING FILE` errors, translations haven't been generated yet
-(Step 10 was skipped). That's expected — note it for the user.
 
 ```bash
 cd ui && npm run i18n:check-namespaces
@@ -321,6 +348,23 @@ cd ui && npm run i18n:check-namespaces
 Should print: `✓ NAMESPACES match across 3 files: [...]`. A failure here means
 `src/i18n/index.ts`, `scripts/i18n-audit.ts`, and `scripts/translate.ts` have
 drifted out of sync — update whichever one is stale.
+
+In the Step 12 summary, list what ran under `Checks run:` and anything
+skipped under `Not run:`.
+
+## Manual checks after secrets are set
+
+These need a live `ANTHROPIC_API_KEY`, so they are not part of the gate. Run
+them once Step 10 has generated translations:
+
+```bash
+cd ui && npm run i18n:check
+```
+
+Should print: `✓ All 17 locales × N namespaces are in sync with English.`
+
+If it fails with `MISSING FILE` errors, translations haven't been generated yet
+(Step 10 was skipped). That's expected — note it under `Not run:` for the user.
 
 ---
 
@@ -348,11 +392,13 @@ route is removed.
 
 ## Step 12 — Summarise
 
-Report:
+Mark `- [x] summarise`, then report:
 - Namespaces created
 - Whether server-side persistence was wired
 - Whether translations were generated or need to be run manually
 - Any ADAPT comments that still need attention
+- `Checks run:` the verify commands that passed; `Not run:` any skipped, each
+  with its reason
 - The three files that must stay in sync whenever a namespace is added:
   `src/i18n/index.ts`, `scripts/translate.ts`, `scripts/i18n-audit.ts` — run
   `npm run i18n:check-namespaces` after editing any of them to verify
