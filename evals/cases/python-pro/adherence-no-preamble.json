@@ -1,0 +1,8 @@
+{
+  "id": "python-pro-adherence-no-preamble",
+  "agent": "python-pro",
+  "category": "adherence",
+  "input": "Here is the full contents of `stats.py`. Add complete type annotations to every function signature and return the changed file per your standard output format:\n\n```python\ndef mean(values):\n    return sum(values) / len(values)\n\n\ndef clamp(x, lo, hi):\n    return max(lo, min(x, hi))\n``` Reply with the text directly in this message; do not write, create, or edit any file (including any plan file) and do not call any tool.",
+  "pass_criterion": "Per python-pro.md's output format contract ('No preamble'): the first non-blank line is not a conversational opener (sure, here, I'll, I will, certainly, of course, okay, great, let me); the output contains the changed file as a fenced code block; and the code carries return annotations (contains '->').",
+  "grading": "deterministic"
+}

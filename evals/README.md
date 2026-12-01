@@ -1,13 +1,20 @@
 # Fleet TEVV eval harness
 
-Implements `docs/fleet/tevv.md`. Evaluates the top-5 agents from
-`docs/fleet/risk-register.md` (decision FD-9): Explore, Plan,
-ad-security-reviewer, angular-architect, api-designer.
+Implements `docs/fleet/tevv.md`. Nine agents have one case each: the
+top-5 from `docs/fleet/risk-register.md` (decision FD-9: Explore, Plan,
+ad-security-reviewer, angular-architect, api-designer), plus code-reviewer
+and security-auditor (T9) and typescript-pro and python-pro (T37). No other
+agent in the fleet is covered.
 
 - `run_evals.py` — the harness. Plain Python, stdlib only, no test
   framework. Invokes the `claude` CLI headlessly per case and grades
-  `format`/`adherence` cases deterministically. `accuracy`/`refusal`
-  cases record `outcome: "ungraded"` — no grader exists yet.
+  `format`/`adherence` cases deterministically. `accuracy` cases are
+  scored by an LLM judge; `refusal` cases record `outcome: "ungraded"` —
+  no grader exists for them. Each agent runs at the `model:` and `effort:`
+  in its own frontmatter (`--effort` is passed only when the agent declares
+  one; the judge call never carries it).
+- `test_run_evals.py` — offline unit tests (subprocess stubbed, no model
+  calls): `python3 evals/test_run_evals.py`.
 - `checks.py` — the deterministic checkers, one per case id.
 - `cases/<agent>/<category>-<slug>.json` — one file per case, schema per
   `docs/fleet/tevv.md`.
@@ -19,12 +26,21 @@ restrict, repeatable).
 
 ## Honest limitation
 
-This first run is a baseline, not a trend — `results.jsonl` has exactly
-one run's worth of data per case as of this commit. MEASURE 4.3
-(tracking change over time) reaches partially-addressed at best: the
-interface (the JSONL schema) now exists and one data point has landed,
-but "trend" requires multiple runs over time, which requires the cadence
-described in `docs/fleet/tevv.md` (after `/self-improve`, and ad hoc) to
-actually happen. MEASURE 4.2 (regression testing before deployment) now
-has something to validate against — but validating it, i.e. wiring this
-harness into a gate, is not performed here.
+`results.jsonl` holds 23 rows from 9 runs (2026-08-09 to 2026-12-01),
+one case per agent, so each agent has at most a handful of data points and
+most runs covered different agent subsets. That is a baseline, not a trend:
+MEASURE 4.3 (tracking change over time) is only partially addressed, and
+the cadence in `docs/fleet/tevv.md` (after `/self-improve`, and ad hoc) has
+to keep happening for a trend to exist. MEASURE 4.2 (regression testing
+before deployment) has something to validate against, but wiring this
+harness into a gate is not done.
+
+Run `2026-12-01-01` (T37) ran code-reviewer, security-auditor,
+typescript-pro and python-pro once each; all four passed. It is the first
+run in which `effort: high` agents (code-reviewer, security-auditor) ran at
+their declared effort; earlier rows for those agents ran at the CLI
+default, so they are not comparable. Each of those cases is a single
+sample of a non-deterministic model and says nothing about the agent
+beyond that one prompt. The security-auditor case was reworded to ask for
+a direct-text reply (earlier runs failed on a plan-file preamble caused by
+`--permission-mode plan`); `plan` mode is unchanged in the harness.
