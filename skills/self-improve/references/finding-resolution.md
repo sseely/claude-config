@@ -1,6 +1,7 @@
 # Finding resolution — contradiction rubric, scoring, filtering
 
-Reference for **Phase 3, step 3–5** in `skills/self-improve/SKILL.md`. Holds
+Reference for **Phase 3's "Resolve genuine contradictions" step and the
+"score and filter" paragraph** in `skills/self-improve/SKILL.md`. Holds
 the depth of how a finding survives or dies once Phase 3's three-step dedup
 procedure (group → keep most specific → resolve contradictions) has grouped
 it. The three-step procedure itself stays in `SKILL.md`; this file is what
@@ -47,13 +48,9 @@ verbatim, as structured data.
 
 ## Filtering thresholds
 
-Apply the filtering rules from the same reference, after scoring:
-
-- **0–24** → drop.
-- **25–49** → classify as Note or Suggestion (do not drop).
-- **50–74** → keep, but cap severity at Suggestion regardless of what the
-  finding's source assigned.
-- **75+** → keep as-is; never drop regardless of severity.
+After scoring, apply the "Filtering rules after scoring" in
+`skills/code-review/references/scoring-rubric.md` verbatim. This file does not
+restate the drop/classify/cap thresholds, so the rubric stays the only copy.
 
 ## Output
 

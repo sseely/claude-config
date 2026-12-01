@@ -1,8 +1,8 @@
 # NIST asset refresh procedure
 
 Agent C runs this each `/self-improve` execution, in addition to its
-generic URL-registry duties in
-[url-registry.md](url-registry.md). Written in the RMF governance
+Phase 1 research duties. The generic URL-registry update is the
+orchestrator's Phase 6 step, in [url-registry.md](url-registry.md). Written in the RMF governance
 register (AD-4): self-contained, readable without
 `docs/nist-ai-rmf/crosswalk.md` open, traceable to the NIST source on
 its own terms.

@@ -1,12 +1,21 @@
 # Phase 0 — Recall prior findings
 
-Full Phase 0 steps 1-6. The resume stub lives inline in `SKILL.md` (a resume
+Full Phase 0 steps 0-6. The resume stub lives inline in `SKILL.md` (a resume
 must not sit behind a hop).
 
 ---
 
 Before doing any new work, check what's already known:
 
+0. **Archive prior notes (fresh run only).** If
+   `~/.claude/.self-improve-progress.md` does not exist, this is a fresh run:
+   rename every undated `.agent-notes/self-improve-phase*.md` to
+   `self-improve-<its run-start date>-phase*.md` (YYYY-MM-DD; use the
+   earliest mtime in the set if the date is not recorded) before launching
+   any agent. Agent G's and Agent I's launch conditions only check that a
+   note exists, so a leftover undated note would fire them with stale
+   content. On a resume the progress file exists and the undated notes are
+   this run's own, so do not rename them.
 1. Read `.agent-notes/` in the current working directory for
    any session observations from prior runs of this skill.
 2. State what was found and how it affects scope. If a prior

@@ -108,7 +108,7 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 | `skills/project-bootstrap/SKILL.md` | project-bootstrap | unset | broad (8+) | 8 |
 | `skills/review-pr/SKILL.md` | review-pr | unset | none | 0 |
 | `skills/sandbox/SKILL.md` | sandbox | unset | moderate (4-7) | 4 |
-| `skills/self-improve/SKILL.md` | self-improve | unset | broad (8+) | 10 |
+| `skills/self-improve/SKILL.md` | self-improve | unset | broad (8+) | 9 |
 | `skills/testing-setup/SKILL.md` | testing-setup | unset | broad (8+) | 8 |
 | `skills/upgrade-deps/SKILL.md` | upgrade-deps | unset | none | 0 |
 | `skills/video-downloader/SKILL.md` | video-downloader | unset | none | 0 |
