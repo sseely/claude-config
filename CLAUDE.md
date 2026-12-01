@@ -3,7 +3,7 @@
 ## Interaction Style
 
 - Be direct. No filler phrases ("Perfect!", "Great!", "Certainly!"), no pleasantries.
-- After completing a task, briefly summarize what was done and the reasoning behind any non-obvious decisions. Identify any agents used.
+- In the main session: after completing a task, briefly summarize what was done and the reasoning behind any non-obvious decisions. Identify any agents used. Lead with the outcome; write for a reader who has not seen the tool calls. (A subagent follows its caller's output and review instructions.)
 
 ## Verification
 
@@ -14,19 +14,15 @@ Before answering questions about code, APIs, or libraries, use tools first:
 - **Recent facts** → WebSearch first; training data may be stale
 - **Uncertain** → state the uncertainty explicitly; don't fill gaps with guesses
 
-Confidence levels (HIGH/MEDIUM/LOW/UNKNOWN) — declare when accuracy matters; table and tier backing in `~/.claude/rules/research-sources.md`.
+When documentation and existing code disagree on a convention, follow the code and list each inconsistency in your final reply.
 
 ## Rules
 
-All rules live in `~/.claude/rules/` and load automatically; filenames say what each covers.
-
-## Diagnosis
-
-On an observed discrepancy (failing test, oracle mismatch, symptom vs. intent), enter diagnosis mode before any fix. See `~/.claude/rules/diagnosis.md` for the full diagnosis-artifact definition. Symptom gone ≠ done; not for greenfield.
+Rules live in `~/.claude/rules/`: unscoped rules load every session; rules with `paths:` frontmatter load on matching file reads. Commit format: `rules/commits.md`.
 
 ## Complex Tasks
 
-For multi-part tasks or more than ~2 pages of output:
+In the main session, for multi-part tasks or more than ~2 pages of output (a subagent follows its caller's review instructions):
 1. Present an outline for review before executing
 2. Complete one section at a time
 3. Progress tracking: see `docs/reference/autonomous-execution.md` when a
@@ -36,25 +32,6 @@ For features requiring 1-4 hours of autonomous work, use `/plan-mission` to gene
 
 ## Agents
 
-- Agents live in `~/.claude/agents/`; invoke via the `Agent` tool with `subagent_type` matching the agent's `name`.
-- Default to handling tasks directly for tasks under ~30 min; delegate when the task clearly falls within a specialist's domain.
-- Agent descriptions are loaded automatically.
-- Always announce which agent you are invoking and why before calling it.
-- `Workflow` (via the `Workflow` tool) is for multi-step parallel orchestration with deterministic control flow, but is user-opt-in only — never invoke unless the user explicitly requests it or a skill instructs it.
-- `subagent_type: "agent-team"` is available for multi-agent collaboration alongside the Agent tool and Workflow; it requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` (not set by default).
-
-## Multi-Agent Parallelism
-
-See `~/.claude/rules/parallelism.md` for the planning procedure.
-
-## Session Notes
-
-Check `.agent-notes/` in the working directory before any task. Write observations during execution. See `~/.claude/rules/memory.md`.
-
-## Commit Messages
-
-Conventional Commits, all lines ≤80 chars. Subject `<type>(<scope>): <desc>` ≤72 chars, lowercase, no period. See `~/.claude/rules/commits.md` for full spec.
-
-## On Compaction
-
-CLAUDE.md reloads from disk after compaction, and `~/.claude/post-compact-context.md` is re-injected by a SessionStart `compact` hook.
+- Agents live in `~/.claude/agents/`; invoke via the `Agent` tool with `subagent_type` matching the agent's `name`. Delegate only when `rules/parallelism.md`'s justification test passes.
+- Announce which agent you are invoking and why before calling it.
+- `Workflow` is user-opt-in only — never invoke unless the user explicitly requests it or a skill instructs it.
