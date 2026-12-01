@@ -9,7 +9,7 @@
 //        setup skills uses IF NOT EXISTS) — they are re-applied on every run.
 
 import { spawnSync } from 'child_process';
-import { readdirSync } from 'fs';
+import { existsSync, readdirSync } from 'fs';
 import path from 'path';
 
 function run(cmd: string, args: string[], opts: { cwd?: string } = {}): void {
@@ -78,12 +78,15 @@ export default function setup() {
     runPsql(dbUrl, ['-f', path.join(root, 'src/db/schema.sql')]);
   }
 
-  // Apply all pending migrations in filename order.
+  // Apply all migrations in filename (NNN_ prefix) order. The directory does
+  // not exist until a setup skill writes the first migration, so guard it.
   // ADAPT: update path to your migrations directory
   const migrationsDir = path.join(root, 'src/db/migrations');
-  const migrations = readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
+  const migrations = existsSync(migrationsDir)
+    ? readdirSync(migrationsDir)
+        .filter((f) => f.endsWith('.sql'))
+        .sort()
+    : [];
   for (const migration of migrations) {
     try {
       runPsql(dbUrl, ['-f', path.join(migrationsDir, migration)]);

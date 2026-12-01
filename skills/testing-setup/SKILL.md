@@ -4,9 +4,8 @@ description: Scaffold Vitest with the Cloudflare Workers testing plugin, Istanbu
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, WebSearch
 disable-model-invocation: true
+model: sonnet
 ---
-
-Model routing: Sonnet for implementation steps; WebFetch verification steps need no routing.
 
 # /testing-setup
 
@@ -22,8 +21,9 @@ GitHub Actions CI workflow.
 The skill runs in two phases so other setup skills can write tests against
 `test/helpers/db.ts` before CI exists:
 
-- **foundation** — Steps 1 (reduced), 1b, 2, 3, 4, 5, 6, 7: vitest config,
-  `test/globalSetup.ts`, `test/helpers/db.ts`, `docker-compose.yml`.
+- **foundation** — Steps 1 (reduced), 1b, 2, 3, 4, 5, 6, 7, 7b: vitest config,
+  `test/globalSetup.ts`, `test/helpers/db.ts`, `docker-compose.yml`, and a
+  foundation verify.
 - **ci-coverage** — Steps 8–13: ESLint, Prettier/husky, scripts, CI workflow,
   bootstrap test, verify. Also asks the CI-only input questions (Q5, Q6).
 
@@ -37,10 +37,9 @@ them unchecked in the progress file).
 ## Step 0 — Resume check
 
 Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
-check now for progress file `.testing-setup-progress.md`. On resume, skip Steps 1–2 and jump
-to the first unchecked step. If no progress file exists, continue to
-Step 1. Follow the protocol's step execution policy for every step.
-
+check now for progress file `.testing-setup-progress.md`. On resume, skip
+Step 1 (inputs); jump to the first unchecked id. If no progress file exists,
+continue to Step 1. Follow the protocol's step execution policy for every step.
 
 ---
 
@@ -89,7 +88,7 @@ working directory before doing any further work:
 
 ```
 # Testing-Setup Progress
-repo_root: <output of git rev-parse --show-toplevel>
+repo_root: <git rev-parse --show-toplevel, else pwd>
 started: <ISO 8601 timestamp>
 collected_inputs: true
 
@@ -98,17 +97,21 @@ collected_inputs: true
 
 ## Steps
 ### foundation
+- [ ] verify-docs
+- [ ] read-templates
 - [ ] install-dependencies
 - [ ] vitest-config
 - [ ] global-test-setup
 - [ ] test-helpers
 - [ ] docker-compose
+- [ ] foundation-verify
 ### ci-coverage
 - [ ] eslint
 - [ ] prettier-and-husky
 - [ ] package-json-scripts
 - [ ] github-actions-ci
 - [ ] bootstrap-test-file
+- [ ] verify
 ```
 
 The progress file persists across phases: when `ci` runs after `foundation`,
@@ -135,6 +138,8 @@ its `./config` export, so `defineWorkersConfig` no longer exists. If the docs
 show further renames or removals, update the templated values before relying
 on them.
 
+Mark `- [x] verify-docs`.
+
 ---
 
 ## Step 2 — Read the template files
@@ -145,15 +150,20 @@ Read all templates before writing any code:
 - `config/eslint.config.mjs`
 - `test/globalSetup.ts`
 - `test/helpers/db.ts`
+- `test/health.test.ts`
 - `docker/docker-compose.yml`
 - `github/ci.yml`
 
 Also read the project's existing `package.json` and `wrangler.toml` to
 understand what's already installed and what env var names to use.
 
+Mark `- [x] read-templates`.
+
 ---
 
 ## Step 3 — Install dependencies
+
+<!-- Code review: npm 11.5.2 fails on vitest 5 + @cloudflare/vitest-plugin. Revisit when the pinned npm in CI changes. -->
 
 ```bash
 # Test runner and Workers testing plugin. @vitest/coverage-istanbul peers on
@@ -214,8 +224,15 @@ adapting:
   `COVERAGE_ENFORCE=1`. Keep that shape.
 - Add `@cloudflare/vitest-plugin/types` to the project's `tsconfig.json`
   `compilerOptions.types` array, alongside `@cloudflare/workers-types` —
-  this provides the ambient `cloudflare:test` module types that the
-  `env` / `SELF` imports in test files resolve against.
+  this provides the ambient Workers test module types. Test files import
+  `env` and `exports` from `cloudflare:workers` (`exports.default.fetch()`
+  replaces the deprecated `SELF.fetch()`); never import the deprecated `env`
+  or `SELF` from the plugin's test module. `exports.default` only type-checks
+  once `npx wrangler types` has generated `worker-configuration.d.ts` (it
+  declares `mainModule`) and `tsconfig.json` includes that file.
+- If a passing run still exits 1 with "This socket has been closed."
+  unhandled errors, uncomment the `onUnhandledError` filter in the template's
+  `test` block (it ignores only that pg-cloudflare error and needs vitest ≥ 4).
 
 Mark `- [x] vitest-config`.
 
@@ -233,7 +250,10 @@ Write `test/globalSetup.ts` from `test/globalSetup.ts`, adapting:
 - Update the sentinel table name in the schema-check query if the project
   doesn't have a `users` table.
 - Update the schema file path if it's not at `src/db/schema.sql`.
-- Update the migrations directory path if it's not `src/db/migrations`.
+- Update the migrations directory path if it's not `src/db/migrations`. Setup
+  skills write migrations to `src/db/migrations/NNN_<name>.sql`; the template
+  applies them in prefix order and skips the step (via `existsSync`) while the
+  directory does not exist yet.
 
 Mark `- [x] global-test-setup`.
 
@@ -287,6 +307,22 @@ Mark `- [x] docker-compose`.
 
 ---
 
+## Step 7b — Foundation verify
+
+Gating checks for the foundation phase (they need no live credentials):
+
+1. `npx tsc --noEmit` — fix type errors before proceeding.
+2. `docker compose config -q` — the compose file parses (skip if Q1 was No).
+3. With the stack up (`docker compose up -d --wait postgres`), probe
+   Postgres with the same URL the tests use:
+   `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT 1'`.
+
+Failure policy: stop and report the full error. If Docker or `psql` is not
+available, record the check under `Not run:` with the command and reason in
+the summary; do not mark it passed. Mark `- [x] foundation-verify`.
+
+---
+
 ## Step 8 — ESLint
 
 Write `eslint.config.mjs` at the project root from `config/eslint.config.mjs`,
@@ -307,38 +343,9 @@ Mark `- [x] eslint`.
 
 ## Step 9 — Prettier and pre-commit hooks
 
-**`.prettierrc`** (create if missing):
-
-```json
-{
-  "semi": true,
-  "singleQuote": true,
-  "trailingComma": "es5",
-  "printWidth": 100
-}
-```
-
-ADAPT: if the project already has a Prettier config, leave it unchanged.
-
-**Initialize husky:**
-
-```bash
-npx husky init
-```
-
-Write `.husky/pre-commit`:
-
-```sh
-npx lint-staged
-```
-
-**Add `lint-staged` config to `package.json`:**
-
-```json
-"lint-staged": {
-  "*.{ts,tsx,js,json,md}": "prettier --write"
-}
-```
+Create `.prettierrc`, run `npx husky init`, write `.husky/pre-commit`, and add
+the `lint-staged` config, all as given in `references/tooling-config.md`
+(Step 9). If the project already has a Prettier config, leave it unchanged.
 
 Mark `- [x] prettier-and-husky`.
 
@@ -346,24 +353,8 @@ Mark `- [x] prettier-and-husky`.
 
 ## Step 10 — package.json scripts
 
-Merge these scripts into `package.json` (do not replace existing scripts):
-
-```json
-"scripts": {
-  "lint":           "eslint src/ test/",
-  "test":           "npm run lint && vitest run",
-  "test:coverage":  "vitest run --coverage",
-  "test:watch":     "vitest",
-  "format":         "prettier --write .",
-  "format:check":   "prettier --check ."
-}
-```
-
-ADAPT:
-- Add `ui/src/` to the `lint` script if there is a React frontend.
-- Update `src/` to match the actual Worker source directory.
-- If the project already has a `test` script, check whether it should be
-  replaced or extended.
+Merge the `scripts` block in `references/tooling-config.md` (Step 10) into
+`package.json`, keeping existing scripts, and apply its ADAPT notes.
 
 Mark `- [x] package-json-scripts`.
 
@@ -371,7 +362,12 @@ Mark `- [x] package-json-scripts`.
 
 ## Step 11 — GitHub Actions CI workflow
 
-Write `.github/workflows/ci.yml` from `github/ci.yml`, adapting:
+Write `.github/workflows/ci.yml` from `github/ci.yml`. This skill owns that
+file, including the `i18n-audit` job; other setup skills write their own
+workflow files (compliance-setup writes `sbom.yml`) and never edit `ci.yml`.
+If a `ci.yml` already exists, merge the jobs into it. Keep the `Install npm 12`
+step in every job that runs `npm ci` (npm 11 crashes on this dependency tree).
+Adapt:
 
 - Update all `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` values
   (appear in multiple places) to match step 1 Q9.
@@ -392,25 +388,9 @@ Mark `- [x] github-actions-ci`.
 ## Step 12 — First test file (bootstrap)
 
 To avoid the CI workflow failing immediately with "no test files found",
-write a minimal first integration test at `test/health.test.ts`:
-
-```typescript
-import { describe, it, expect, beforeEach } from 'vitest';
-import { SELF } from 'cloudflare:test';
-import { truncateAll } from './helpers/db';
-import { BASE_URL } from './helpers/db';
-
-describe('GET /health', () => {
-  beforeEach(async () => {
-    await truncateAll();
-  });
-
-  it('returns 200', async () => {
-    const res = await SELF.fetch(`${BASE_URL}/health`);
-    expect(res.status).toBe(200);
-  });
-});
-```
+write the minimal first integration test from `test/health.test.ts` to
+`test/health.test.ts` in the project. It imports `exports` from
+`cloudflare:workers` and calls `exports.default.fetch()`.
 
 ADAPT: update the route if `/health` is named differently. If the project
 has no health endpoint, write a simple test that verifies the Worker starts
@@ -427,43 +407,33 @@ full error output. Do not continue to the next check or attempt a commit.
 The user must resolve the issue and re-run (Step 0 will resume from the last
 completed step).**
 
+Gating checks (no live credentials needed):
+
 0. Run `npx tsc --noEmit` — fix any type errors before proceeding.
 1. `npm run lint` — confirm no ESLint errors.
 2. `npm run format:check` — confirm no Prettier violations.
-3. `npm run test` — confirm vitest finds the test file, runs it, and passes.
+3. `npx vitest run test/health.test.ts` (plus any other test files this run
+   wrote) — confirm vitest finds the file, runs it, and passes. `npm run test`
+   runs lint first and then the whole suite.
 4. `npm run test:coverage` — confirm the coverage report generates. Coverage
    below the 90% target is reported (list files needing tests), not a
    failure: thresholds are off unless `COVERAGE_ENFORCE=1`.
-5. Offer to commit the changes. Push only with explicit user approval — confirm
-   the CI workflow triggers and passes after push.
+5. Offer to commit the changes.
+
+Mark `- [x] verify`.
+
+## Manual checks after secrets are set
+
+- Push only with explicit user approval, then confirm the CI workflow
+  triggers and passes (repo variables such as `COVERAGE_ENFORCE` live in
+  GitHub settings).
 
 ---
 
 ## Summary output
 
-```
-## testing-setup complete
-
-Test runner:   Vitest + @cloudflare/vitest-plugin
-Coverage:      Istanbul, backend (src/**) only; 90% target, CI-enforced when
-               repo variable COVERAGE_ENFORCE=1 (off by default, so CI is green
-               on first push)
-Linter:        ESLint with typescript-eslint + react-hooks
-Formatter:     Prettier, enforced via husky pre-commit
-CI jobs:       test (coverage) <, i18n-audit> <, python-tests>
-Local services: docker-compose.yml (postgres <, stripe-mock>)
-
-Test helpers:
-  test/helpers/db.ts — BASE_URL, query(), truncateAll() (table-discovering), createUser()
-  (auth/payments fixtures: fixtures_auth.ts / fixtures_payments.ts, copied by those skills)
-  test/globalSetup.ts — Docker probe, schema apply, migrations (fail loudly, ON_ERROR_STOP)
-
-Next steps:
-  - Run: docker compose up -d --wait postgres <stripe-mock>
-  - Run: npm test
-  - When the suite is ready: set repo variable COVERAGE_ENFORCE=1 to turn the CI coverage gate on
-  - Write integration tests alongside each route file (TDD: red → green → refactor)
-```
+Print the template in `references/completion-output.md`, filling the
+`Checks run:` and `Not run:` lines from the verify steps that ran.
 
 ---
 
