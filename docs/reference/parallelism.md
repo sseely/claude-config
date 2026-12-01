@@ -26,3 +26,15 @@ Verified 2026-10-09 against `code.claude.com/docs/en/env-vars.md`.
   Code sessions and, while Remote Control is connected, sessions on other
   machines. Those are independent sessions governed by the
   separate-worktrees rule, not orchestration targets.
+
+## Cost and depth detail
+
+- Token multiples (Anthropic, "How we built our multi-agent research
+  system", fetched 2026-11-30): "agents typically use about 4× more tokens
+  than chat interactions, and multi-agent systems use about 15× more
+  tokens than chats."
+- Spawn depth: cap `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` when the third
+  level cannot be enumerated in advance, or when an autonomous run or token
+  budget needs predictability, and lower
+  `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` together with it. The default
+  rose from 1 to 3 (see the table above).
