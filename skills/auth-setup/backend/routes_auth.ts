@@ -91,7 +91,7 @@ async function upsertUser(
   const email = profile.email.trim().toLowerCase();
   const name = (profile.name ?? profile.email.split('@')[0]).trim();
   const idField = PROVIDER_ID_FIELD[profile.provider];
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     const { rows: byProvider } = await db.query<User>(
       `SELECT ${USER_COLS} FROM users WHERE ${idField} = $1`,
@@ -290,7 +290,7 @@ async function handleOAuthCallback(
   } catch (err) {
     requestLogger(logger, request).error('oauth callback failed', {
       provider,
-      err: err instanceof Error ? err.message : String(err),
+      error: err instanceof Error ? err.message : String(err),
     });
     return clearFlowCookies(new Response('Authentication failed', { status: 502 }));
   }
