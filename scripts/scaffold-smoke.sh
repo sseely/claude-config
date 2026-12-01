@@ -191,22 +191,50 @@ cat > "$PROJECT_DIR/src/db/client.ts" <<'PROTOEOF'
 // (WebSocket to a Neon proxy), it reaches a plain local Postgres directly,
 // so no wsproxy shim is needed for local dev or tests. One Pool per request
 // scope; callers pass `env` so the binding is never read globally.
-import { Pool } from "pg";
+// Contract (project-bootstrap Step 1): createDbClient(env) is synchronous,
+// and transaction(fn) runs fn on one pinned connection.
+import { Pool, type PoolClient } from "pg";
 
 export interface DbClient {
   query<T = Record<string, unknown>>(
     sql: string,
     params?: unknown[],
   ): Promise<{ rows: T[]; rowCount: number }>;
+  transaction<T>(fn: (tx: DbClient) => Promise<T>): Promise<T>;
   end(): Promise<void>;
+}
+
+function pinned(client: PoolClient): DbClient {
+  return {
+    async query<T>(sql: string, params: unknown[] = []) {
+      const res = await client.query(sql, params);
+      return { rows: res.rows as T[], rowCount: res.rowCount ?? 0 };
+    },
+    transaction: () => Promise.reject(new Error("nested transaction")),
+    end: async () => undefined,
+  };
 }
 
 export function createDbClient(env: { DATABASE_URL: string }): DbClient {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
   return {
-    async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+    async query<T>(sql: string, params: unknown[] = []) {
       const res = await pool.query(sql, params);
       return { rows: res.rows as T[], rowCount: res.rowCount ?? 0 };
+    },
+    async transaction<T>(fn: (tx: DbClient) => Promise<T>): Promise<T> {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const out = await fn(pinned(client));
+        await client.query("COMMIT");
+        return out;
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
     },
     end: () => pool.end(),
   };
