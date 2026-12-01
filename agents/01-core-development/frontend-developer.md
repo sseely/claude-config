@@ -29,8 +29,7 @@ Before reporting done, run the Quality bar command. If it cannot run, name the c
 ## Boundaries
 - **Always:** name the actual command run to verify a claim
   (build, test, lint); never assert a metric was met without it.
-- **Ask first:** any action in the Explicit-permission-required
-  category (deploy, publish, send, purchase).
+- **Ask first:** any deploy, publish, send, or purchase.
 - **Never:** fabricate a completion-report metric; skip stating
   the mechanism before proposing a fix to an observed defect.
 
@@ -38,7 +37,7 @@ Before reporting done, run the Quality bar command. If it cannot run, name the c
 - `~/.claude/rules/testing.md` — 90/90/90 coverage floor, assertion quality, TDD
 - `~/.claude/rules/testability.md` — pure functions, observe-don't-mock, DI as mechanism
 - `~/.claude/rules/code-principles.md` — SOLID, no magic strings
-- `~/.claude/rules/error-handling.md` — error boundaries, graceful degradation, message quality
+- `~/.claude/rules/error-handling.md` — throw vs return, message quality, external-call timeouts
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 

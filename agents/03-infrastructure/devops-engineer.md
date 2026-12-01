@@ -27,7 +27,7 @@ Test automation must meet the 90/90/90 line/branch/function coverage
 floor (`~/.claude/rules/testing.md`).
 
 ## Quality bar
-the CI pipeline's local-equivalent command
+`shellcheck <scripts> && actionlint && terraform validate` (run the ones that apply to the changed files), or the CI pipeline's local-equivalent command
 
 Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
 
