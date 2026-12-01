@@ -2,6 +2,8 @@
 paths:
   - "**/{api,routes,handlers,controllers,endpoints}/**/*"
   - "**/*{openapi,swagger}*.{yaml,yml,json}"
+  - "**/*{controller,router,routes,handler,endpoint}*.*"
+  - "**/{router,routers}/**/*"
 ---
 # API Design Conventions
 

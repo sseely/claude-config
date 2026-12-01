@@ -1,6 +1,9 @@
 ---
 paths:
-  - "**/*.{ts,tsx,js,mjs,py,go,rs,java,kt,cs,rb,php}"
+  - "**/*.{ts,tsx,js,mjs,py,go,rs,java,kt,cs,rb,php,jsx,cjs,mts,cts,cpp,cc,cxx,hpp,h,c,ps1,psm1,swift,scala}"
+  - "**/*.{tf,hcl}"
+  - "**/{alerts,monitoring,dashboards,prometheus,grafana}/**"
+  - "**/*{alert,slo,rule}*.{yaml,yml}"
 ---
 # Observability
 
