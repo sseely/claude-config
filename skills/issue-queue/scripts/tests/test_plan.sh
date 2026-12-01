@@ -83,7 +83,20 @@ setup() {
   : >"$EXECLOG"
   write_scripts
   stub_script claude "$READY"
+  gate_routes
 }
+GATE_LOGIN=queue-bot
+GATE_EDIT_TIME=2026-11-30T11:00:00Z
+GATE_EARLY_EDIT_TIME=2026-11-30T09:00:00Z
+# gate_routes [json]: the gh login and the gate's GraphQL answer (default:
+# queue:ready applied by GATE_LOGIN, body never edited). Routed calls never
+# consume the gh script.
+gate_routes() {
+  stub_route gh 'api user*' "$GATE_LOGIN"
+  stub_route gh 'api graphql*' "${1:-$(fixture_gate_json "$GATE_LOGIN")}"
+}
+# gh calls other than the gate's (gh api user / gh api graphql)
+gh_queue_calls() { stub_calls gh | grep -v '^api '; }
 # hook <name> <body...>: write an executable fake hook
 hook() {
   local name="$1"; shift
@@ -158,7 +171,7 @@ check 'plan limit' '[[ $RC == 5 && "$(claude_calls)" == 1 ]]'
 stub_reset claude; stub_script claude 'PLAN-MISSION: waiting #108'
 go '#108'
 check 'waiting exits 10' '[[ $RC == 10 ]]'
-stub_reset claude gh; stub_script claude "$READY"; stub_script gh 108
+stub_reset claude gh; stub_script claude "$READY"; stub_script gh 108; gate_routes
 go next
 check 'planned brief, no execute' '[[ $RC == 10 && "$(claude_calls)" == 0 ]]'
 go Bad_Source
@@ -167,58 +180,101 @@ go next --nope
 check 'bad flag' '[[ $RC == 64 ]]'
 
 # --- parking ---
-stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked #120 needs a ruling'
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked #120 needs a ruling'; gate_routes
 hook pick-issue 'n=$(cat "$IQ_LOG_DIR/pick.n" 2>/dev/null || echo 0); echo $((n+1)) >"$IQ_LOG_DIR/pick.n"; echo "$IQ_PASS" >>"$IQ_LOG_DIR/pick.pass"; if [[ $n == 0 ]]; then echo "#120"; else echo done; fi'
 go next
 check 'parked issue, queue moves on' '[[ $RC == 0 && "$(claude_calls)" == 1 ]]'
 check 'parked issue relabelled' 'stub_calls gh | grep -qx "issue edit 120 --remove-label queue:ready --add-label needs-ruling"'
 check 'pick-issue sees a 1-based pass number' '[[ "$(tr "\n" " " <"$ROOT/logs/pick.pass")" == "1 2 " ]]'
 rm "$IQ_CUSTOM_DIR/scripts/pick-issue"
-stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked #108 needs a ruling'
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked #108 needs a ruling'; gate_routes
 go '#108'
 check 'parking the named issue stops' '[[ $RC == 2 && "$(claude_calls)" == 1 ]]'
 check 'parking the named issue exits 2 and relabels' 'stub_calls gh | grep -q "issue edit 108 --remove-label queue:ready --add-label needs-ruling"'
 
 # --- D10: brief path from the ready line, no planned re-query ---
-stub_reset claude gh; stub_script claude "$READY"; stub_script gh ''
+stub_reset claude gh; stub_script claude "$READY"; stub_script gh ''; gate_routes
 go '#108' --execute
 check 'ready line gives the brief' '[[ $RC == 0 && "$(cat "$EXECLOG")" == "EXEC issue=108 brief=plans/x/README.md" ]]'
-check 'lagging planned list is not re-queried' '[[ "$(stub_count gh)" == 1 ]]'
-: >"$EXECLOG"; stub_reset claude gh; stub_script claude "$READY"; stub_script gh ''
+check 'lagging planned list is not re-queried' '[[ "$(gh_queue_calls | grep -c .)" == 1 ]]'
+: >"$EXECLOG"; stub_reset claude gh; stub_script claude "$READY"; stub_script gh ''; gate_routes
 hook pick-issue 'n=$(cat "$IQ_LOG_DIR/pick2.n" 2>/dev/null || echo 0); echo $((n+1)) >"$IQ_LOG_DIR/pick2.n"; if [[ $n == 0 ]]; then echo "#108"; else echo done; fi'
 stub_script gh '' 108 108 ''
 go next --execute
-check 'picked #N + ready: waits until queue:planned lists #N, then runs it' '[[ $RC == 0 && "$(head -n 1 "$EXECLOG")" == "EXEC issue=108 brief=plans/x/README.md" && "$(stub_calls gh | head -n 2 | grep -c "issue list --label queue:planned")" == 2 ]]'
-: >"$EXECLOG"; rm -f "$ROOT/logs/pick2.n"; stub_reset claude gh; stub_script claude "$READY"; stub_script gh '' 107
+check 'picked #N + ready: waits until queue:planned lists #N, then runs it' '[[ $RC == 0 && "$(head -n 1 "$EXECLOG")" == "EXEC issue=108 brief=plans/x/README.md" && "$(gh_queue_calls | head -n 2 | grep -c "issue list --label queue:planned")" == 2 ]]'
+: >"$EXECLOG"; rm -f "$ROOT/logs/pick2.n"; stub_reset claude gh; stub_script claude "$READY"; stub_script gh '' 107; gate_routes
 go next --execute
-check 'picked #N + ready: a listing that never shows #N blocks (label lag)' '[[ $RC == 2 && "$OUT" == *"did not list #108 within 2s (label lag)"* && "$(stub_count gh)" == 4 && ! -s "$EXECLOG" ]]'
+check 'picked #N + ready: a listing that never shows #N blocks (label lag)' '[[ $RC == 2 && "$OUT" == *"did not list #108 within 2s (label lag)"* && "$(gh_queue_calls | grep -c .)" == 4 && ! -s "$EXECLOG" ]]'
 rm "$IQ_CUSTOM_DIR/scripts/pick-issue"
-: >"$EXECLOG"; stub_reset claude gh; stub_script claude "$READY" 'PLAN-MISSION: done'; stub_script gh '' 108 ''
+: >"$EXECLOG"; stub_reset claude gh; stub_script claude "$READY" 'PLAN-MISSION: done'; stub_script gh '' 108 ''; gate_routes
 go next --execute
 check 'planner pick: planned listed once to name the issue' '[[ "$(head -n 1 "$EXECLOG")" == "EXEC issue=108 brief=plans/x/README.md" ]]'
-stub_reset claude gh; stub_script claude "$READY"; stub_script gh ''
+stub_reset claude gh; stub_script claude "$READY"; stub_script gh ''; gate_routes
 go next --execute
 check 'planner pick with an empty listing blocks' '[[ $RC == 2 && "$OUT" == *"no planned issue found"* && "$OUT" == *"(label lag)"* ]]'
-stub_reset claude gh; stub_script claude 'PLAN-MISSION: ready somewhere/else.md'
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: ready somewhere/else.md'; gate_routes
 go '#108' --execute
 check 'ready without a plans/ path is no outcome' '[[ $RC == 3 ]]'
-: >"$EXECLOG"; stub_reset claude gh; stub_script claude 'PLAN-MISSION: ready plans/../README.md'
+: >"$EXECLOG"; stub_reset claude gh; stub_script claude 'PLAN-MISSION: ready plans/../README.md'; gate_routes
 go '#108' --execute
 check 'a ready path whose brief dir is .. is no outcome' '[[ $RC == 3 && ! -s "$EXECLOG" ]]'
 
 # --- planner text is never trusted as an argument ---
-stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked --repo evil/x needs a ruling'
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked --repo evil/x needs a ruling'; gate_routes
 go next
 check 'a parked line without #N is no outcome and relabels nothing' '[[ $RC == 3 && "$(stub_count gh)" -le 1 ]] && ! stub_calls gh | grep -q "issue edit"'
-stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked #120 needs a ruling'; stub_script gh '' '@exit 1'
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: parked #120 needs a ruling'; stub_script gh '' '@exit 1'; gate_routes
 go next
 check 'a failed park relabel blocks and says to relabel by hand' '[[ $RC == 2 && "$OUT" == *"relabel it by hand"* ]]'
-stub_reset claude gh; stub_script claude 'PLAN-MISSION: frobnicate #3'
+stub_reset claude gh; stub_script claude 'PLAN-MISSION: frobnicate #3'; gate_routes
 go '#108'
 check 'an unrecognised outcome is named' '[[ $RC == 3 && "$OUT" == *"unrecognised planner outcome: frobnicate #3"* ]]'
-stub_reset claude gh; stub_script gh 'not-a-number'
+stub_reset claude gh; stub_script gh 'not-a-number'; gate_routes
 go '#108'
 check 'a non-numeric planned answer fails before any session' '[[ $RC != 0 && "$(claude_calls)" == 0 ]]'
+
+# --- driver gate (D6, T14): newest queue:ready by the gh account, no later
+# body edit by anyone else; every other state refuses and parks ---
+GATE_EDITED='queue: body edited after queue:ready'
+GATE_NOT_BY="queue: queue:ready not applied by $GATE_LOGIN"
+GATE_PARK_READY='issue edit 108 --remove-label queue:ready --add-label needs-ruling'
+gate_case() { stub_reset claude gh; stub_script claude "$READY"; gate_routes "$1"; }
+gate_case "$(fixture_gate_json "$GATE_LOGIN")"
+go '#108'
+check 'gate (a): labelled by the gh account, never edited: planning proceeds' '[[ $RC == 0 && "$(claude_calls)" == 1 ]] && ! stub_calls gh | grep -q "issue edit"'
+check 'gate (a): the label events and last edit come from gh api graphql' 'stub_calls gh | grep -q "^api graphql .*number=108 .*lastEditedAt editor{login}.*LabeledEvent"'
+gate_case "$(fixture_gate_json "$GATE_LOGIN" "$GATE_EARLY_EDIT_TIME" mallory)"
+go '#108'
+check 'gate (a): an edit before the label by another login: planning proceeds' '[[ $RC == 0 && "$(claude_calls)" == 1 ]]'
+gate_case "$(fixture_gate_json "$GATE_LOGIN" "$GATE_EDIT_TIME" mallory)"
+go '#108'
+check 'gate (b): edited after the label by another login: no planner session, exit 2' '[[ $RC == 2 && "$(claude_calls)" == 0 ]]'
+check 'gate (b): parked to needs-ruling' 'stub_calls gh | grep -qx "$GATE_PARK_READY"'
+check 'gate (b): the comment starts with the contract text' 'stub_calls gh | grep -q "^issue comment 108 --body $GATE_EDITED"'
+check 'gate (b): one refusal line names the issue and the reason, also in the note' '[[ "$OUT" == *"refused #108: $GATE_EDITED"* && "$OUT" == *"NOTE=refused #108: $GATE_EDITED"* ]]'
+gate_case "$(fixture_gate_json "$GATE_LOGIN" "$GATE_EDIT_TIME" "$GATE_LOGIN")"
+go '#108'
+check 'gate (b2): edited after the label by the gh account itself: planning proceeds' '[[ $RC == 0 && "$(claude_calls)" == 1 ]] && ! stub_calls gh | grep -q "issue edit"'
+gate_case "$(fixture_gate_json mallory)"
+go '#108'
+check 'gate (c): label applied by another login: refused, parked, contract comment' '[[ $RC == 2 && "$(claude_calls)" == 0 ]] && stub_calls gh | grep -qx "$GATE_PARK_READY" && stub_calls gh | grep -q "^issue comment 108 --body $GATE_NOT_BY"'
+gate_case '{"data":{"repository":{"issue":{"lastEditedAt":null,"editor":null,"timelineItems":{"nodes":[]}}}}}'
+go '#108'
+check 'gate (c): no queue:ready label event at all: refused' '[[ $RC == 2 && "$(claude_calls)" == 0 ]] && stub_calls gh | grep -q "^issue comment 108 --body $GATE_NOT_BY"'
+stub_reset claude gh; stub_script claude "$READY"; stub_route gh 'api user*' "$GATE_LOGIN"; stub_script gh '' '@exit 1' ''
+go '#108'
+check 'gate (d): gh api graphql failing refuses (fail closed): no planner session' '[[ $RC == 2 && "$(claude_calls)" == 0 ]]'
+check 'gate (d): the gh failure has its own log line' '[[ "$OUT" == *"refused #108: could not verify the gate: gh api graphql failed or timed out"* ]]'
+check 'gate (d): parked with the contract comment' 'stub_calls gh | grep -qx "$GATE_PARK_READY" && stub_calls gh | grep -q "^issue comment 108 --body $GATE_NOT_BY"'
+gate_case "$(fixture_gate_json "$GATE_LOGIN" 2026-11-30T11:00:00.5Z mallory)"
+go '#108'
+check 'gate (d): an unparseable timestamp refuses with its own log line' '[[ $RC == 2 && "$(claude_calls)" == 0 && "$OUT" == *"refused #108: could not verify the gate: unreadable answer"* ]]'
+: >"$EXECLOG"; stub_reset claude gh; stub_script claude "$READY" 'PLAN-MISSION: done'; stub_script gh '' 108 ''
+gate_routes "$(fixture_gate_json "$GATE_LOGIN" "$GATE_EDIT_TIME" mallory)"
+go next --execute
+check 'gate (e): source next: the planned issue fails the check and never executes' '[[ $RC == 0 && ! -s "$EXECLOG" && "$(claude_calls)" == 2 ]]'
+check 'gate (e): parked queue:planned -> needs-ruling with the contract comment' 'stub_calls gh | grep -qx "issue edit 108 --remove-label queue:planned --add-label needs-ruling" && stub_calls gh | grep -q "^issue comment 108 --body $GATE_EDITED"'
+check 'gate (e): the run moves on as for a parked issue' '[[ "$OUT" == *"refused #108: $GATE_EDITED"* && "$OUT" == *"outcome: done"* ]]'
 
 # --- brief_of: the planner's own comments only; gh failure is distinct ---
 cat >"$ROOT/brief.sh" <<'B'

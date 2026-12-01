@@ -12,6 +12,11 @@
 #       $ROOT/repo-queue for worktree. QUEUE = $REPO (inplace) or that path
 #       (worktree; not created, the driver creates it).
 #   fixture_cleanup   remove ROOT, restore PATH, unset the exported variables.
+#   fixture_gate_json <label-actor> [<edited-at> <editor>]
+#       one-line `gh api graphql` answer for plan.sh's verify_issue_body: an
+#       older queue:ready LabeledEvent by FIXTURE_OTHER_LOGIN, then the newest
+#       one by <label-actor> at FIXTURE_LABEL_TIME; the body's last edit is
+#       <edited-at> by <editor>, or none when omitted.
 # Shapes (decisions.md "Contract: config.sh"):
 #   P  branch feature/parity-queue, cutoff 2, no links/policy/settings,
 #      untracked ERE ^\.agent-notes/[^/]+\.md$
@@ -29,6 +34,21 @@ FIXTURE_QUEUE_NAME=repo-queue
 FIXTURE_SETTINGS=.claude/queue-settings.json
 FIXTURE_POLICY=.claude/queue-policy.md
 FIXTURE_RULINGS=.claude/queue-rulings.md
+FIXTURE_LABEL_TIME=2026-11-30T10:00:00Z
+FIXTURE_OLD_LABEL_TIME=2026-11-29T10:00:00Z
+FIXTURE_OTHER_LOGIN=someone-else
+
+fixture_gate_json() {
+  jq -nc --arg actor "$1" --arg at "${2:-}" --arg editor "${3:-}" \
+    --arg t "$FIXTURE_LABEL_TIME" --arg old "$FIXTURE_OLD_LABEL_TIME" \
+    --arg other "$FIXTURE_OTHER_LOGIN" '
+    def ev($when; $name; $who): {createdAt: $when, label: {name: $name}, actor: {login: $who}};
+    {data: {repository: {issue: {
+      lastEditedAt: (if $at == "" then null else $at end),
+      editor: (if $editor == "" then null else {login: $editor} end),
+      timelineItems: {nodes: [ev($old; "queue:ready"; $other), ev($old; "bug"; $actor),
+        ev($t; "queue:ready"; $actor)]}}}}}'
+}
 
 fixture_repo() {
   local placement="$1" shape="${2:-}"
