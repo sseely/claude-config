@@ -103,7 +103,7 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 | `skills/i18n-setup/SKILL.md` | i18n-setup | unset | broad (8+) | 8 |
 | `skills/issue-queue/SKILL.md` | issue-queue | unset | none | 0 |
 | `skills/payments-setup/SKILL.md` | payments-setup | unset | broad (8+) | 8 |
-| `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 10 |
+| `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 9 |
 | `skills/powerpoint-addin-setup/SKILL.md` | powerpoint-addin-setup | unset | broad (8+) | 8 |
 | `skills/project-bootstrap/SKILL.md` | project-bootstrap | unset | broad (8+) | 8 |
 | `skills/review-pr/SKILL.md` | review-pr | unset | none | 0 |
