@@ -5,7 +5,7 @@
 /** Stripe API version — must track the `apiVersion` of the installed `stripe`
  *  package (ApiVersion in node_modules/stripe/cjs/apiVersion.js); a mismatch
  *  is a type error on Stripe.StripeConfig. */
-export const STRIPE_API_VERSION = '2026-09-30.endive' as const;
+export const STRIPE_API_VERSION = '2026-11-18.endive' as const;
 
 /** Per-request timeout for Stripe API calls (ms); the SDK default is 80 s. */
 export const STRIPE_TIMEOUT_MS = 10_000;

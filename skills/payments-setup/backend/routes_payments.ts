@@ -10,7 +10,7 @@ import { Env, User } from '../types';
 import {
   STRIPE_API_VERSION, STRIPE_TIMEOUT_MS, STRIPE_MAX_NETWORK_RETRIES, IDEMPOTENCY_WINDOW_MS,
 } from '../constants';
-import { createLogger, requestLogger, type Logger } from '../logger';
+import { createLogger, requestLogger, idForLog, type Logger } from '../logger';
 
 const logger = createLogger('payments');
 
@@ -168,7 +168,7 @@ interface CreditGrant { sessionId: string; userId: string; pack: PackKey }
  *  redelivery (and completed + async_payment_succeeded for one session) a no-op. */
 async function grantCredits(env: Env, grant: CreditGrant): Promise<void> {
   const packInfo = PACKS[grant.pack];
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     await db.query(
       `INSERT INTO session_packs
@@ -213,7 +213,8 @@ async function handleCheckoutEvent(
   const pack = session.metadata?.pack as PackKey;
   const userId = session.metadata?.user_id;
   const fields = {
-    event_type: eventType, stripe_session_id: session.id, user_id: userId, pack,
+    event_type: eventType, stripe_session_id: session.id,
+    user_id: userId ? idForLog(userId) : undefined, pack,
     payment_status: session.payment_status,
   };
   if (eventType === ASYNC_PAYMENT_FAILED) {
