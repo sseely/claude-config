@@ -1,16 +1,15 @@
 # Architecture — ADR format, compatibility taxonomy, migration patterns
 
 Lookup material for `rules/architecture.md`. The judgment content (blast
-radius, reversibility, evolutionary architecture, when to escalate)
-lives in that rule file and is always resident; this is the reference
-detail it points to.
+radius, reversibility, when to escalate) lives in that rule file and is
+always resident; this is the reference detail it points to.
 
 ## ADR format
 
 Write an ADR when a decision:
 - Affects multiple services or teams
 - Changes a data model or API contract
-- Introduces a new dependency or technology
+- Adds a new runtime service/framework dependency
 - Is expensive or painful to reverse
 - Contradicts an existing pattern in the codebase
 
@@ -32,6 +31,19 @@ What becomes easier? What becomes harder? What new risks are introduced?
 
 Keep ADRs short — 1 page maximum. The goal is to record the reasoning,
 not to write a design doc.
+
+## Evolutionary architecture
+
+- **Encapsulate variation** — put the thing most likely to change behind
+  an interface. Don't expose implementation details across module
+  boundaries.
+- **Limit coupling** — measure coupling by the number of callers that
+  must change when a component changes. High coupling is a liability.
+- **Prefer composition over inheritance** — inheritance creates tight
+  coupling to parent behavior. Composition is reversible.
+- **Conway's Law is real** — if two teams own a component jointly, it
+  will develop a seam between their ownership boundaries. Design for
+  that seam explicitly.
 
 ## Backwards compatibility
 

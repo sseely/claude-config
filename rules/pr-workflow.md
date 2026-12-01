@@ -35,8 +35,8 @@ you're editing for a different reason:
   fixed regardless of line count — open a dedicated fix PR if it exceeds 3 lines.
 - For **dead code** in a file you are modifying: remove it in the same commit; first grep for references — "looks unused" is not the same as "is unused"
 - Log violations **in other files** to `.agent-notes/` for a dedicated cleanup PR
-- Never accumulate unrelated fixes into a feature or bug-fix PR — it muddies
-  blame history and makes rollback harder
+- Never accumulate unrelated fixes into a feature or bug-fix PR beyond the
+  1-3-line same-file allowance — it muddies blame history, hinders rollback
 
 ## Commit discipline (per task)
 
