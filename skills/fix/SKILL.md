@@ -66,7 +66,8 @@ run agents in parallel with non-overlapping write-sets.
 
 | Extension | Agent |
 |-----------|-------|
-| `.ts` `.tsx` `.js` | `typescript-pro` |
+| `.ts` `.tsx` | `typescript-pro` |
+| `.js` `.mjs` `.cjs` | `javascript-pro` |
 | `.py` | `python-pro` |
 | `.go` | `golang-pro` |
 | `.rs` | `rust-engineer` |
