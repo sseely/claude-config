@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { STORAGE_KEYS } from '../constants/storage';
+import { safeGet, safeSet } from '../contexts/safeStorage';
 import { ROUTES } from '../constants/routes';
 
 const CANNY_FEEDBACK_URL = import.meta.env['VITE_CANNY_FEEDBACK_URL'] as string | undefined;
@@ -20,14 +21,14 @@ const CANNY_FEEDBACK_URL = import.meta.env['VITE_CANNY_FEEDBACK_URL'] as string 
 export function Layout() {
   const { t } = useTranslation('auth');
   const [collapsed, setCollapsed] = useState(() =>
-    localStorage.getItem(STORAGE_KEYS.SIDEBAR_COLLAPSED) === 'true'
+    safeGet(STORAGE_KEYS.SIDEBAR_COLLAPSED) === 'true'
   );
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleToggle = useCallback(() => {
     setCollapsed((prev) => {
       const next = !prev;
-      localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, String(next));
+      safeSet(STORAGE_KEYS.SIDEBAR_COLLAPSED, String(next));
       return next;
     });
   }, []);

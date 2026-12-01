@@ -3,8 +3,8 @@
 Progress file: `.brand-knowvah-progress.md` (protocol:
 `~/.claude/skills/_shared/progress-protocol.md`). Step 0 (resume check) and the
 project-type question (Q0) are in `SKILL.md`; this file covers the React/Vite
-path, Steps 1–16. On resume, skip Steps 1–2 and jump to the first unchecked
-step.
+path, Steps 1–16. On resume, skip Step 1 (inputs); jump to the first
+unchecked id.
 
 ---
 
@@ -38,12 +38,14 @@ working directory before doing any further work:
 
 ```
 # Brand-Knowvah Progress
-repo_root: <output of git rev-parse --show-toplevel>
+repo_root: <git rev-parse --show-toplevel, else pwd>
 started: <ISO 8601 timestamp>
 collected_inputs: true
 
 ## Inputs
-<record each collected input as a key: value line>
+project_type: react
+<record each collected input as a key: value line, plus the package
+versions picked in Step 2>
 
 ## Steps
 - [ ] install-dependencies
@@ -67,18 +69,27 @@ collected_inputs: true
 
 ## Step 2 — Install dependencies
 
-Check `ui/package.json`. Install any missing packages:
+Check `ui/package.json`. Install any missing packages. Pick each `<V>` with
+`npm view <pkg> version`, install it exact, and record the version in the
+progress file `## Inputs`. The values below were current on 2026-11-30; a
+fresh `npm view` wins over them. `tailwindcss` and `@tailwindcss/vite` share
+one version.
 
 ```bash
 # Required
-npm install react-router-dom @heroicons/react
+npm install --save-exact react-router-dom@7.18.7 @heroicons/react@2.2.0
 
 # Tailwind CSS v4 (skip if already installed; Step 14 wires the Vite plugin)
-npm install tailwindcss @tailwindcss/vite
+npm install --save-exact tailwindcss@4.3.5 @tailwindcss/vite@4.3.5
 
 # Only if not already present
-npm install react-i18next i18next   # if i18n-setup was run
-npm install posthog-js@1.438.7      # if analytics-setup was run
+npm install --save-exact i18next@27.2.10 react-i18next@18.0.3   # if i18n-setup was run
+npm install --save-exact posthog-js@1.456.2                     # if analytics-setup was run
+
+# Dev: ThemeContext test (Step 7). Skip any already present, e.g. vitest
+# from testing-setup. Reuse that project's vitest version if it has one.
+npm install --save-dev --save-exact vitest@5.1.2 jsdom@31.0.1 \
+  @testing-library/react@16.3.3 @testing-library/dom@10.4.2
 ```
 
 Mark `- [x] install-dependencies`.
@@ -87,8 +98,8 @@ Mark `- [x] install-dependencies`.
 
 ## Step 3 — Copy and adapt `index.css`
 
-Copy `ui/index.css` from `ui/index.css` (the template). No changes needed —
-the full Warm Studio token set is self-contained.
+Copy this skill's template `ui/index.css` to the project's `ui/src/index.css`.
+No changes needed — the full Warm Studio token set is self-contained.
 
 If `ui/src/index.css` already exists, **replace it entirely**.
 
@@ -146,7 +157,11 @@ Mark `- [x] write-routes-ts`.
 
 ## Step 7 — Write `src/contexts/ThemeContext.tsx`
 
-Copy from `ui/ThemeContext.tsx`.
+Copy `ui/ThemeContext.tsx`, plus `ui/safeStorage.ts` to
+`src/contexts/safeStorage.ts` (`safeGet`/`safeSet`: `localStorage` access that
+never throws, so private browsing or disabled storage falls back to the OS
+theme instead of crashing the provider) and `ui/ThemeContext.test.tsx` to
+`src/contexts/ThemeContext.test.tsx`.
 
 - If **auth-setup was run**: no changes — `useAuth()` is already in scope.
 - If **auth-setup was NOT run**: replace the `useAuth()` call and the
@@ -156,7 +171,8 @@ Copy from `ui/ThemeContext.tsx`.
   // Remove: const effectiveThemeMode = ...
   const effectiveThemeMode = themeMode; // always honour stored preference
   ```
-  Also remove the `import { useAuth } from './AuthContext';` line.
+  Also remove the `import { useAuth } from './AuthContext';` line, and the
+  `vi.mock('./AuthContext', ...)` block in the test.
 
 Mark `- [x] write-theme-context`.
 
@@ -172,7 +188,8 @@ Mark `- [x] write-topbar`.
 
 ## Step 9 — Write `src/components/Layout.tsx`
 
-Copy from `ui/Layout.tsx`. Adapt:
+Copy from `ui/Layout.tsx` (it imports `safeGet`/`safeSet` from
+`../contexts/safeStorage`, written in Step 7). Adapt:
 
 - If **compliance-setup was NOT run**: remove `CANNY_FEEDBACK_URL` and the
   conditional feedback link in the footer, **and the three policy `<Link>`s**
@@ -330,17 +347,25 @@ Mark `- [x] add-i18n-keys`.
 
 ## Step 16 — Verify
 
-**Failure policy: if `npx tsc --noEmit` fails, stop immediately and report the
-full error output. Do not continue. The user must resolve type errors and
+**Failure policy: if a gating check fails, stop immediately and report the
+full error output. Do not continue. The user must resolve the failure and
 re-run (Step 0 will resume from this step).**
 
+Gating checks:
+
 0. Run `npx tsc --noEmit` — fix any type errors before proceeding.
-1. Run `npm run dev` — the app should load with the warm cream background and
+1. Run `npx vitest run src/contexts/ThemeContext.test.tsx` — the provider must
+   render with the default theme when `localStorage` throws.
+
+Visual checks (the user runs them; they do not gate `verify`, and list them
+under `Not run:` in the summary):
+
+2. Run `npm run dev` — the app should load with the warm cream background and
    dark charcoal sidebar.
-2. Toggle OS dark mode — theme should switch immediately.
-3. Collapse/expand the sidebar — state should persist across page refresh.
-4. Resize to mobile — sidebar should be hidden, hamburger button visible.
-5. Click the hamburger — drawer should slide in with overlay.
+3. Toggle OS dark mode — theme should switch immediately.
+4. Collapse/expand the sidebar — state should persist across page refresh.
+5. Resize to mobile — sidebar should be hidden, hamburger button visible.
+6. Click the hamburger — drawer should slide in with overlay.
 
 Mark `- [x] verify`.
 
@@ -355,7 +380,7 @@ Mark `- [x] verify`.
 
 **Key failure modes:**
 - CSS token file missing from the build output → app renders unstyled (no cream/charcoal theme); detected by visual diffing or unstyled-page reports; mitigation: verify `index.css` is included in the Vite build, add a build-time asset check
-- `ThemeContext` `localStorage` read throws (private browsing, storage disabled) → provider crashes on mount; detected by a client error-rate spike on mount; mitigation: wrap storage access in try/catch, fall back to system preference
+- `ThemeContext` `localStorage` read throws (private browsing, storage disabled) → provider crashes on mount; detected by a client error-rate spike on mount; mitigation: `ThemeContext.tsx` and `Layout.tsx` already read and write through `safeGet`/`safeSet` (`safeStorage.ts`, try/catch), falling back to the OS preference; covered by `ThemeContext.test.tsx`
 - Sidebar collapse state desyncs across open tabs → confusing UX, not a hard failure; detected via user reports; mitigation: known gap — add a `storage` event listener if cross-tab sync becomes a requirement
 
 **Rollback classification:** Reversible — brand-knowvah only writes CSS tokens, context, and component files scoped to this project; no data migration; revert via git.
@@ -366,7 +391,7 @@ Mark `- [x] verify`.
 ## Summary output
 
 ```
-## knowvah-brand complete
+## brand-knowvah complete (React app)
 
 App: <subtitle> at <subdomain>.knowvah.com
 
@@ -376,6 +401,8 @@ Files written:
   ui/src/constants/storage.ts
   ui/src/constants/routes.ts             — <N> routes
   ui/src/contexts/ThemeContext.tsx       — OS-aware, auth-gated custom prefs
+  ui/src/contexts/safeStorage.ts         — non-throwing localStorage helpers
+  ui/src/contexts/ThemeContext.test.tsx  — throwing-localStorage test
   ui/src/components/TopBar.tsx           — mobile-only hamburger header
   ui/src/components/Layout.tsx           — sidebar + main + footer shell
   ui/src/components/Sidebar.tsx          — collapsible, <N> nav items
@@ -387,6 +414,9 @@ Credits badge: <yes/no>
 Admin section: <yes/no>
 Compliance (Termly + Canny): <yes/no>
 Analytics (PostHog): <yes/no>
+
+Checks run: npx tsc --noEmit, npx vitest run src/contexts/ThemeContext.test.tsx
+Not run: visual checks 2-6 of Step 16 (need a browser session)
 
 Remaining manual steps:
   - Set VITE_CANNY_APP_ID in your hosting env (if compliance-setup was run)

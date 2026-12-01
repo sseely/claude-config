@@ -2,8 +2,10 @@
 
 Progress file: `.brand-knowvah-progress.md` (protocol:
 `~/.claude/skills/_shared/progress-protocol.md`). After Q0 in `SKILL.md`, write
-the progress file (same shape as the React path: repo_root, started, `## Inputs`,
-`## Steps`) with this checklist before doing any further work:
+the progress file (same shape as the React path: repo_root, started, `## Inputs`
+including `project_type: docs`, `## Steps`) with this checklist before doing
+any further work. On resume, skip Step D0 (inputs); jump to the first
+unchecked id.
 
 ```
 ## Steps
@@ -165,7 +167,15 @@ what catch a silent fallback to Inter or the default indigo.
 2. In the dist: the favicon link, the OG tags, `knowvah_logo.svg` present,
    `jetbrains-mono-*.woff2` under `assets/`, and **no**
    `fonts.googleapis` reference anywhere.
-3. Serve the dist (`pnpm docs:preview`) and run this from inside the repo
+3. Install Playwright (not assumed present). Pick `<V>` with
+   `npm view @playwright/test version`, record it in the progress file
+   `## Inputs`, then run
+   `pnpm add --save-dev --save-exact @playwright/test@<V>` and
+   `pnpm exec playwright install chromium` (checked 2026-11-30: 1.65.1). Skip
+   whichever is already satisfied (`pnpm exec playwright --version`). Report
+   the new devDependency in the summary.
+
+   Serve the dist (`pnpm docs:preview`) and run this from inside the repo
    (so Playwright resolves), which asserts the values rather than eyeballing
    them:
    ```javascript
@@ -193,10 +203,24 @@ what catch a silent fallback to Inter or the default indigo.
    that order; `fontLoaded` and `logo` true in all four. Repeat the logo
    check on one translated locale if the site has any.
 4. Run the repo's lint, typecheck, and test gates.
-5. Open a PR. Its CI run is the only proof of D2; a 403 there means the
-   package-settings step in D2 is not done.
 
-Mark `- [x] d6-verify`.
+Mark `- [x] d6-verify` when checks 1-4 pass. D2's CI auth cannot be proven
+locally: list it under `Not run:` in the summary and hand the user the
+command below.
+
+## Manual checks after secrets are set
+
+D2 is proven only by a CI run after the user has changed the package settings
+and pushed the branch. Do not open a PR to get it.
+
+```bash
+gh run list --branch "$(git branch --show-current)" --limit 1 --json databaseId,status,conclusion
+gh run view <databaseId> --log-failed | grep -n 403
+```
+
+`conclusion: success`, or a failure with no 403 in the theme tarball install,
+means D2 is done. A 403 there means the package-settings step in D2 is not
+done.
 
 ---
 
@@ -212,7 +236,7 @@ Mark `- [x] d6-verify`.
 ## Summary output
 
 ```
-## knowvah-brand complete (docs site)
+## brand-knowvah complete (docs site)
 
 Site: <title> at <subdomain>.knowvah.com, source <site dir>
 
@@ -229,12 +253,15 @@ Files written:
   <site>/.vitepress/theme/custom.css     — mono on headings, nav, sidebar, hero
   <site>/.vitepress/config.ts            — favicon, theme-color, OG tags, nav logo
 
-Verified: build, head tags, self-hosted font, logo in every locale,
-brand colours in light / dark / prefers-contrast: more.
+Checks run: build, head tags, self-hosted font, logo in every locale,
+brand colours in light / dark / prefers-contrast: more (Playwright <V>).
+Not run: D2 CI auth (needs the package-settings change and a CI run; see
+Manual checks after secrets are set).
 
 Remaining manual steps:
   - Package settings: disable "Inherit access from repository" and grant
     this repo Read under Manage Actions access (if not already done)
+  - Run the D2 CI check above once the settings change is in
   - Merge; the docs workflow deploys
 ```
 

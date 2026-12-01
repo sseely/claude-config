@@ -5,12 +5,14 @@
 //   data-contrast   = "standard" | "high-contrast"
 //
 // Anonymous users always follow OS hints (themeMode forced to 'system').
-// Authenticated users can override and the preference is persisted to localStorage.
+// Authenticated users can override and the preference is persisted to localStorage
+// through safeStorage, so unavailable storage falls back to the OS defaults.
 //
 // ADAPT: update the useAuth import path if AuthContext lives elsewhere.
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { STORAGE_KEYS } from '../constants/storage';
+import { safeGet, safeSet } from './safeStorage';
 import { useAuth } from './AuthContext';
 
 export type ThemeMode = 'system' | 'custom';
@@ -40,19 +42,19 @@ function getSystemContrastMode(): ContrastMode {
 }
 
 function getInitialThemeMode(): ThemeMode {
-  const stored = localStorage.getItem(STORAGE_KEYS.COLOR_MODE);
+  const stored = safeGet(STORAGE_KEYS.COLOR_MODE);
   if (!stored || stored === 'system') return 'system';
   return 'custom';
 }
 
 function getInitialCustomColorMode(): ResolvedColorMode {
-  const stored = localStorage.getItem(STORAGE_KEYS.COLOR_MODE);
+  const stored = safeGet(STORAGE_KEYS.COLOR_MODE);
   if (stored === 'light' || stored === 'dark') return stored;
   return getSystemColorMode();
 }
 
 function getInitialCustomContrastMode(): ContrastMode {
-  const stored = localStorage.getItem(STORAGE_KEYS.CONTRAST_MODE);
+  const stored = safeGet(STORAGE_KEYS.CONTRAST_MODE);
   if (stored === 'standard' || stored === 'high-contrast') return stored;
   return 'standard';
 }
@@ -101,22 +103,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (mode === 'custom') {
       setCustomColorModeState(systemColorMode);
       setCustomContrastModeState(systemContrastMode);
-      localStorage.setItem(STORAGE_KEYS.COLOR_MODE, systemColorMode);
-      localStorage.setItem(STORAGE_KEYS.CONTRAST_MODE, systemContrastMode);
+      safeSet(STORAGE_KEYS.COLOR_MODE, systemColorMode);
+      safeSet(STORAGE_KEYS.CONTRAST_MODE, systemContrastMode);
     } else {
-      localStorage.setItem(STORAGE_KEYS.COLOR_MODE, 'system');
-      localStorage.setItem(STORAGE_KEYS.CONTRAST_MODE, 'system');
+      safeSet(STORAGE_KEYS.COLOR_MODE, 'system');
+      safeSet(STORAGE_KEYS.CONTRAST_MODE, 'system');
     }
   }, [systemColorMode, systemContrastMode]);
 
   const setCustomColorMode = useCallback((mode: ResolvedColorMode) => {
     setCustomColorModeState(mode);
-    localStorage.setItem(STORAGE_KEYS.COLOR_MODE, mode);
+    safeSet(STORAGE_KEYS.COLOR_MODE, mode);
   }, []);
 
   const setCustomContrastMode = useCallback((mode: ContrastMode) => {
     setCustomContrastModeState(mode);
-    localStorage.setItem(STORAGE_KEYS.CONTRAST_MODE, mode);
+    safeSet(STORAGE_KEYS.CONTRAST_MODE, mode);
   }, []);
 
   return (
