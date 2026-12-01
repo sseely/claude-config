@@ -274,6 +274,7 @@ check 'exec prompt carries EXEC_PROMPT_EXTRA' '[[ "$PROMPT" == *"WRITE-BOUNDARY-
 check 'exec prompt names brief, branch and base' '[[ "$PROMPT" == *"mission brief at $BRIEF_PATH, on branch feature/parity-queue"* && "$PROMPT" == *"on top of abc1234 (git reset --soft abc1234,"* ]]'
 check 'exec prompt asks for an unsigned commit' '[[ "$PROMPT" == *"git -c commit.gpgsign=false commit"* ]]'
 check 'exec prompt footer rule' '[[ "$PROMPT" == *"Refs: #$ISSUE"*"no '"'"'Closes'"'"'"* ]]'
+check 'exec prompt asks to finish all unblocked work (P3-105)' '[[ "$PROMPT" == *"Finishing work: finish every unblocked task"*"list each blocked task"*"never end a turn while unblocked work remains"* ]]'
 check 'exec prompt ends with the outcome line rule' '[[ "$PROMPT" == *"exactly one line: '"'"'${EXEC_OUTCOME_PREFIX}done'"'"'"* ]]'
 RULING_ISSUE_LABELS=needs-ruling EXEC_PROMPT_EXTRA=''
 PROMPT="$(exec_prompt "$BRIEF_PATH" abc1234 "$ISSUE")"

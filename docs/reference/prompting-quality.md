@@ -29,9 +29,8 @@ Lookup material for `rules/prompting-quality.md`. Confidence tags follow
 ## Constraint budget — MOSAIC
 
 - arxiv:2601.18554 (MOSAIC) studies compliance versus number of hard
-  constraints. The 1-6 / 7-15 / >15 tiers are interpolated from its
-  findings, not stated verbatim in the abstract: **LOW-MEDIUM**
-  traceability.
+  constraints. The 1-6 / 7-15 / >15 bands are qualitative, from the
+  paper: **LOW-MEDIUM** traceability.
 - Caveat: the bands are qualitative and come from models up to Claude 3.7.
   Treat 6 as a conservative working limit, not a measured threshold on
   current models.

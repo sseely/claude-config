@@ -1,122 +1,330 @@
-# Self-Improve Phase 1 — Agent A (Claude Code ecosystem) — 2026-10-08
+# Self-Improve Phase 1 — Agent A (Claude Code ecosystem) — 2026-11-30
 
-Scope: changelog 2.1.270 -> 2.1.295 (read via GitHub raw CHANGELOG.md; docs changelog page is 1.04M chars and only the top 100k, 2.1.287-2.1.295, returned through WebFetch), hooks, settings, memory, sub-agents, mcp, skills, whats-new, agent-teams, agent-view, routines, worktrees, overview, tutorials, anthropic.com/blog, haiku/opus 5.5 posts. Deviation honored: research-urls.md NOT touched. Items already in code-review-tasks.md were not re-derived (greps for haiku-5, AGENTS, onFailure, doctor returned no hits in that file, so all below are new).
+Scope: changelog delta 2.1.296 (Oct 9) -> 2.1.333 (Nov 30), from the raw
+CHANGELOG.md (curl). Added/Removed/Deprecated/Updated/Reverted lines read in
+full (244 lines); Changed/Improved lines keyword-filtered (hooks, skills,
+subagents, memory, effort, compaction, MCP, permissions; mod/gateway/VS
+Code/Desktop/self-hosted lines dropped); Fixed lines skipped. Doc pages
+fetched with curl and grepped by topic, not read end to end. Blog: 3 posts
+read fully (Fable/Mythos 5.2, Sonnet 5.5, Agent Skills donation). Haiku 5.5
+and Opus 5.5 posts were covered on 2026-10-08 and not re-read.
+
+Prior-run findings now resolved in config (not re-reported): Haiku 5.5 alias
+in model-routing.md, `onFailure: "block"` on guard-bash, StopFailure wired,
+`permissions.defaultMode: auto`, `fallbackModel`, `syncClaudeAiSkills/Plugins:
+false`, agent-team wording in CLAUDE.md, `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`
+in parallelism.md, `/doctor prompt-audit` + `/skill-doctor` in Phase 2.
+
+Grep scope for "config grep" below: `~/.claude` excluding .agent-notes,
+projects, agents-archive, plugins, caches, logs, history, research-urls.md,
+code-review-tasks.md.
 
 ## New Features Unused
 
-- **Warning** — Hook `onFailure: "block"` for command/http hooks (2.1.295): a hook that fails to start, times out, or exits unexpectedly blocks the action instead of failing open. Evidence: changelog 2.1.295; `grep onFailure ~/.claude` (excl. notes) = 0 hits. `settings.json` safety hooks `guard-bash.py` (PreToolUse Bash) and `check-complexity.py` (PostToolUse) currently fail open on crash/timeout. Rec: add `"onFailure": "block"` to the `guard-bash.py` PreToolUse entry (and `templates/autonomous-settings.json` copy); leave advisory hooks (nudge-search-tool, notifications) fail-open. Confidence HIGH.
-- **Warning** — `/doctor prompt-audit` (2.1.283, also `/checkup prompt-audit`; `/claude-api prompt-audit` bundled subcommand): audits CLAUDE.md, skills, agents, commands for prompting patterns written for older models. Evidence: changelog 2.1.283, skills doc; grep `prompt-audit` = 0 hits. Directly overlaps self-improve Phase 2 audit and `rules/prompting-quality.md` (intensity-escalation, Opus compensation text). Rec: run `/doctor prompt-audit` once, feed output into Phase 2; consider adding it as a Phase 2 step. Confidence HIGH.
-- **Suggestion** — `/skill-doctor` (2.1.252+): per-skill context cost and usage. Evidence: skills doc; grep = 0. Config has ~28 skills plus synced claude.ai skills and a user-stated "performance per token" audit goal (MEMORY.md feedback_self_improve_critical_pass). Rec: run it, use cost/usage to drive keep/trim/delete verdicts for skills. Confidence HIGH.
-- **Suggestion** — Subagent `omitClaudeMd: true` (2.1.271): skips user/project/local CLAUDE.md for a subagent (managed policy still loads). Evidence: sub-agents doc; grep `omitClaudeMd` = 0. 130 agents get ~25 rule files + CLAUDE.md injected per spawn even though `parallelism.md` says subagents "start blank" and are told to read rules themselves. Rec: add `omitClaudeMd: true` to read-only mechanical agents (Haiku scorers, `search-specialist`, `data-researcher`) and measure token delta via `/cost`. Confidence MEDIUM (needs measurement; some agents may rely on injected rules).
-- **Suggestion** — `AGENTS.md` fallback (2.1.277): in a project with no CLAUDE.md, reads AGENTS.md. Evidence: memory doc; only hit is research-urls.md. Rec: no action for this repo; useful note for `project-bootstrap` skill (do not duplicate content between CLAUDE.md and AGENTS.md). Confidence HIGH, low value.
-- **Suggestion** — Agent tool `effort` parameter (2.1.292) and agent/skill `effort:` frontmatter (xhigh/max accepted). Evidence: `grep -rn '^effort:' agents/` finds only 3 files (`01-core-development/{backend,fullstack,frontend}-developer.md`, `effort: high`); `model-routing.md` documents effort for sessions only. Rec: add one line to `model-routing.md` that orchestrators can pass `effort` per Agent call and that Haiku 5.5 now accepts effort (see Model Routing). Confidence HIGH.
-- **Suggestion** — `isolation: worktree` frontmatter is still unused (`grep '^isolation:' agents/` = 0), same as 2026-09-02 finding; worktree docs now add `worktree.baseRef`, `.worktreeinclude`, and `/batch` outside git. `parallelism.md` file-ownership rules could be hard-enforced for write-heavy language agents. Rec: add `isolation: worktree` to refactoring-specialist, legacy-modernizer, test-automator. Confidence MEDIUM (merge-back overhead).
-- **Suggestion** — `maxTurns` on subagents (grep only hits skills/fix/SKILL.md, no agent frontmatter), `background: true`, `subagentStatusLine` + new `agentType` payload field (2.1.293). Rec: add `maxTurns` to scoring/research agents to cap runaway cost. Confidence MEDIUM.
-- **Note** — `maxEffortLevel` setting (week 37) caps effort on every provider; `modelPicker` setting limits `/model` list; `fallbackModel` (up to 3) is only in `templates/autonomous-settings.json`, not interactive `settings.json`. Evidence: greps above. Rec: consider `fallbackModel` in user settings, since Fable/Opus safety reroutes are documented in model-routing.md. Confidence MEDIUM.
-- **Note** — `disableBundledSkills` / `skillOverrides` (`on|name-only|user-invocable-only|off`) unused; with ~80 skills listed in the session context (many synced), `skillOverrides: name-only` for rarely used synced skills cuts listing cost. Description+when_to_use truncated at 1,536 chars. Confidence MEDIUM.
-- **Note** — Bundled `/verify` skill: 2.1.286 says commit guidance runs a user/project skill named `verify` before commits (except docs-only/tests-only). `ls skills | grep verify` = none; only mentions in CLAUDE.md/post-compact-context are unrelated wording. Rec: if a `verify` skill is wanted, create `skills/verify` (runs quality-gate.sh); otherwise nothing. Confidence MEDIUM.
-- **Note** — `syncClaudeAiSkills: false` / `syncClaudeAiPlugins: false` (2.1.275): claude.ai skills (anthropic-skills:*, ~15 in this session's listing, plus `skills/synced/`) are loaded into every terminal session. Not set. Rec: set false if those synced skills are not wanted; reduces skill-listing tokens. Confidence MEDIUM.
-- **Note** — Removed in 2.1.277: TaskOutput tool, `taskOutputMaxChars`, `TASK_MAX_OUTPUT_LENGTH`. grep = 0 hits in config; no stale references. Confidence HIGH (no action).
-- **Note** — Renamed 2.1.288: `claude project purge` -> `claude purge`. grep = 0. No action.
+- **Warning** — User skill `code-review` shadows the bundled `/code-review`.
+  Evidence: skills doc "Same name in ... a bundled skill -> Your skill, unless
+  Claude Code reserves the name"; the session skill listing shows only the
+  user description. The bundled skill gained in this window: REVIEW.md support
+  (2.1.333), whole-branch review against the default branch with no target
+  (2.1.329), bugs + CLAUDE.md violations only with Important/Pre-existing/Nit
+  marks and a suggested fix per finding (2.1.328), effort-first guidance
+  (2.1.311); `/simplify` now owns cleanups (2.1.328). Sonnet 5.5 launch post:
+  at Max effort Sonnet ran the code-review skill more often, splitting reviews
+  across subagents, which caused timeouts and out-of-scope edits in two eval
+  cases. Config grep: `skills/code-review/SKILL.md` (12-dimension parallel
+  review) is called by `skills/review-pr` and `skills/issue-queue` (`claude
+  -p` runs `/code-review`). Recommendation: decide deliberately. Either rename
+  the custom skill (e.g. `deep-review`) and update review-pr/issue-queue
+  callers so the bundled `/code-review` and `/simplify` are reachable, or keep
+  the shadow and record why in the skill. Benchmark one PR both ways for cost
+  and findings first. Confidence: HIGH on the shadowing, MEDIUM on which is
+  better.
+- **Suggestion** — `CLAUDE_CODE_SUBAGENT_EFFORT` (2.1.316) and the subagent
+  effort precedence (2.1.317). Evidence: sub-agents doc "When a subagent has
+  no effort field or parameter": `CLAUDE_CODE_EFFORT_LEVEL` > spawning
+  subagent's / skill's turn effort > `CLAUDE_CODE_SUBAGENT_EFFORT` > session
+  level, and the session level does not apply to subagents on another model
+  (they use that model's saved level or its default). settings.json sets
+  `effortLevel: high` + `modelSettings.claude-opus-5-5.effortLevel: high`, so
+  the 34 `model: sonnet` agents run at Sonnet's default (medium) unless they
+  set `effort:` (only 5 agents do). Config grep `CLAUDE_CODE_SUBAGENT_EFFORT`
+  = 0. Recommendation: add the precedence chain and the env var to the Effort
+  note in `rules/model-routing.md` (one line); choose either
+  `CLAUDE_CODE_SUBAGENT_EFFORT` or `modelSettings.claude-sonnet-5-5` to make
+  the subagent default explicit. Confidence HIGH.
+- **Suggestion** — `permissions.blockWritesOutsideWorkingDirectories`
+  (2.1.314): Write/Edit/NotebookEdit refuse paths outside working dirs in every
+  mode, including bypass; scope "Any file", so a project can turn it on.
+  Config grep = 0. Fits the autonomous template (`hooks/autonomous-toggle.sh`
+  copies `templates/autonomous-settings.json` into the project's
+  `.claude/settings.json`) and the sandbox skill. Caveat from the docs: it
+  also removes EnterWorktree/ExitWorktree. Recommendation: add to the
+  autonomous template only. Confidence HIGH on the feature, MEDIUM on fit.
+- **Note** — `permissions.denyInsteadOfPrompting` (2.1.319) is User/managed/
+  `--settings` scope only ("A repository can't set it for you"), so the
+  autonomous template (copied to project settings) cannot use it. The
+  issue-queue driver already passes `--permission-prompts none`
+  (`skills/issue-queue/scripts/lib/session.sh:186`), the per-run equivalent.
+  Recommendation: none, unless an unattended path that does not pass that flag
+  appears; then pass a `--settings` file. Confidence HIGH.
+- **Note** — Code Mode (2.1.323, experimental, opt-in via
+  `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`; ignored in project settings). Claude
+  writes JavaScript that calls tools through a `REPL` tool. Hook implications
+  from the code-mode doc: a PreToolUse hook that errors no longer refuses the
+  call unless `onFailure: "block"` (guard-bash has it); UserPromptSubmit hooks
+  no longer see script output (2.1.328); Bash-guard hooks should check each
+  part of a compound command; subagents with a `tools:` list need `REPL`
+  added. Config grep = 0. Recommendation: do not enable yet; if piloted, test
+  guard-bash.py and check-complexity.py under it first. Confidence HIGH.
+- **Note** — Subagent frontmatter `autoCompactWindow` (2.1.296; lowers the
+  window since 2.1.312, never raises it). Config grep = 0. Useful only for
+  long-running agents; no action now. Confidence HIGH.
+- **Note** — Bundled `/run` and `/verify` skills exist (skills doc; this
+  session's skill list includes `run`). Config has no `verify` skill. Prior
+  note stands: no action unless verify-before-commit is wanted. Confidence
+  HIGH.
 
 ## Hook Opportunities
 
-- **Warning** — Hook-event coverage: docs list 33 events; `settings.json` wires 13 (ConfigChange, SessionStart, UserPromptSubmit, PostCompact, PreCompact, PreToolUse, PostToolUse, InstructionsLoaded, Stop, PermissionDenied, PostToolUseFailure, SubagentStop, PostModelSwitch). Unwired and relevant: `PreModelSwitch` (can block; fits the Fable->Opus reroute concern), `StopFailure` (matchers incl. `cloud_credential_error`, `error_type`; `hooks/notify-on-stop.sh` mentions it but settings.json does not wire it), `PostToolBatch`, `SubagentStart`, `TaskCreated`/`TaskCompleted`/`TeammateIdle` (exit 2 = quality gate), `CwdChanged`, `FileChanged`, `WorktreeCreate/Remove`, `UserPromptExpansion`, `MessageDisplay`. Rec: wire `StopFailure` to the existing notifier (cheap, closes a silent-failure gap per `logging.md` background-task rule) and `PreModelSwitch` as log-only. Confidence HIGH on gap, MEDIUM on value of the rest.
-- **Suggestion** — Hook types `http`, `mcp_tool`, and `prompt`/`agent` are all unused (grep `"type": "http"`, `mcp_tool` = 0; all 16 wired hooks are `command`). The 2.1.294 change makes Stop/SubagentStop `prompt` hooks less likely to end the turn early, which makes "carry on if build is broken"-style Stop prompt hooks viable for autonomous mode. Rec: pilot one `prompt` Stop hook in `templates/autonomous-settings.json` only (not interactive). Confidence MEDIUM.
-- **Suggestion** — Handler field `if` (permission-rule syntax, e.g. `"Bash(git *)"`, `"Edit(*.ts)"`) on PreToolUse/PostToolUse/PostToolUseFailure/PermissionRequest/PermissionDenied: `grep '"if"' settings.json` = 0. `guard-bash.py` spawns python for every Bash call; `check-complexity.py` and `check-frontmatter.py` spawn for every Write|Edit. Rec: add `"if": "Edit(**/*.md)"` etc. to `check-frontmatter.py` (agents/skills only) and narrow `check-complexity.py` to code globs, cutting per-edit process spawns. Best-effort only, so keep script-side guards. Confidence MEDIUM.
-- **Suggestion** — Output fields unused: `updatedToolOutput` (PostToolUse can replace a tool result; e.g. truncate/scrub), `permissionDecision: "defer"`, `terminalSequence`, `retry: true` on PermissionDenied, `sessionTitle`/`watchPaths`/`reloadSkills` on SessionStart. grep for `updatedToolOutput`, `terminalSequence` = 0. Rec: low priority; consider `updatedToolOutput` to redact secrets in tool results (security.md) as defense in depth. Confidence LOW-MEDIUM.
-- **Suggestion** — SessionStart now carries resume metrics (`seconds_since_last_response`, `context_tokens`, `prompt_cache_likely_expired`, `estimated_cache_write_usd`, v2.1.251). `hooks/session-start.sh` could warn when resuming a stale-cache big-context session (cost). Evidence: hooks doc; grep `prompt_cache_likely_expired` = 0. Rec: add a one-line stderr/`systemMessage` warning when `prompt_cache_likely_expired` and `context_tokens` > 150k (aligns with the 128k recall cliff cited in prompting-quality.md). Confidence MEDIUM.
-- **Note** — Security-relevant changes to verify: 2.1.292 escapes `<system-reminder>` tags in hook output before they reach Claude (our `session-start.sh`/`post-compact-context.md` injection must not rely on emitting such tags); 2.1.248 unparseable stdout on exit 0 is a non-blocking error; 2.1.214 schema-invalid JSON with exit 2 now blocks. Rec: spot-check `hooks/session-start.sh` and `log-hook-event.sh` stdout against these. Confidence MEDIUM.
-- **Note** — `PermissionRequest` agent-type hooks no longer run (2.1.280); we have none. `async`/`asyncRewake` field `asyncRewake` unused (`record-turn-start.sh` and `project-init.sh` use `async`).
+- **Suggestion** — New event `PreSkillShellCommand` (2.1.332): can refuse a
+  skill or command's inline `!` shell commands as it loads; supports `if`.
+  Earlier versions open a dialog at start if a settings file names it.
+  Config grep = 0; no user skill uses inline `!` injection (grep of
+  skills/*/SKILL.md), but plugin and MCP skills (now beta, 2.1.332) can.
+  Recommendation: low priority; if added, route it through guard-bash.py's
+  deny logic so skill-injected commands get the same guard as Bash calls.
+  Confidence MEDIUM.
+- **Note** — Hook semantics changed in this window. Config impact checked:
+  - 2.1.326: `"decision": "block"` holds in more cases. check-complexity.py:89
+    and check-frontmatter.py:84 emit it only on real violations, so no change.
+  - 2.1.300: PreToolUse/PermissionRequest `updatedInput` validated; unknown
+    keys dropped. No hook in config emits `updatedInput`.
+  - 2.1.319: PostToolUse hooks now run (10 s cap) on calls that finish after
+    an interrupt; check-complexity/frontmatter must tolerate that (they are
+    stateless per call).
+  - 2.1.323: a permission-check error after a PreToolUse "allow" now decides
+    as if no hook answered. guard-bash returns `ask`, not `allow`.
+  - 2.1.330: prompt hooks accept `haiku`/`sonnet` aliases in `model`.
+  - 2.1.331: PermissionDenied `retry: true` means "retry only if you asked".
+  - 2.1.314: hook `if` such as `Monitor(tail *)` matches Monitor commands.
+  Confidence HIGH.
+- **Note** — iTerm2 `it2 handle-agent-hook` runs synchronously on
+  PreToolUse, PostToolUse, PermissionRequest, Stop, SubagentStop,
+  UserPromptSubmit, SessionStart, SessionEnd, StopFailure and Notification,
+  which is two process spawns per tool call. 2.1.333 notes improved input
+  responsiveness "with many hooks configured", which points at this cost.
+  Recommendation: if it2 only reports status (no decision JSON), mark the
+  PreToolUse/PostToolUse entries `"async": true`; leave PermissionRequest
+  sync. Verify it2's output contract first. Confidence LOW (it2 behavior not
+  checked).
+- **Note** — `/status` now lists broken agent/skill/command files, ignored
+  permission settings and hook matchers that never match (2.1.327). Phase 2
+  runs `/doctor prompt-audit`, `/skill-doctor` and `/usage` but not `/status`
+  (phase2-audit-agents.md:17-18). Recommendation: add `claude -p "/status"` to
+  that Phase 2 step. Confidence MEDIUM (`/status` output under `-p` not
+  verified).
 
 ## Model Routing Improvements
 
-- **Critical** — Claude Haiku 5.5 (`claude-haiku-5-5`, 2.1.293, announced 2026-10-07) is now the default Haiku on the Anthropic API. `rules/model-routing.md:13` still says `haiku`=`claude-haiku-4-5-20251001` and lines 10-17 say Haiku has no `effort` (400) and 200k context; the post states Haiku 5.5 is the first Haiku with adjustable effort (Low/Med/High/Xhigh/Max), 1M context per changelog, $0.10/$0.50 per Mtok ($0.50/$2.50 over 100k prompts, ~75% cheaper than 4.5), uses slightly more tokens (new tokenizer), Terminal-Bench 4.0 39.2% vs Sonnet 5.5 70.6% (so still not for code writes, consistent with the existing anti-pattern row). Evidence: https://www.anthropic.com/claude-haiku-5-5, changelog 2.1.293; `grep haiku-5 ~/.claude` = 0 hits; `evals/run_evals.py` still pins haiku-4-5. Rec: update model-routing.md alias line, version gate (v2.1.293+), remove the "effort returns 400" and "200k" Haiku caveats (verify against model-config doc first; Agent B owns model-config), add Haiku 5.5 as the scoring/dedup row at ~1/20th Sonnet cost; re-point `evals/run_evals.py`. Confidence HIGH on facts; MEDIUM that `haiku` alias resolves to 5.5 in 2.1.292 vs 2.1.293+ (changelog says "default Haiku model on the Anthropic API" in 2.1.293).
-- **Warning** — Opus 5.5 (2026-09-22): default effort Medium (vs configured `effortLevel: high` in settings.json), thinking cannot be switched off, ~40% cheaper than Opus 5 ($4/$20, cache read $0.20), 30% faster, fewer tokens/steps, much less likely to take hard-to-reverse actions; Anthropic claims Opus 5.5 at default effort beats Opus 5 at max effort on Terminal-Bench 4.0 at ~1/5 cost. Evidence: https://www.anthropic.com/claude-opus-5-5. Also 2.1.280: saved pre-per-model effort levels no longer apply to new models. Rec: re-evaluate `effortLevel: "high"` (settings.json) vs `medium`/default for routine sessions; `model-routing.md` Opus-compensation block (do-not-over-engineer/do-not-spawn) was written for Opus 4.8 behavior, so test with `/doctor prompt-audit` before keeping as-is. Confidence MEDIUM.
-- **Suggestion** — Sonnet 5.5 (2.1.284): $2/$10, cache reads cut to $0.20/Mtok per changelog (Haiku post table says $0.10; sources disagree, UNKNOWN which is current). Rec: do not hardcode cache-read prices in rules. Confidence LOW on the price.
-- **Suggestion** — Auto mode now default for interactive sessions on every plan/provider when no mode is configured (2.1.284; `permissions.defaultMode` overrides). `settings.json` has `autoMode` block (soft_deny/environment) but NO `permissions.defaultMode` (grep `defaultMode` = 0), so sessions silently default to auto. Server-side classifier is the default on direct API (no classifier overhead charge, 2.1.278/2.1.282). Rec: set `permissions.defaultMode` explicitly to document intent. Confidence HIGH.
-- **Note** — 2.1.288: auto-mode classifier ignores an `ANTHROPIC_DEFAULT_SONNET_MODEL` pin naming Sonnet 5.5/Opus 5.5 and uses Sonnet 5; irrelevant unless pinned (not pinned: grep `modelOverrides` = 0).
-- **Note** — 1M context is default for Opus 4.7+/Fable on Bedrock/Vertex/Foundry/gateway with no `[1m]` suffix (2.1.287); model-routing.md's Ctx column is fine for the Anthropic API.
+- **Warning** — `fable` now resolves to Claude Fable 5.2 (`claude-fable-5-2`,
+  2.1.321, Nov 9). `rules/model-routing.md:12` still says
+  `fable`=`claude-fable-5-1` (v2.1.257+). model-config doc: "the `fable` alias
+  resolves to ... Fable 5.2 everywhere else" (not gateway); saved
+  `claude-fable-5-1` user picks migrate to `fable`. Launch post: $8/$40 per
+  Mtok, $0.20 cache reads, 1M context (changelog), default effort Medium in
+  Claude Code, about 55% fewer safety-classifier blocks than 5.1, fallback to
+  Opus 4.8 (cyber) / Opus 5 (bio), Opus 5.5 named the "daily driver" with
+  Fable for the most ambitious open-ended work. Same stale ID in
+  `skills/self-improve/references/phase1-research-agents.md:82` (Agent B
+  table). Recommendation: update the alias line to `claude-fable-5-2`
+  (v2.1.321+). Fable defaults to Medium, so the table's `high`/`xhigh` for
+  Fable needs `modelSettings.claude-fable-5-2.effortLevel` or `--effort` to
+  take effect. Confidence HIGH.
+- **Suggestion** — Sonnet 5.5 launch post facts not in config: default effort
+  Medium in Claude Code (High on the Platform); cache reads $0.10 (confirmed
+  by changelog 2.1.296, which resolves the prior run's UNKNOWN); "needs less
+  prescriptive prompting"; Max effort raised subagent fan-out and
+  out-of-scope edits. Recommendation: add an anti-pattern row to
+  model-routing.md: "Sonnet at `max` for scoped edits -> more subagent
+  fan-out and scope drift; use `high`/`xhigh`". Confidence MEDIUM (based on
+  one eval anecdote in the post).
+- **Note** — `ultrathink` runs the turn at xhigh on the 5.5 models and Fable
+  5.1 (2.1.311); `CLAUDE_CODE_DISABLE_ULTRATHINK` (2.1.316). The
+  extended-thinking rule talks about `effort:`/`/effort` only. Optional
+  one-line mention. Confidence HIGH.
+- **Note** — Opus 4.8 fast mode is removed today (2026-11-30, deprecated in
+  2.1.316). Config grep for Opus 4.8 / fast mode = 0. No action. Confidence
+  HIGH.
+- **Note** — 2.1.330: a skill's `model:` (other than `context: fork`) no
+  longer moves subagents, forks or compaction off the session model. 2.1.326:
+  plan-mode auto-compaction uses the answering model (Opus under `opusplan`),
+  so it costs more. One agent uses `opusplan`. Confidence HIGH.
 
 ## MCP Opportunities
 
-- **Suggestion** — `alwaysLoad: false` on an MCP server defers all its tools behind tool search (2.1.287); `ENABLE_TOOL_SEARCH: auto` is already set. Serena (about 20 tools) is registered user-scope; this is the lever to cut per-session tool-schema tokens for servers rarely used. Evidence: changelog 2.1.287, mcp doc; grep `alwaysLoad` = 0. Rec: check `claude mcp list`; set `alwaysLoad: false` for Serena in non-code sessions or for heavy servers (webstorm, forge). Confidence MEDIUM.
-- **Warning** — Protocol: local stdio servers negotiate 2026-07-28 by default (2.1.292), claude.ai connectors too (2.1.295); `MCP_PROTOCOL_NEGOTIATION=legacy` opts out. Tool names >128 chars are dropped with an error (2.1.292); tool-search descriptions cut at 16,384 chars (was 2,048). Rec: after upgrading to 2.1.292+, confirm Serena and `.mcp.json` servers (`forge`, `github`) still connect (`/mcp`); if one fails, use the legacy env var. Confidence MEDIUM.
-- **Note** — MCP name `widgets` reserved in cloud sessions (2.1.285); `anthropic-skills`/`claude-ai` server names list no skills (2.1.282). No conflict found in `.mcp.json`.
-- **Note** — Hook type `mcp_tool` lets a hook call an MCP tool directly; no current use case.
-- **Note** — `claude mcp login/logout` (week 26) and `headersHelper` exist; none needed.
+- **Suggestion** — Skills from MCP servers (beta, 2.1.332; shown as
+  `server:skill`; `Skill(mcp__<server>__*)` allow rules work only in user or
+  managed settings). MCP tasks (2.1.319): long MCP calls move to the
+  background automatically; `CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND` opts
+  out. Config grep = 0. No current server (serena, forge, github) is known to
+  ship skills. Recommendation: none now. Revisit if forge's MCP server
+  publishes skills, since it could replace parts of `skills/forge-app`.
+  Confidence MEDIUM.
+- **Note** — Breaking-ish MCP changes to verify with `/mcp` after upgrade:
+  the v1 MCP client is removed and `MCP_SDK_GENERATION=v1` is now a compat
+  mode for the v2 client (2.1.323); MCP allow rules and agent `tools:` lists
+  match only the exact server name (2.1.299), and a server whose name
+  contains `__` must be written `mcp__<whole name>__*`; `.mcp.json` approvals
+  match the exact name (2.1.323). Config: `mcp__serena__*` in settings and
+  `mcp__forge__*` tool names in forge-app-developer are exact, so no change.
+  Confidence HIGH.
+- **Note** — MCP tool description cap raised 2,048 -> 4,096 chars (2.1.296);
+  `claude mcp add-json <name> -` reads JSON from stdin so tokens stay off the
+  command line (2.1.327), which is relevant to the sandbox skill's secret
+  handling. Confidence HIGH.
 
 ## Memory System Insights
 
-- **Warning** — Auto-memory: 2.1.285 — Auto-memory can no longer be enabled from a background session or a session started by Claude Code's own tools; 2.1.284 — invisible characters and markup-imitating tags in `MEMORY.md` and recalled notes are neutralized. `autoMemoryEnabled: true` is set (settings.json). Auto memory loads first 200 lines or 25KB of MEMORY.md; ours is 2 lines (fine). `autoMemoryDirectory` setting exists (grep = 0). Rec: no change; note that `.agent-notes/` vs auto-memory split in `rules/memory.md` remains valid. Confidence HIGH.
-- **Suggestion** — Subagent `memory: user|project|local` frontmatter is used by only `code-reviewer.md` and `debugger.md` (`memory: user`). It auto-enables Read/Write/Edit, which undermines `disallowedTools: Write, Edit` on code-reviewer (conflict: frontmatter says read-only, `memory:` grants write to its memory dir). Evidence: sub-agents doc ("auto-enables Read, Write, and Edit"); `agents/04-quality-security/code-reviewer.md:5-7`. Rec: verify the intent; docs do not say whether disallowedTools wins. Confidence LOW (doc silent on precedence).
-- **Suggestion** — Large CLAUDE.md startup notice now counts instruction files together incl. @-imports (2.1.281). Global CLAUDE.md + 25 rules is far beyond 200 lines aggregate (prompting-quality.md already admits). `.claude/rules` with `paths:` frontmatter is the documented lever (pilot came back RED per prompting-quality.md; `rules/diagrams.md` and `prompting-quality.md` mention `paths:` in text only). Rec: re-run the RED pilot against 2.1.292 since 12+ releases changed rule loading and compaction behavior; compaction re-attaches only the latest skill invocation (5k tokens/skill, 25k total). Confidence LOW-MEDIUM.
-- **Note** — `claudeMdExcludes` unused (grep = 0); could exclude stray ancestor CLAUDE.md files. Low value.
-- **Note** — `/autocompact` window now saved per model (2.1.288); sessions behind custom `ANTHROPIC_BASE_URL` use 1M window (2.1.285).
+- **Suggestion** — Idle compaction (2.1.299, terminal): a conversation of
+  200K+ tokens left idle about 54 minutes is compacted before the 1-hour
+  prompt cache expires. Settings: `idleCompaction: false`,
+  `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`. This fires PreCompact/PostCompact
+  and the SessionStart `compact` matcher (re-injects
+  post-compact-context.md) without user action. Config grep = 0. The
+  default-on behavior suits the cost goals. Recommendation: no setting change;
+  add one line to `rules/memory.md` or post-compact-context.md saying idle
+  compaction is a normal source of compaction during long autonomous waits.
+  Confidence HIGH.
+- **Note** — Compaction changes: the skill list is re-sent after compaction
+  and `/reload-skills` sends only deltas (2.1.304); uploaded files, downloads
+  and saved tool results are no longer re-attached (2.1.333); tool names from
+  before compaction are kept in the summary (2.1.304). Skills that rely on a
+  saved tool-result file surviving compaction must re-read it.
+  Confidence HIGH.
+- **Note** — On-demand CLAUDE.md and path-scoped rules have had a size limit
+  since v2.1.309 (150,000 chars on 1M-context 5.x models). All config files
+  are far below it. No action. Confidence HIGH.
 
 ## Agent Design Patterns
 
-- **Warning** — Subagent results now arrive under a header marking them as subagent output (2.1.277) and subagent hand-back is a dedicated call reviewed by the auto-mode classifier (2.1.271); subagent run ends as soon as it reports back (2.1.285); `subagent preload max 32 skills` (2.1.295). Rec: `parallelism.md` "Resumption" section and agent prompt template can drop any instruction asking agents to avoid post-report turns. Confidence MEDIUM.
-- **Warning** — Fork mode is default-on in interactive sessions (week 33), agent teams remain experimental (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`, unset in config: grep = 0), yet CLAUDE.md says "`subagent_type: "agent-team"` is available". Teams: when enabled, any named subagent launches as a teammate; nested teams disallowed; teammate cache TTL 5m unless `subagentPromptCacheTtl: 1h` (which we set). Rec: correct CLAUDE.md wording to state agent-team requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` (not set), or set it deliberately. Confidence HIGH on the discrepancy.
-- **Suggestion** — Spawn depth default 3 (v2.1.219+) and `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (default 20) are documented in sub-agents doc; `parallelism.md` mentions depth but not the concurrency cap (grep `MAX_CONCURRENT` outside notes = 0). Rec: add the env var name to `parallelism.md` spawn-depth section; consider setting both in autonomous template. Confidence HIGH.
-- **Suggestion** — Permission-rule parameter matching `Agent(model:opus)` (week 25) can deny expensive models per spawn; `Agent(worker, researcher)` allowlist only works for `--agent` main threads (ignored in subagent definitions). Rec: `it-ops-orchestrator` (which has `Agent` in tools) cannot use the allowlist syntax; note in its body. Confidence MEDIUM.
-- **Suggestion** — `/code-review` changed: 2.1.274 leaner inline prompts for models without tuned settings instead of many review subagents; 2.1.288 `--max-findings`; 2.1.290 medium effort reports cleanup + CLAUDE.md-convention findings on Opus 5.5/Sonnet 5.5. Our `code-review` skill is a custom parallel-agent version; built-in is cheaper. Rec: compare cost of custom skill (~12 dimensions of parallel agents) vs built-in at next code review; evidence thin. Confidence LOW.
-- **Note** — Monitor tool now always has a deadline (max 30 min, 10 in -p) and notifications are re-armed (2.1.271); this session's Monitor tool description matches. Any hook/skill text assuming `persistent: true` is stale (grep `persistent` not done).
-- **Note** — Dynamic workflows (`Workflow` tool) pause on usage limit and resume (2.1.271); default size small on Pro; `disableWorkflows` unset. Consistent with CLAUDE.md "user-opt-in only".
+- **Suggestion** — Subagent lifecycle additions relevant to
+  `rules/parallelism.md` "Resume, do not re-spawn": `/tasks` has an "Earlier
+  in this session" row listing finished subagents, which can be reopened and
+  messaged even after a restart (2.1.319); SendMessage to a running
+  background agent arrives earlier (2.1.317); after compaction, Claude is
+  told to `SendMessage` a completed subagent whose output file is unreadable
+  (2.1.327); a subagent resumed by a sibling's message follows session
+  permissions (2.1.327); subagents with no model keep their start model on
+  resume, even after `/model` (2.1.327); after a safeguard stop, Claude
+  retries narrower or reports instead of doing the work itself (2.1.319,
+  2.1.323). Config: parallelism.md already says to resume via SendMessage.
+  Recommendation: no rule change needed; optional one-line pointer to
+  `/tasks` -> Earlier in this session. Confidence HIGH.
+- **Note** — `subagentStatusLine` setting removed (2.1.323). Config grep = 0;
+  nothing stale. A plugin's `agent` setting is deprecated (2.1.323); no
+  plugins authored here. Confidence HIGH.
+- **Note** — Worktree-isolated subagents now refuse git commands that can
+  rewrite shared branches, `git bisect run` and `git maintenance` (2.1.325,
+  2.1.326); ExitWorktree asks before removing a worktree that may hold
+  unsaved work and refuses while a background job runs in it (2.1.326-327).
+  The prior suggestion to add `isolation: worktree` to write-heavy agents
+  (still 0 agents) is safer now. Confidence MEDIUM.
+- **Note** — Agent Skills spec donated to the Agentic AI Foundation (Linux
+  Foundation), Oct 22. Spec home is agentskills.io; the roadmap lists
+  versioned releases and security guidance for skill authors. No SKILL.md
+  format change announced. Recommendation: watch for a versioned spec; the
+  frontmatter check in check-frontmatter.py may need to follow it.
+  Confidence HIGH on the facts, LOW on impact.
 
 ## Cost Optimization
 
-- **Warning** — Haiku 5.5 price cut (see Model Routing): re-route scoring/dedup/format-check roles (`model: haiku` in 2 agents + self-improve Haiku passes) to 5.5; verify with `/cost`. Confidence HIGH on price, MEDIUM on quality for scoring (no benchmark for dedup).
-- **Suggestion** — Prompt caching: `subagentPromptCacheTtl: "1h"` is set; agent frontmatter `experimental.cacheTtl: 5m|1h` (2.1.248+) allows per-agent override (grep `cacheTtl` in agents = 0). Rec: leave global 1h, set `experimental: {cacheTtl: 5m}` on one-shot agents (writes cost more at 1h). Confidence MEDIUM.
-- **Suggestion** — `CLAUDE_CODE_WEB_SEARCH_REFILLS_PER_HOUR` (2.1.290, default 100/h) and WebFetch 5-minute hang cutoff (week 37) matter for self-improve (84 discovery queries). Rec: none unless the run hits the budget; note in self-improve skill. Confidence LOW.
-- **Suggestion** — `/usage` breaks down limits by skill/subagent/plugin/MCP server (week 21) and `/cost` cache-miss causes (2.1.280). Use for evidence-driven pruning instead of guesses. Confidence HIGH.
-- **Note** — Retry behavior changed (2.1.286): at most 14 requests per failing call; `CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS` (2.1.295) and `CLAUDE_CODE_OVERLOADED_RETRY_BASE_DELAY_MS` (2.1.292) for unattended runs. `templates/autonomous-settings.json` could set both. Confidence MEDIUM.
+- **Suggestion** — `CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES=1` (2.1.323,
+  available since 2.1.318) turns off subagent progress summaries and the
+  requests that write them. 2.1.328 moved them to the small fast model on the
+  Anthropic API ("far fewer tokens"), so the saving is now small.
+  Recommendation: set it only in `templates/autonomous-settings.json` env
+  (no one watches progress there). Confidence MEDIUM.
+- **Suggestion** — `/usage` now warns about max effort, workflows, always-on
+  context and large tool results (2.1.299). OTel `api_request` splits cache
+  writes into 5m/1h (2.1.300), which can measure the cost of
+  `subagentPromptCacheTtl: "1h"`. Recommendation: Phase 2's `/usage` step
+  should capture the new warnings. Confidence MEDIUM.
+- **Note** — Retry tuning for unattended runs:
+  `CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS` (2.1.296),
+  `CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS` (2.1.301),
+  `CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS` (2.1.305). The template
+  sets `CLAUDE_CODE_RETRY_WATCHDOG` + `_MAX_WAIT_MS` only. Recommendation:
+  add `_MAX_USAGE_LIMIT_WAIT_MS` so an overnight run ends rather than waiting
+  days for a weekly reset. Confidence MEDIUM.
+- **Note** — Read tool `allow_large` (2.1.296), and the Read "file unchanged"
+  stub was removed (2.1.317), so re-reads now cost full tokens. The
+  rule-level guidance to pass line ranges (prompting-quality.md) matters more.
+  Confidence HIGH.
 
-## Fetch Log (URL -> chars/status)
+## Carried Forward (prior findings still absent from config)
 
-All guard checks passed (every page >1000 chars, 200); sizes from WebFetch notes where reported, else approximate response length.
+- `omitClaudeMd: true` on mechanical read-only agents: grep = 0 (prior
+  Suggestion, MEDIUM).
+- `maxTurns` on scoring/research agents: 0 agents (only the frontmatter
+  test fixture).
+- Hook handler `if` to narrow check-complexity.py / check-frontmatter.py
+  spawns: `"if"` grep = 0.
+- `PreModelSwitch` hook (log-only, for Fable/Opus reroutes): grep = 0.
+- `experimental.cacheTtl` per-agent override: grep = 0.
 
-| URL | Result |
-|---|---|
-| https://code.claude.com/docs/en/changelog | 200, 1,040,206 chars page; only first 100,000 (2.1.287-2.1.295) summarized by WebFetch. Gap: 2.1.265-2.1.286 not in that window -> filled via GitHub raw CHANGELOG.md (200, 975,359 bytes), read 2.1.270-2.1.295 filtered by keyword. Partial coverage: lines matching only hook/memory/agent/skill/model/alias/effort/etc. |
-| https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md | 200, 975,359 bytes (supplementary, not in research-urls) |
-| https://code.claude.com/docs/en/hooks | 200, 257,591 chars; first 100,000 read (truncated mid-`InstructionsLoaded`) |
-| https://code.claude.com/docs/en/settings | 200, ~56KB saved to tool-results; precedence page only (not the key reference, which lives at /docs/en/settings-reference) — thin for key discovery |
-| https://code.claude.com/docs/en/memory | 200, ~50KB; skimmed |
-| https://code.claude.com/docs/en/sub-agents | 200, 107,502 chars; first 100,000 read |
-| https://code.claude.com/docs/en/mcp | 200, 119,580 chars; first 100,000 read |
-| https://code.claude.com/docs/en/skills | 200, 105,997 chars; first 100,000 read |
-| https://code.claude.com/docs/en/whats-new | 200, full (weeks 13-37; newest entry is Week 37, Sep 7-11, so weeks 38-40 missing from digest) |
-| https://code.claude.com/docs/en/agent-teams | 200, full |
-| https://code.claude.com/docs/en/agent-view | 200, 134,558 chars; first 100,000 read |
-| https://code.claude.com/docs/en/routines | 200, full |
-| https://code.claude.com/docs/en/worktrees | 200, full |
-| https://code.claude.com/docs/en/overview | 200, full |
-| https://code.claude.com/docs/en/tutorials | 200 but redirected/served content is the "Common workflows" page (title mismatch; content rich) — note for URL registry |
-| https://www.anthropic.com/blog | 200, thin index (Sep 18 - Oct 7 only; no Claude Code posts listed; lists model posts + Accenture/enzyme/cyber items). Warning (not a fetch-guard failure): blog yielded no Claude Code launch posts in last 90 days beyond model launches |
-| https://www.anthropic.com/claude-haiku-5-5 | 200, rich |
-| https://www.anthropic.com/claude-opus-5-5 | 200, rich |
-| https://www.anthropic.com/claude-sonnet-5-5 | NOT fetched (time-box) |
-| https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents | NOT fetched (active in registry; unchanged since 2026-09-02) |
-| https://www.anthropic.com/research/trustworthy-agents | NOT fetched |
+## Fetch Log
 
-## Candidate URLs
+All fetch-guard checks passed: every URL returned 200, stayed on its
+expected domain, and had at least 1000 chars. Staleness blind spot:
+whats-new is current only through Week 37 (Sep 7-11), so it adds nothing for
+this window (Warning below).
 
-| URL | Purpose | Suggested by | Date Added |
+| URL | chars | status | read depth |
 |---|---|---|---|
-| https://code.claude.com/docs/llms.txt | Full docs index named in every page header; discovery source for new pages | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/settings-reference | The real settings.json key reference (settings page is precedence only); includes maxEffortLevel, modelPicker, worktree, teammateMode, cleanupPeriodDays | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/hooks-guide | Hooks how-to (already a candidate; re-listed as needed for `if`/onFailure examples) | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/model-config | Agent B already owns; needed for Haiku 5.5 alias/effort/context verification | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/cross-session-messaging | Cross-session messaging semantics referenced by agent-teams/worktrees docs; relevant to parallelism.md | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/costs | Official token-cost guidance incl. agent team costs | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/prompt-caching | TTL buckets per request type (referenced by agent-teams doc) | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/workflows | Dynamic workflows doc | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/whats-new/2026-w37 | Per-week digests (Week 37 newest known; check w38-w40) | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/plugins/mods/overview | Claude Mods (2.1.287) plugin hooks/`$.ui` API | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/best-practices | Official best practices | Agent A | 2026-10-08 |
-| https://code.claude.com/docs/en/permission-modes | Auto mode behavior now default | Agent A | 2026-10-08 |
-| https://www.anthropic.com/claude-haiku-5-5 | Haiku 5.5 launch post (fetched, rich, Oct 7 2026) | Agent A | 2026-10-08 |
-| https://www.anthropic.com/claude-opus-5-5 | Opus 5.5 launch post (fetched, rich) | Agent A | 2026-10-08 |
-| https://www.anthropic.com/claude-sonnet-5-5 | Sonnet 5.5 launch post (not fetched) | Agent A | 2026-10-08 |
-| https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md | Full changelog without the 100k WebFetch truncation (975KB); use curl via Bash to scratchpad and grep | Agent A | 2026-10-08 |
+| https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md | 1,459,004 | 200 | delta 2.1.296-2.1.333 (483,637 chars): Added/Removed/Deprecated/Updated full; Changed/Improved filtered; Fixed skipped |
+| https://code.claude.com/docs/en/changelog.md | 1,481,433 | 200 | header and dates only (same content as raw) |
+| https://code.claude.com/docs/en/hooks.md | 301,929 | 200 | grepped (PreSkillShellCommand, if, async) |
+| https://code.claude.com/docs/en/hooks-guide.md | 67,092 | 200 | grepped |
+| https://code.claude.com/docs/en/settings.md | 46,611 | 200 | not mined (precedence page) |
+| https://code.claude.com/docs/en/settings-reference.md | 464,177 | 200 | grepped (denyInsteadOfPrompting, blockWrites, idleCompaction, autoCompactWindow) |
+| https://code.claude.com/docs/en/memory.md | 55,365 | 200 | grepped |
+| https://code.claude.com/docs/en/mcp.md | 178,331 | 200 | grepped (MCP skills, tasks) |
+| https://code.claude.com/docs/en/sub-agents.md | 114,129 | 200 | grepped (effort precedence, frontmatter) |
+| https://code.claude.com/docs/en/skills.md | 112,200 | 200 | grepped (name collisions, frontmatter) |
+| https://code.claude.com/docs/en/overview.md | 17,554 | 200 | not mined |
+| https://code.claude.com/docs/en/tutorials.md | 18,349 | 200 (served as common-workflows.md, same domain) | not mined |
+| https://code.claude.com/docs/en/agent-teams.md | 44,265 | 200 | grepped |
+| https://code.claude.com/docs/en/agent-view.md | 146,578 | 200 | grepped |
+| https://code.claude.com/docs/en/routines.md | 51,261 | 200 | grepped |
+| https://code.claude.com/docs/en/worktrees.md | 45,775 | 200 | grepped |
+| https://code.claude.com/docs/en/whats-new.md | 14,925 | 200 | read fully; STALE (newest Week 37) |
+| https://code.claude.com/docs/en/code-mode.md | 33,130 | 200 | grepped (hooks) — not in registry |
+| https://code.claude.com/docs/en/context-window.md | 10,879 | 200 | grepped — registry candidate |
+| https://code.claude.com/docs/en/model-config.md | 137,845 | 200 | grepped (fable resolution) — Agent B row |
+| https://code.claude.com/docs/llms.txt | 53,591 | 200 | index, 232 pages |
+| https://www.anthropic.com/blog | ~35,000 (WebFetch estimate) | 200 | index (newsroom; Sep 9 - Nov 20) |
+| https://www.anthropic.com/claude-fable-and-mythos-5-2 | ~50,000 (estimate) | 200 | full |
+| https://www.anthropic.com/claude-sonnet-5-5 | ~17,000 (estimate) | 200 | full |
+| https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation | ~2,000-2,500 body (estimate) | 200 | full |
+| effective-context-engineering, trustworthy-agents, multiagent-systems, claude-code-expertise, effective-harnesses, steering-claude-code, building-effective-agents, writing-tools-for-agents | — | NOT fetched | time-box; evergreen engineering posts last verified 2026-09-02 / 2026-10-08 (within 90 days except the two 2026-09-02 rows, which decay to `unknown` on 2026-12-01) |
+
+- **Warning** — Research source stale: https://code.claude.com/docs/en/whats-new
+  returned 14,925 chars (passes the guard), but its newest entry is Week 37
+  (Sep 7-11, 2026), about 11 weeks behind the changelog. It cannot be used as
+  a digest for this window. Recommendation: keep it, but treat the raw
+  CHANGELOG as the sole PRIMARY source and record the staleness in the
+  registry.
+- **Note** — Registry rows effective-context-engineering and
+  trustworthy-agents were last verified 2026-09-02, so they cross the 90-day
+  staleness threshold tomorrow. Agent X or Phase 6 should re-verify them.
+
+## Candidate URLs (proposed)
+
+| URL | purpose | Suggested by | Date Added |
+|---|---|---|---|
+| https://code.claude.com/docs/en/code-mode | Code Mode (2.1.323): REPL tool, hook/permission semantics under scripted tool calls; curl .md 200, 33,130 chars | Agent A | 2026-11-30 |
+| https://code.claude.com/docs/en/commands | Built-in commands + bundled skills list; needed to detect user-skill name shadowing (e.g. /code-review) | Agent A | 2026-11-30 |
+| https://code.claude.com/docs/en/env-vars | Env var reference (CLAUDE_CODE_SUBAGENT_EFFORT, retry watchdog, idle compaction, progress summaries) | Agent A | 2026-11-30 |
+| https://www.anthropic.com/claude-fable-and-mythos-5-2 | Fable 5.2 / Mythos 5.2 launch post (Nov 9 2026); fetched 200, ~50K chars | Agent A | 2026-11-30 |
+| https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation | Agent Skills spec governance move (Oct 22 2026); body ~2.3K chars | Agent A | 2026-11-30 |
+| https://agentskills.io | Agent Skills open spec home (versioned releases planned); not fetched | Agent A | 2026-11-30 |

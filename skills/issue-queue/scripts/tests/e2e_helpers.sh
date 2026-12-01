@@ -64,6 +64,7 @@ iq_log "$@"
 case "$*" in
   "issue list"*) [[ -f "$ROOT/gh_list_fails" ]] && exit 1; [[ -f "$ROOT/planned" ]] && echo 108 ;;
   "api user"*) echo queue-bot ;;
+  "api graphql"*) cat "$ROOT/gate.json" ;;
   "issue view"*"--json comments"*) echo "brief: plans/m1/README.md" ;;
   "issue view"*labels*) [[ -f "$ROOT/planned" && ! -f "$ROOT/nolabel" ]] && echo 108 ;;
   "issue edit"*) [[ -f "$ROOT/gh_edit_fails" ]] && exit 1
@@ -113,6 +114,7 @@ setup() {
   [[ "$2" == D ]] && CUTOFF_BASE=$CUTOFF_BASE_22
   BASE="$(git -C "$REPO" rev-parse origin/main)"
   install_actors
+  fixture_gate_json queue-bot >"$ROOT/gate.json"
   echo squash >"$ROOT/mode"
   echo 1 >"$ROOT/ready_n"
   rm -f "$DRV/lib/zz_"*.sh

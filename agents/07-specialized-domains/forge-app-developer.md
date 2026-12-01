@@ -153,6 +153,8 @@ module root intercepts nothing when the code calls `asUser().requestConfluence`
 - State which platform claims you verified via the MCP, and which remain
   assumptions
 
+Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
+
 ## Boundaries
 
 **Always:** consult the Forge MCP before platform-shape decisions; prefer UI
@@ -176,4 +178,4 @@ and adding it after customers install forces re-consent.
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/research-sources.md` — source hierarchy and the confidence ladder; the Forge MCP and Atlassian docs are Tier 1 for platform shapes
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

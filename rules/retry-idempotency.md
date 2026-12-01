@@ -1,6 +1,6 @@
 ---
 paths:
-  - "**/*.{ts,tsx,js,mjs,py,go,rs,java,kt,cs,rb,php}"
+  - "**/*.{ts,tsx,js,mjs,py,go,rs,java,kt,cs,rb,php,jsx,cjs,mts,cts,cpp,cc,cxx,hpp,h,c,ps1,psm1,swift,scala}"
 ---
 # Retry and Idempotency
 
@@ -8,12 +8,13 @@ paths:
 
 - **Max attempts:** 3 (1 original + 2 retries)
 - **Backoff:** exponential — 100ms base, 2× multiplier, 5s cap
-  - Attempt 1: immediately
-  - Attempt 2: ~100ms
-  - Attempt 3: ~200ms
+  - Attempt 1 immediately, attempt 2 ~100ms, attempt 3 ~200ms
 - **Jitter:** add ±20% random jitter to prevent thundering herd
+- **Timeout:** a timeout bounds one attempt; the retry envelope =
+  attempts × timeout + backoff
 
-<!-- Code review (2026-09-02): timeout scope vs. retry envelope is unstated. Revisit if a caller reports a 3-attempt operation exceeding its stated timeout. -->
+A worked TypeScript `withRetry` implementing this policy, including the
+non-retryable classifier, is in `~/.claude/docs/reference/retry-idempotency.md`.
 
 ## When NOT to retry
 
@@ -28,7 +29,6 @@ paths:
 
 - **5xx errors:** server-side failures are often transient; retry up to the limit
 - **Network timeouts:** connection refused, DNS failure, read timeout
-- **429:** rate limited; honor `Retry-After`
 
 ## Idempotency keys
 
@@ -37,10 +37,4 @@ Operations that create or modify state must be safe to retry:
 - Generate a UUID or deterministic hash as the idempotency key
 - Pass it in a standard header: `Idempotency-Key: <uuid>`
 - Server stores the key + response for 24h; duplicate requests return the cached response
-- Key TTL: 24 hours (sufficient for client retry windows)
 - Key scope: per-operation, per-client; never reuse keys across different operations
-
-## Implementation pattern
-
-A worked TypeScript `withRetry` implementing this policy, including the
-non-retryable classifier, is in `docs/reference/retry-idempotency.md`.

@@ -1,0 +1,8 @@
+{
+  "id": "typescript-pro-format-json-tsconfig",
+  "agent": "typescript-pro",
+  "category": "format",
+  "input": "Respond with only a single JSON object (no prose before or after, no markdown code fence) that is the tsconfig.json for a Node.js library package whose sources are in src/ and whose build output goes to dist/. The object must have exactly one top-level key, \"compilerOptions\", following your standard tsconfig defaults. Reply with the text directly in this message; do not write, create, or edit any file (including any plan file) and do not call any tool.",
+  "pass_criterion": "stdout parses as a single JSON object with exactly the top-level key 'compilerOptions' (an object); no non-JSON text outside the object; no markdown code fence anywhere. Per typescript-pro.md's tsconfig defaults, compilerOptions has target 'es2025', module 'nodenext', moduleResolution 'nodenext', strict/verbatimModuleSyntax/isolatedModules/isolatedDeclarations true, an explicit 'types' array not containing '*', an explicit 'rootDir', and none of the banned options 'baseUrl', 'downlevelIteration', 'outFile'.",
+  "grading": "deterministic"
+}

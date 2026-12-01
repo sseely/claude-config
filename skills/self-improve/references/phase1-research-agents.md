@@ -75,11 +75,11 @@ model IDs. The following are ALL valid `model:` values in agent frontmatter and
 | Alias | Behavior |
 |-------|----------|
 | `default` | Special value: clears any override and reverts to the runtime default for the account; not itself a model alias |
-| `best` | Whatever `fable` resolves to where Fable is available, otherwise the same model as `opus` |
+| `best` | Same model as `opus` |
 | `sonnet` | Latest Sonnet for daily coding tasks |
 | `opus` | Latest Opus for complex reasoning |
 | `haiku` | Fast, efficient Haiku for simple tasks |
-| `fable` | **Valid alias**: latest Fable for long-horizon agentic/autonomous work (access-gated); resolves to `claude-fable-5-1` on v2.1.255+ |
+| `fable` | **Valid alias**: latest Fable for long-horizon agentic/autonomous work (access-gated) |
 | `sonnet[1m]` | Sonnet with 1M token context window |
 | `opus[1m]` | Opus with 1M token context window |
 | `opusplan` | **Valid alias**: uses `opus` in plan mode, switches to `sonnet` for execution |
@@ -90,9 +90,9 @@ Resolve an alias to a model via the "Aliases resolve to" line in
 only when neither agrees with it; full Anthropic API model IDs are also valid.
 
 Note: Fable runs 1M context natively — there is NO `fable[1m]` variant, so
-`claude-fable-5[1m]` and `claude-fable-5-1[1m]` are invalid; use plain
-`fable` / `claude-fable-5-1`. The `/model` picker itself emits the
-`claude-fable-5-1[1m]` form, so docs and behavior disagree here.
+`claude-fable-5[1m]` and `claude-fable-5-2[1m]` are invalid; use plain
+`fable` / `claude-fable-5-2`. The `/model` picker itself emits a
+`[1m]`-suffixed Fable ID, so docs and behavior disagree here.
 `sonnetplan` is NOT a documented alias. When auditing agent `model:`
 frontmatter, check against this list before flagging a value as invalid.
 
@@ -320,10 +320,12 @@ queue was worked.
 
 ---
 
-**Phase scheduling:** Phase 2 agents D, E1, E2, F, and H launch together
-with Phase 1 agents A, B, C, and X (disjoint write targets; none reads Phase 1
-output). Only Agent G consumes Phase 1 output, so it launches when
-`.agent-notes/self-improve-phase1-C.md` exists. Agent X runs fully in
+**Phase scheduling:** Run Step 0 of the audit agents first (it writes
+`.agent-notes/self-improve-phase2-builtin.md`; see `phase2-audit-agents.md`).
+Phase 2 agents D, E1, E2, and F launch together with Phase 1 agents A, B, C,
+and X (disjoint write targets; none reads Phase 1 output); H launches when the
+builtin note exists. Only Agent G consumes Phase 1 output, so it launches when
+`.agent-notes/self-improve-phase1-C.md` and the builtin note exist. Agent X runs fully in
 parallel and does not block anything; its output joins the Phase 3 dedup queue
 whenever it completes. If Agent A is delayed by sequential doc fetches, it may
 report partial findings — note which pages were fully read vs. skimmed. Agent A should fetch in this priority order so partial output is
@@ -335,8 +337,4 @@ still high-signal: (1) new blog posts, (2) hooks and settings doc pages,
 retry, proceed without it and record the unaudited axis as an explicit gap
 in the Phase 4 report.
 
-**Phase 1 completion:** Each agent writes its full output to
-`.agent-notes/self-improve-phase1-[A|B|C|X].md` before returning. Once all
-four have completed (or been retried/gapped per the crash-handling rule
-above), append `phase-1: done` to `~/.claude/.self-improve-progress.md`.
 

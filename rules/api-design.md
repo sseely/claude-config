@@ -2,6 +2,8 @@
 paths:
   - "**/{api,routes,handlers,controllers,endpoints}/**/*"
   - "**/*{openapi,swagger}*.{yaml,yml,json}"
+  - "**/*{controller,router,routes,handler,endpoint}*.*"
+  - "**/{router,routers}/**/*"
 ---
 # API Design Conventions
 
@@ -16,4 +18,4 @@ Applies only to REST/HTTP API work.
   (`/v1/` → `/v2/`).
 
 Full conventions (resource naming, HTTP methods, pagination, status
-codes): `docs/reference/api-design.md`.
+codes): `~/.claude/docs/reference/api-design.md`.

@@ -15,7 +15,7 @@ else "unknown"), and wait for a yes. If yt-dlp is missing, ask before passing
 The simplest way to download a video once confirmed:
 
 ```bash
-python scripts/download_video.py "https://www.youtube.com/watch?v=VIDEO_ID"
+python3 "${CLAUDE_SKILL_DIR}/scripts/download_video.py" "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 This downloads the video in best available quality as MP4 to `~/Downloads/`.
@@ -37,7 +37,7 @@ Use `-q` or `--quality` to specify video quality:
 
 Example:
 ```bash
-python scripts/download_video.py "URL" -q 720p
+python3 "${CLAUDE_SKILL_DIR}/scripts/download_video.py" "URL" -q 720p
 ```
 
 ### Format Options
@@ -50,7 +50,7 @@ Use `-f` or `--format` to specify output format (video downloads only):
 
 Example:
 ```bash
-python scripts/download_video.py "URL" -f webm
+python3 "${CLAUDE_SKILL_DIR}/scripts/download_video.py" "URL" -f webm
 ```
 
 ### Audio Only
@@ -58,7 +58,7 @@ python scripts/download_video.py "URL" -f webm
 Use `-a` or `--audio-only` to download only audio as MP3:
 
 ```bash
-python scripts/download_video.py "URL" -a
+python3 "${CLAUDE_SKILL_DIR}/scripts/download_video.py" "URL" -a
 ```
 
 ### Custom Output Directory
@@ -66,32 +66,30 @@ python scripts/download_video.py "URL" -a
 Use `-o` or `--output` to specify a different output directory:
 
 ```bash
-python scripts/download_video.py "URL" -o /path/to/directory
+python3 "${CLAUDE_SKILL_DIR}/scripts/download_video.py" "URL" -o /path/to/directory
 ```
 
 ## Complete Examples
 
 1. Download video in 1080p as MP4:
 ```bash
-python scripts/download_video.py "https://www.youtube.com/watch?v=dQw4w9WgXcQ" -q 1080p
+python3 "${CLAUDE_SKILL_DIR}/scripts/download_video.py" "https://www.youtube.com/watch?v=dQw4w9WgXcQ" -q 1080p
 ```
 
 2. Download audio only as MP3:
 ```bash
-python scripts/download_video.py "https://www.youtube.com/watch?v=dQw4w9WgXcQ" -a
+python3 "${CLAUDE_SKILL_DIR}/scripts/download_video.py" "https://www.youtube.com/watch?v=dQw4w9WgXcQ" -a
 ```
 
 3. Download in 720p as WebM to custom directory:
 ```bash
-python scripts/download_video.py "https://www.youtube.com/watch?v=dQw4w9WgXcQ" -q 720p -f webm -o /custom/path
+python3 "${CLAUDE_SKILL_DIR}/scripts/download_video.py" "https://www.youtube.com/watch?v=dQw4w9WgXcQ" -q 720p -f webm -o /custom/path
 ```
-
-Uses yt-dlp for robust downloading; auto-installs if not present.
 
 ## Important Notes
 
 - Downloads are saved to `~/Downloads/` by default
 - Video filename is automatically generated from the video title
-- The script handles installation of yt-dlp automatically
+- The script installs yt-dlp only when you pass `--install-yt-dlp`, after the user agrees
 <!-- Code review (2026-09-02): no failure path for private, age-restricted, or geo-blocked videos. Revisit on the first silent download failure. -->
 - Higher quality videos may take longer to download and use more disk space

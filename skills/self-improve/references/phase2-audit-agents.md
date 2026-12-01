@@ -17,10 +17,23 @@ Once per run, before launching D-H, the orchestrator runs from `~/.claude`:
 `claude -p "/doctor prompt-audit"`, `claude -p "/skill-doctor"`, and a
 per-skill cost view (`claude -p "/usage"`). It writes the raw output to
 `.agent-notes/self-improve-phase2-builtin.md` and passes that path to G
-(prompt-audit), H (usage cost) and I (all of it). If a command is unavailable
-headless, record `not run: <reason>` for it in that file — never silently
-skip. These are measure-only inputs; an unavailable command is not a stop
-condition.
+(prompt-audit), H (usage cost) and I (all of it). H, G and I read this note,
+so H launches when it exists and G also waits for it. If a command is
+unavailable headless, record `not run: <reason>` for it in that file — never
+silently skip. These are measure-only inputs; an unavailable command is not a
+stop condition.
+
+`/usage` now prints ranked contributor hints (verified 2026-11-30 under
+`-p`): start fresh when switching tasks, long-lived sessions, too many
+concurrent sessions, which model `general-purpose` subagents use, and
+oversized project `CLAUDE.md` files by tokens per request. Record each hint
+and its share in the note; H treats them as cost signals.
+
+`/status` (2.1.327+ lists broken agent/skill files and hook matchers that
+never match) is interactive-only: `claude -p "/status"` returned
+`/status isn't available in this environment.` (verified 2026-11-30). Record
+`not run: interactive-only` for it, and flag it in the Phase 4 report as a
+manual check for the user to run in a session.
 
 ### Agent D — Settings, hooks, and MCP
 
@@ -176,8 +189,8 @@ research, so they vary across invocations.
 
 **Launch condition:** G is the only Phase 2 agent that consumes Phase 1
 output (it applies Agent C's principles). It launches when
-`.agent-notes/self-improve-phase1-C.md` exists; nothing else in Phase 2
-reads Phase 1. Also read the prompt-audit section of
+`.agent-notes/self-improve-phase1-C.md` and the Step 0 builtin note exist;
+nothing else in Phase 2 reads Phase 1. Also read the prompt-audit section of
 `.agent-notes/self-improve-phase2-builtin.md`.
 
 **File sample to audit:**
@@ -185,7 +198,8 @@ reads Phase 1. Also read the prompt-audit section of
 - `~/.claude/CLAUDE.md`
 - Five agent files, chosen by `wc -l`: the two largest from the first
   category directory under `agents/`, the two largest from the second, the
-  largest from the third
+  largest from the third. On shortfall (a directory holds fewer files than
+  asked), take the next directory.
 - The three largest `skills/*/SKILL.md` by `wc -l`, excluding paths
   `git check-ignore` reports
 
@@ -351,11 +365,9 @@ exists (it applies Agent C's principles); I launches last.
    Also read `.agent-notes/self-improve-phase2-builtin.md` in full.
 2. Run a line-count sweep (no content re-read):
    ```bash
-   wc -l ~/.claude/rules/*.md
-   wc -l ~/.claude/agents/**/*.md
-   wc -l ~/.claude/skills/**/SKILL.md
-   wc -l ~/.claude/skills/**/references/*.md
-   wc -l ~/.claude/hooks/*.py ~/.claude/hooks/*.sh
+   cd ~/.claude && git ls-files 'rules/*.md' 'agents/*.md' \
+     'skills/*/SKILL.md' 'skills/*/references/*.md' 'hooks/*.py' \
+     'hooks/*.sh' | xargs wc -l
    ```
 3. Emit one row per file:
    `file | category | lines | est. tokens | verdict | reason`
@@ -379,12 +391,5 @@ in the Phase 4 report. Agent I additionally requires the D-H outputs (D, E1,
 E2, F, G, H) to exist before it can run — if any of D-H was gapped per this rule, Agent I still
 runs, but its row for the gapped axis states `no D-H finding — axis gapped
 this run` rather than treating silence as `keep`.
-
-**Phase 2 completion:** Each agent writes its full output to
-`.agent-notes/self-improve-phase2-[D|E1|E2|F|G|H|I].md` before returning.
-Once all seven have completed (or been retried/gapped per the crash-handling
-rule above), append `phase-2: done` to
-`~/.claude/.self-improve-progress.md`. Phase 2 has no Phase 1 barrier: only
-G waits on Agent C's note (see Agent G).
 
 ---

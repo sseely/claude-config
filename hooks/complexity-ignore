@@ -5,16 +5,14 @@
 # `$VARS` expand; lines starting with `#` are comments.
 
 # PlantUML fork — upstream Java; we maintain only a tiny dot-output delta.
-~/git/plantuml
+~/git/knowvah/plantuml
 
 # Graphviz C source — authoritative layout-algorithm reference.
 ~/git/graphviz
 
-# Graphviz TypeScript port — consumed as a dependency, not owned here.
-~/git/graphviz-ts
-
-# Dependency-style port file consumed from plantuml-ts; upstream-shaped, exempt.
-~/git/plantuml-ts/src/diagrams/class/class-notes.ts
+# Dependency-style port file, upstream-shaped, exempt (plantuml-ts was
+# renamed plantuml-engine, as for the ASCIIMath entries below).
+~/git/knowvah/plantuml-engine/src/diagrams/class/class-notes.ts
 
 # ASCIIMath -> LaTeX converter, a faithful transcription of upstream's
 # math/ASCIIMathTeXImg.java (1032 lines) and math/AsciiMath.java. Upstream's

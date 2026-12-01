@@ -30,6 +30,20 @@ if [[ -z "${ANTHROPIC_API_KEY:-}" ]]; then
   fi
 fi
 
+# ── Resolve the prompt ──────────────────────────────────────────────────────
+# A mission brief arrives as the path of its README under the read-only
+# plans/<name>/ mount (skills/sandbox/SKILL.md Phase 7), so claude can open
+# the brief's other files. Any other TASK_PROMPT is the prompt text itself.
+BRIEF_MOUNT_ROOT="/plans"
+PROMPT="$TASK_PROMPT"
+if [[ "$TASK_PROMPT" == "$BRIEF_MOUNT_ROOT"/* ]]; then
+  if [[ ! -f "$TASK_PROMPT" ]]; then
+    echo "[entrypoint] ERROR: brief $TASK_PROMPT not found; mount plans/<name>/ read-only at $BRIEF_MOUNT_ROOT/<name>" >&2
+    exit 1
+  fi
+  PROMPT="Execute the mission brief at $TASK_PROMPT. Its directory is mounted read-only."
+fi
+
 # ── Configure gh CLI ─────────────────────────────────────────────────────────
 echo "$GITHUB_ORG_TOKEN" | gh auth login --with-token
 
@@ -48,9 +62,9 @@ fi
 # ── Invoke claude ─────────────────────────────────────────────────────────────
 cd "$WORK_DIR"
 set +e
-claude --dangerously-skip-permissions -p "$TASK_PROMPT" \
+claude --dangerously-skip-permissions -p "$PROMPT" \
   2>&1 | tee -a /workspace-meta/sandbox.log
 EXIT_CODE=${PIPESTATUS[0]}
 set -e
 
-exit $EXIT_CODE
+exit "$EXIT_CODE"

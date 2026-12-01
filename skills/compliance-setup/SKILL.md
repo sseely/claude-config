@@ -1,12 +1,11 @@
 ---
 name: compliance-setup
-description: Scaffold GDPR + CRA compliance features into a Cloudflare Workers + Neon + React/Vite project. Covers consent gate, data export, account deletion/restore, user feedback (star rating), SBOM request/delivery, Termly policy pages, Canny feedback widget, and CI jobs (SBOM generation + i18n audit).
+description: Scaffold GDPR + CRA compliance features into a Cloudflare Workers + Neon + React/Vite project. Covers consent gate, data export, account deletion/restore, user feedback (star rating), SBOM request/delivery, Termly policy pages, Canny feedback widget, and an SBOM generation CI workflow.
 user-invocable: true
 disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch
+model: sonnet
 ---
-
-Model routing: Sonnet for implementation steps; WebFetch verification steps need no routing.
 
 Scaffold full GDPR + CRA compliance features into this project. Templates live at
 `~/.claude/skills/compliance-setup/`. Work through each step in order.
@@ -16,10 +15,10 @@ Scaffold full GDPR + CRA compliance features into this project. Templates live a
 ## Step 0 — Resume check
 
 Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
-check now for progress file `.compliance-setup-progress.md`. On resume, skip Step 1 and jump
-to the first unchecked step. If no progress file exists, continue to
-Step 1. Follow the protocol's step execution policy for every step.
-
+check now for progress file `.compliance-setup-progress.md`. On resume,
+skip Step 1 (inputs); jump to the first unchecked id. If no progress file
+exists, continue to Step 1. Follow the protocol's step execution policy for
+every step.
 
 ---
 
@@ -42,7 +41,9 @@ Ask the user for all of the following before writing any files:
 Also confirm:
 
 10. **Does your `src/db/client.ts` already exist (exporting
-    `createDbClient`)?** Every backend template in this skill imports it.
+    a synchronous `createDbClient(env)` and a `DbClient` with `query` and
+    `transaction(fn)`, per project-bootstrap's base-prototype contract)?**
+    Every backend template in this skill imports it; never `await` it.
     If missing, stop and scaffold it first before continuing — none of the
     `*-setup` skills in this fleet create it; it is assumed to already be
     part of the base Cloudflare Workers + Neon prototype.
@@ -52,7 +53,7 @@ working directory before doing any further work:
 
 ```
 # Compliance-Setup Progress
-repo_root: <output of git rev-parse --show-toplevel>
+repo_root: <output of git rev-parse --show-toplevel, else pwd>
 started: <ISO 8601 timestamp>
 collected_inputs: true
 
@@ -98,18 +99,22 @@ Mark `- [x] verify-external-docs`.
 
 ## Step 2 — Database migrations
 
-Find the next available numeric prefix in `src/db/migrations/` (e.g. if the highest is
-`018_`, use `019_`, `020_`, `021_`).
+Follow the progress protocol's `## Migrations` rule: write each migration to
+`src/db/migrations/NNN_<name>.sql` with the next free 3-digit prefix, in the
+order below (highest `018_` means `019_`, `020_`, `021_`, `022_`). Never apply
+one to a remote database without explicit user approval; the test harness
+(`test/globalSetup.ts`) applies them to the test database.
 
-For each migration below, Read the template, then write it to `src/db/migrations/` with
-the correct prefix. Do not modify the SQL — it is already idempotent.
+For each migration below, Read the template, then write it with the correct
+prefix. The SQL is idempotent; keep it that way when you apply an ADAPT edit.
 
 1. Read `~/.claude/skills/compliance-setup/migrations/001_consent_fields.sql`
    → write as `src/db/migrations/NNN_consent_fields.sql`
 
 2. Read `~/.claude/skills/compliance-setup/migrations/002_user_feedback.sql`
    → write as `src/db/migrations/NNN_user_feedback.sql`
-   → **ADAPT**: if your session/item table is not `polls`, update the FK reference.
+   → **ADAPT**: the `poll_id` FK is optional; add `REFERENCES <table>(id)` only
+   if your session/item table exists, and rename `poll_id` to match it.
 
 3. Read `~/.claude/skills/compliance-setup/migrations/003_sbom_requests.sql`
    → write as `src/db/migrations/NNN_sbom_requests.sql`
@@ -118,7 +123,8 @@ the correct prefix. Do not modify the SQL — it is already idempotent.
    → write as `src/db/migrations/NNN_audit_logs.sql`
 
 If these columns/tables already exist in `src/db/schema.sql`, skip the corresponding
-migration and note it.
+migration and note it. An existing `sbom_requests` without `attempt_count` and
+`next_attempt_at` needs a new migration adding them (`ADD COLUMN IF NOT EXISTS`).
 
 Mark `- [x] migrations`.
 
@@ -130,10 +136,11 @@ Read each template and write to `src/routes/`. If the project already has an
 `src/routes/me.ts`, merge the handlers from `routes_me.ts` into it rather than
 creating a separate file.
 
-The route, audit, and cron templates import `createLogger`/`requestLogger`
-from `../logger`. Write `src/logger.ts` from
+The route, audit, and cron templates import `createLogger`/`requestLogger`/
+`idForLog` from `../logger`. Write `src/logger.ts` from
 `~/.claude/skills/_shared/templates/logger.ts` unless it already exists (never
-overwrite; keep an old `log()` export as a thin wrapper if other code uses it).
+overwrite; keep an old `log()` export as a thin wrapper if other code uses it;
+add `idForLog` from the shared template if it is missing).
 
 ### 3a. Me routes (consent, export, delete, restore)
 
@@ -156,15 +163,16 @@ Read `~/.claude/skills/compliance-setup/backend/routes_feedback.ts` and write to
 ### 3c. SBOM route
 
 Read `~/.claude/skills/compliance-setup/backend/routes_sbom.ts` and write to
-`src/routes/sbom.ts`. No adaptation needed.
+`src/routes/sbom.ts`. No adaptation needed. Its rate-limit lock runs inside
+`db.transaction(...)`; keep it there.
 
 ### 3d. SBOM cron / scheduled handler
 
-Read `~/.claude/skills/compliance-setup/backend/sbom_cron.ts`.
-
-In `src/index.ts` (or equivalent scheduled handler), add a call to
-`processPendingSbomRequests` inside the `scheduled` export. Also add the two helper
-functions (`generateR2PresignedUrl`, `sendSbomEmail`) or import them from the route file.
+Read `~/.claude/skills/compliance-setup/backend/sbom_cron.ts` and write it to
+`src/scheduled/sbom_cron.ts`. In `src/index.ts` (or equivalent scheduled
+handler), import `processPendingSbomRequests` and call it inside the
+`scheduled` export. Failed deliveries retry up to 3 attempts (429 waits for
+`Retry-After`), tracked in `sbom_requests.attempt_count`.
 
 Apply substitutions:
 - `PROJECT_NAME` → the value from Step 1
@@ -189,21 +197,16 @@ GET    /api/sbom/status   → handleGetSbomStatus(request, env, user)
 
 ### 3f. Scheduled cleanup (account deletion)
 
-In the scheduled handler, add a cleanup block that hard-deletes users whose
-`recovery_backup_expires_at` has passed and `has_recovery_backup = true`:
+Read `~/.claude/skills/compliance-setup/backend/account_cleanup.ts` and write
+it to `src/scheduled/account_cleanup.ts`. In the scheduled handler, import
+`purgeExpiredAccounts` and call it. It hard-deletes users whose
+`recovery_backup_expires_at` has passed and `has_recovery_backup = true`,
+deleting each R2 backup object before the row, and logs each deletion with a
+timestamp and truncated user ID. **ADAPT** per its header comment.
 
-```sql
--- IRREVERSIBLE: this hard-deletes accounts soft-deleted via DELETE /api/me.
--- Once executed, user data cannot be recovered (recovery window: 30 days via backup).
--- Require explicit user acknowledgement in the UI before calling DELETE /api/me.
--- Log deletion events with timestamp and hashed user ID for audit trail.
-DELETE FROM users
-WHERE deleted_at IS NOT NULL
-  AND recovery_backup_expires_at < NOW()
-  AND has_recovery_backup = true
-```
-
-Also delete the R2 backup object for each expired user before removing the row.
+**IRREVERSIBLE:** once executed, user data cannot be recovered (recovery
+window: 30 days via backup). Require explicit user acknowledgement in the UI
+before calling DELETE /api/me.
 
 Mark `- [x] backend-routes`.
 
@@ -332,7 +335,8 @@ bucket_name = "your-user-backups-bucket"
 ```
 
 Also add the `consent_required` flag to the `/api/me` response — return
-`consent_required: user.terms_accepted_at === null` alongside the existing user fields.
+`consent_required: isConsentRequired(user)` (exported by `src/routes/me.ts`)
+alongside the existing user fields.
 
 Mark `- [x] frontend-components`.
 
@@ -343,14 +347,18 @@ Mark `- [x] frontend-components`.
 Read `~/.claude/skills/compliance-setup/i18n/en_auth_consent.json` and
 `~/.claude/skills/compliance-setup/i18n/en_settings_compliance.json`.
 
-1. Find all locale directories under `ui/src/i18n/locales/` (use Glob).
-2. For each locale:
+1. In the English locale (`ui/src/i18n/locales/en/`):
    - Merge the `consent` block and `login.footer` block into `auth.json`.
    - Merge the `privacy`, `export`, `sbom`, and `danger` blocks into `settings.json`.
-   - Translate each new key into the target language.
-   - For RTL languages (Arabic `ar`, Urdu `ur`), check the existing file's
-     encoding style (some store non-ASCII as `\uXXXX`) and match it.
-3. Do not overwrite existing keys — only add the missing ones.
+   - Do not overwrite existing keys — only add the missing ones.
+2. Generate the other locales with i18n-setup's translate script; do not
+   hand-translate. `--force` regenerates the whole namespace from English:
+   ```bash
+   (cd ui && ANTHROPIC_API_KEY=<key> npm run translate -- --ns auth --force)
+   (cd ui && ANTHROPIC_API_KEY=<key> npm run translate -- --ns settings --force)
+   ```
+   If `ANTHROPIC_API_KEY` is not available, skip this and list it under
+   `## Manual checks after secrets are set` in the summary.
 
 This skill is the single owner of `login.footer.{privacy,terms,cookies}`;
 auth-setup and brand-knowvah reference these keys and never define them. The
@@ -362,20 +370,16 @@ Mark `- [x] i18n-keys`.
 
 ## Step 6 — CI jobs
 
-Read `~/.claude/skills/compliance-setup/github/workflow_sbom.yml` and
-`~/.claude/skills/compliance-setup/github/workflow_i18n_audit.yml`.
+Read `~/.claude/skills/compliance-setup/github/workflow_sbom.yml` and write it
+to `.github/workflows/sbom.yml` as its own workflow. Do not touch
+`.github/workflows/ci.yml`: testing-setup owns it, including the `i18n-audit`
+job.
 
-Open `.github/workflows/ci.yml` and merge both jobs in at the end of the `jobs:` block.
-
-Apply substitutions to the SBOM job:
+Apply substitutions:
 - `PROJECT_NAME` → the value from Step 1
 - Confirm the R2 secret/var names (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
   `R2_ENDPOINT`, `R2_BUCKET`) match what is configured in the GitHub repo settings.
   Adjust if different.
-
-For the i18n-audit job:
-- Confirm `npm run i18n:check` exists in `ui/package.json`. If it doesn't, note
-  this to the user and skip that job — they'll need to add the script first.
 
 Mark `- [x] ci-jobs`.
 
@@ -389,73 +393,49 @@ summary.
 
 If `test/helpers/fixtures_auth.ts` does not exist, copy
 `~/.claude/skills/testing-setup/test/helpers/fixtures_auth.ts` there (it exports
-`createUserWithSession`). Tests use `truncateAll`, `query`, `createUser` from
-`test/helpers/db.ts` and `createUserWithSession` from `fixtures_auth.ts`. Write:
-
-- `~/.claude/skills/compliance-setup/backend/routes_me.test.ts` →
-  `test/routes/me.test.ts`: export returns 200 with the expected payload
-  shape; delete soft-deletes the row (`deleted_at` set) and calls
-  `revokeAllSessions` (assert via `getSessionUserId` returning `null` for
-  the prior session token); restore un-deletes the row and clears
-  `has_recovery_backup` / `recovery_backup_expires_at`.
-- `~/.claude/skills/compliance-setup/backend/routes_sbom.test.ts` →
-  `test/routes/sbom.test.ts`: a first request returns 201; a second request
-  inside the 30-day window returns 429; a request 31 days later returns 201;
-  two concurrent requests for one user yield one 201, one 429 and one row; the
-  status endpoint reflects the most recent request.
-- `~/.claude/skills/compliance-setup/backend/routes_feedback.test.ts` →
-  `test/routes/feedback.test.ts`: valid rating → 201 and a row; rating 0 / 6 /
-  non-number → 400 and no row; invalid JSON → 400; the same `(user, poll_id)`
-  twice → one row with the second rating. **ADAPT** `createPoll` to your
-  session/item table.
-- **Consent gate test**: call a data endpoint without consent cookie — assert the appropriate gate response.
-
-`sbom_cron.ts` and `services_audit.ts` are not covered; the coverage gate is
-opt-in per testing-setup `COVERAGE_ENFORCE`.
+`createUserWithSession`). Read
+`~/.claude/skills/compliance-setup/references/test-cases.md` and write each
+test template it lists to its target path (`test/routes/` for the three route
+tests, `test/scheduled/` for `sbom_cron` and `account_cleanup`).
 
 Mark `- [x] write-tests`.
 
 ## Step 7 — Verify
 
-**Failure policy: if `npx tsc --noEmit` or `npm run build` fails, stop immediately
-and report the full error output. Do not continue. The user must resolve the issue
-and re-run (Step 0 will resume from this step).**
+**Failure policy: if a gating check fails, stop immediately and report the
+full error output. Do not continue. The user must resolve the issue and re-run
+(Step 0 will resume from this step).**
 
-1. Run `npx tsc --noEmit` — fix any type errors before proceeding.
-2. Run `npm run build` (or equivalent) and confirm TypeScript compiles cleanly.
-3. If compliance test files exist (`test/routes/me.test.ts`,
-   `test/routes/feedback.test.ts`, `test/routes/sbom.test.ts`), run them.
-4. Confirm `generateR2PresignedUrl` has been replaced with a real
-   implementation before this project's first production SBOM delivery —
-   the template throws until it is.
-5. Summarise:
-   - What was created
-   - What ADAPT comments remain and need manual attention
-   - Vars to set in `wrangler.toml` (`TERMS_VERSION`, `PRIVACY_VERSION`,
-     `R2_ENDPOINT`, `R2_BUCKET`) and secrets to set with `wrangler secret put`
-     (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SENDGRID_API_KEY`) before
-     the feature is live
-   - Not covered by tests: `sbom_cron.ts`, `services_audit.ts` (coverage gate
-     is opt-in per testing-setup `COVERAGE_ENFORCE`)
-   - Whether the i18n:check script is missing (action required)
+Gating checks (no live credentials needed):
+1. `npx tsc --noEmit` — fix any type errors before proceeding.
+2. `npx vitest run test/routes/me.test.ts test/routes/feedback.test.ts
+   test/routes/sbom.test.ts test/scheduled/sbom_cron.test.ts
+   test/scheduled/account_cleanup.test.ts` (the files written in Step 6b; if
+   Step 6b was skipped, report this check under `Not run:`).
+
+Summarise:
+- `Checks run:` each gating command and its result; `Not run:` each skipped
+  check and why
+- What was created
+- What ADAPT comments remain and need manual attention
+- Vars to set in `wrangler.toml` (`TERMS_VERSION`, `PRIVACY_VERSION`,
+  `R2_ENDPOINT`, `R2_BUCKET`) and secrets to set with `wrangler secret put`
+  (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SENDGRID_API_KEY`) before
+  the feature is live
+- Operational readiness notes: Read
+  `~/.claude/skills/compliance-setup/references/operational-readiness.md`
+  (SLIs, failure modes, rollback classification) and pass them on
+- The `## Manual checks after secrets are set` list below
 
 Mark `- [x] verify`.
 
----
+## Manual checks after secrets are set
 
-## Operational Readiness
-
-**SLI examples:**
-- Consent endpoint success rate: % of POST /api/me/consent calls returning 2xx
-- Data export delivery rate: % of export requests where R2 URL is returned within 60s
-- Account deletion processing rate: % of scheduled cleanup jobs completing without error
-
-**Key failure modes:**
-- R2 presigned URL generation fails → export hangs; detected by export request timeout rate; mitigation: check R2 bucket permissions and CORS config
-- SBOM generation cron fails → requests never fulfilled; detected by sbom_requests rows stuck in pending state > 24h; mitigation: check cron binding in wrangler.toml
-- Consent flag not persisted → users re-prompted on every session; detected by repeated consent events per user; mitigation: verify DB write in handlePostConsent
-
-**Rollback classification:** Mixed — consent/export/feedback routes are reversible. Account deletion (Step 3f) is irreversible once executed — deleted user data cannot be recovered. See IRREVERSIBLE note at Step 3f.
+Not gating; the user runs these once live credentials exist.
+- Replace `generateR2PresignedUrl` with a real implementation before the
+  first production SBOM delivery — the template throws until it is.
+- Run the translate commands from Step 5 if they were skipped.
+- Request an SBOM and confirm the email arrives with working R2 links.
 
 ---
 

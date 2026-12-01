@@ -62,4 +62,4 @@ process unless every non-intrusive option has been exhausted.
 - `~/.claude/rules/observability.md` — trace context and correlation for production debugging
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

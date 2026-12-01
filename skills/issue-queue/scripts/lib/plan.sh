@@ -7,7 +7,7 @@
 # session_log via session.sh; run_hook/HOOK_OUT/HOOK_RAN via hooks.sh; label
 # names, GH_LIST_LIMIT, wait_for_planned, label_wait_cause via labels.sh;
 # EXIT_* constants; IQ_SOURCE, IQ_EXECUTE, WORK_BRANCH, PLAN_MODEL,
-# PLAN_TIMEOUT, LOG_DIR, GH_TIMEOUT.
+# PLAN_TIMEOUT, LOG_DIR, GH_TIMEOUT, FINISH_NOTE; jq on PATH.
 #
 # Convention: nothing here is meant to run inside `$(...)`; results come back in
 # globals, and the 5/78 exits of sessions and hooks propagate straight out.
@@ -33,16 +33,30 @@
 #                            --branch $WORK_BRANCH; sets PLAN_OUTCOME (the
 #                            PLAN-MISSION line without its prefix, empty when
 #                            absent). A non-zero claude exit is only logged.
-#   park_issue <outcome>     "parked #N <reason>": relabel N queue:ready ->
-#                            needs-ruling, then exit EXIT_BLOCKED unless
-#                            IQ_SOURCE is next (a named issue stops the run).
-#                            A line without a number, or a failed relabel,
-#                            exits EXIT_NO_OUTCOME / EXIT_BLOCKED.
+#                            A `#N` that fails verify_issue_body runs no session:
+#                            PLAN_OUTCOME becomes `parked #N <refusal comment>`.
+#   verify_issue_body <N>    driver gate (D6, P3-03): 0 only when the newest
+#                            queue:ready LabeledEvent on #N is by PLAN_GH_LOGIN
+#                            and the body was not edited after it by any other
+#                            login. Any other state, including a failed gh call
+#                            or an unreadable answer, returns 1: one `say` line
+#                            "refused #N: ..." (also appended to FINISH_NOTE), a
+#                            comment on #N, and GATE_REASON set to its text,
+#                            which begins with GATE_EDITED or GATE_NOT_BY. plan_once
+#                            calls it for a picked #N before the planner runs;
+#                            handle_ready for the planner's own pick (source next).
+#   park_issue <outcome> [label]  "parked #N <reason>": relabel N <label>
+#                            (default queue:ready) -> needs-ruling, then exit
+#                            EXIT_BLOCKED unless IQ_SOURCE is next (a named issue
+#                            stops the run). A line without a number, or a failed
+#                            relabel, exits EXIT_NO_OUTCOME / EXIT_BLOCKED.
 #   handle_outcome <outcome> interprets PLAN_OUTCOME; sets PLAN_RESULT:
 #                              execute  ready + --execute: PLAN_BRIEF is the path
 #                                       from the ready line, PLAN_ISSUE the issue
 #                              done     planner says the queue is done
-#                              parked   issue parked (source next): loop on
+#                              parked   issue parked (source next): loop on;
+#                                       also when the planner's own pick fails
+#                                       the gate (queue:planned -> needs-ruling)
 #                            and exits itself for: ready without --execute (0),
 #                            waiting (10), blocked (2), no/unknown outcome (3).
 #                            D10: the brief comes from the ready line, and
@@ -67,6 +81,32 @@ PLAN_OUTCOME=''
 PLAN_RESULT=''
 PLAN_BRIEF=''
 PLAN_ISSUE=''
+GATE_REASON=''
+# Refusal comments begin with one of these (contract "Driver gate refusal").
+GATE_EDITED='queue: body edited after queue:ready'
+GATE_NOT_BY='queue: queue:ready not applied by'
+GATE_VERIFY_FAILED='could not verify the gate'
+# GitHub's page cap. `last` takes the newest label events: if any queue:ready
+# event is in this window, the newest one is too; if none is, the gate refuses.
+GATE_EVENT_WINDOW=100
+# shellcheck disable=SC2016 # $vars are GraphQL variables, passed with -F
+GATE_QUERY='query($owner:String!,$name:String!,$number:Int!,$last:Int!){repository(owner:$owner,name:$name){issue(number:$number){lastEditedAt editor{login} timelineItems(itemTypes:[LABELED_EVENT],last:$last){nodes{... on LabeledEvent{createdAt label{name} actor{login}}}}}}}'
+# The verdict, "<word>\t<login>": ok, edited, actor or unlabelled. GitHub's
+# DateTime is ISO 8601 UTC; fromdateiso8601 accepts only YYYY-MM-DDTHH:MM:SSZ
+# and turns it into epoch seconds, so the comparison is numeric, and any other
+# format, a GraphQL error or a missing issue makes jq fail (a refusal).
+# shellcheck disable=SC2016 # $vars are jq's, bound with --arg
+GATE_VERDICT_JQ='
+  if (.errors // []) != [] then error("graphql errors") else . end
+  | .data.repository.issue as $i
+  | ($i.timelineItems.nodes | map(select(.label.name == $ready))
+      | max_by(.createdAt | fromdateiso8601)) as $ev
+  | if $ev == null then "unlabelled\t"
+    elif $ev.actor.login != $login then "actor\t\($ev.actor.login // "unknown")"
+    elif $i.lastEditedAt == null then "ok\t"
+    elif ($i.lastEditedAt | fromdateiso8601) <= ($ev.createdAt | fromdateiso8601) then "ok\t"
+    elif $i.editor.login == $login then "ok\t"
+    else "edited\t\($i.editor.login // "unknown")" end'
 
 # Code review: gh lists at most GH_LIST_LIMIT issues and says nothing when it
 # cuts off. Revisit if queue:planned ever holds more than a few issues (the loop
@@ -84,14 +124,82 @@ planned_issue() {
   printf '%s\n' "$out"
 }
 
+# PLAN_GH_LOGIN, read once from gh; non-zero when gh fails or answers nothing.
+plan_login() {
+  if [[ -z "$PLAN_GH_LOGIN" ]]; then
+    PLAN_GH_LOGIN="$(timeout "$GH_TIMEOUT" gh api user --jq .login)" || PLAN_GH_LOGIN=''
+  fi
+  [[ -n "$PLAN_GH_LOGIN" ]]
+}
+
 brief_of() {
   local bodies
-  if [[ -z "$PLAN_GH_LOGIN" ]]; then
-    PLAN_GH_LOGIN="$(timeout "$GH_TIMEOUT" gh api user --jq .login)" || return 2
-  fi
+  plan_login || return 2
   bodies="$(timeout "$GH_TIMEOUT" gh issue view "$1" --json comments \
     --jq ".comments[] | select(.author.login == \"$PLAN_GH_LOGIN\") | .body")" || return 2
   grep -Eo "$PLAN_BRIEF_GREP" <<<"$bodies" | tail -n 1 | grep . || return 1
+}
+
+# _gate_refuse <issue> <comment> [log detail]: the refusal's log line, note and
+# comment. A failed comment is logged; the refusal stands either way.
+_gate_refuse() {
+  local line="refused #$1: ${3:-$2}"
+  GATE_REASON="$2"
+  say "$line"
+  FINISH_NOTE="${FINISH_NOTE:+$FINISH_NOTE; }$line"
+  timeout "$GH_TIMEOUT" gh issue comment "$1" --body "$2" || say "could not comment on #$1"
+}
+
+# _gate_unverified <issue> <detail>: gh failed or answered something unreadable.
+_gate_unverified() {
+  _gate_refuse "$1" "$GATE_NOT_BY ${PLAN_GH_LOGIN:-the queue gh account}: $GATE_VERIFY_FAILED ($2)" \
+    "$GATE_VERIFY_FAILED: $2"
+}
+
+# _gate_fetch <issue>: the GraphQL answer on stdout. {owner}/{repo} are gh's
+# placeholders for the current repository; no issue text reaches a command.
+_gate_fetch() {
+  timeout "$GH_TIMEOUT" gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$1" \
+    -F last="$GATE_EVENT_WINDOW" -f query="$GATE_QUERY"
+}
+
+verify_issue_body() { # <issue number>
+  local json verdict who
+  GATE_REASON=''
+  if [[ ! "$1" =~ ^[0-9]+$ ]] || ! plan_login; then
+    _gate_unverified "$1" "no issue number or no gh login"
+    return 1
+  fi
+  if ! json="$(_gate_fetch "$1")"; then
+    _gate_unverified "$1" "gh api graphql failed or timed out"
+    return 1
+  fi
+  if ! verdict="$(jq -er --arg login "$PLAN_GH_LOGIN" --arg ready "$READY_LABEL" \
+    "$GATE_VERDICT_JQ" <<<"$json" 2>/dev/null)"; then
+    _gate_unverified "$1" "unreadable answer: a GraphQL error, a missing field or a timestamp that is not ISO 8601 UTC"
+    return 1
+  fi
+  IFS=$'\t' read -r verdict who <<<"$verdict"
+  case "$verdict" in
+    ok) return 0 ;;
+    edited) _gate_refuse "$1" "$GATE_EDITED by $who" ;;
+    actor) _gate_refuse "$1" "$GATE_NOT_BY $PLAN_GH_LOGIN (the newest $READY_LABEL label event is by $who)" ;;
+    *) _gate_refuse "$1" "$GATE_NOT_BY $PLAN_GH_LOGIN (no $READY_LABEL label event found)" ;;
+  esac
+  return 1
+}
+
+# _gate_park_planned <issue>: the planner's own pick (source next) failed the
+# gate after it was labelled queue:planned. Park it like a parked outcome, then
+# wait until the planned listing drops it, so the next pass cannot execute it.
+_gate_park_planned() {
+  park_issue "parked #$1 $GATE_REASON" "$PLANNED_LABEL"
+  if ! wait_for_planned absent "$1"; then
+    say "blocked: $PLANNED_LABEL still lists refused #$1 after ${LABEL_WAIT_TIMEOUT}s ($(label_wait_cause)); stopping so it cannot run"
+    exit "$EXIT_BLOCKED"
+  fi
+  PLAN_BRIEF='' PLAN_ISSUE=''
+  PLAN_RESULT=parked
 }
 
 pick_hold() { # text of a `hold` line
@@ -129,6 +237,12 @@ pick_issue() {
 
 plan_once() {
   local log status=0
+  # A picked #N that fails the gate never reaches a planner session;
+  # handle_outcome parks it like any parked outcome.
+  if [[ "$1" == '#'* ]] && ! verify_issue_body "${1#\#}"; then
+    PLAN_OUTCOME="parked $1 $GATE_REASON"
+    return 0
+  fi
   log="$(session_log plan)"
   say "planning $1 (log $log)"
   run_claude "$log" "$PLAN_MODEL" "$PLAN_TIMEOUT" \
@@ -141,17 +255,17 @@ plan_once() {
 
 # The planner found a decision only the maintainer can make. Skip the issue, so
 # the rest of the queue keeps moving. Relabelling here means a retry cannot loop.
-park_issue() {
-  local issue
+park_issue() { # <outcome> [label to remove]
+  local issue from="${2:-$READY_LABEL}"
   if [[ ! "$1" =~ $PLAN_PARKED_PATTERN ]]; then
     say "planner named no issue number to park: $1"
     exit "$EXIT_NO_OUTCOME"
   fi
   issue="${BASH_REMATCH[1]}"
   say "parked #$issue: ${1#parked }"
-  timeout "$GH_TIMEOUT" gh issue edit "$issue" --remove-label "$READY_LABEL" \
+  timeout "$GH_TIMEOUT" gh issue edit "$issue" --remove-label "$from" \
     --add-label "$RULING_LABEL" || {
-    say "blocked: could not relabel #$issue $READY_LABEL -> $RULING_LABEL; relabel it by hand"
+    say "blocked: could not relabel #$issue $from -> $RULING_LABEL; relabel it by hand"
     exit "$EXIT_BLOCKED"
   }
   if [[ "$IQ_SOURCE" != next ]]; then
@@ -178,6 +292,11 @@ handle_ready() { # path from the ready line
       exit "$EXIT_BLOCKED"
     fi
     PLAN_ISSUE="${PLAN_ISSUE:-$LISTED_ISSUE}"
+  fi
+  # The planner chose the issue itself, so the gate runs now, before execution.
+  if [[ "$PICKED" == next ]] && ! verify_issue_body "$PLAN_ISSUE"; then
+    _gate_park_planned "$PLAN_ISSUE"
+    return 0
   fi
   PLAN_RESULT=execute
 }

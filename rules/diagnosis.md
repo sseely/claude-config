@@ -26,7 +26,7 @@ A fix is complete only when you can produce this artifact:
 This artifact cannot be produced by guessing. If you cannot produce it, you are
 not finished.
 
-## Method (non-negotiable)
+## Method
 - **Instrument before hypothesizing.** Read the source, add temporary/gated
   tracing, capture actual values. Confirm the mechanism against evidence before
   proposing any change.
@@ -46,20 +46,15 @@ not finished.
    you have documented it with evidence (a controlled experiment isolating the
    variable, not an assertion).
 
-**"This is hard," "this looks like enough," or "should we call it good enough?"
-are NOT stop conditions.** Do not offer them. If you are tempted to, that is the
-signal to instrument further, not to stop.
+"This is hard," "this looks like enough," and "should we call it good enough?"
+are not stop conditions. Do not offer them; if tempted, instrument further.
 
 ### Under autonomous execution
 
-The 2-fix-attempt cap in `rules/autonomous-execution.md` bounds edits, not
-inquiry. Halting on a spent budget is valid only when the decision-journal
-entry carries the artifact above; spending the budget is not a diagnosis.
+The 2-fix cap bounds edits, not inquiry; halting on it needs the artifact
+above in the journal entry (`rules/autonomous-execution.md`).
 
 ## Scope of change
-When you do apply a fix, prefer the change that addresses the **mechanism at its
-origin** over a broader edit that suppresses the symptom downstream. A targeted
-fix at the root is correct; a spread-out change that adjusts multiple symptom
-sites is a sign the root has not actually been found. If the root genuinely is a
-shared primitive (one cause, many call sites), say so explicitly and state why
-the change must be broad.
+Fix the mechanism at its origin, not the symptom downstream; many symptom
+sites mean the root is unfound. If one shared primitive causes it, say so and
+justify the broad change.

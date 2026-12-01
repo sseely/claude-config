@@ -1,6 +1,6 @@
 ---
 paths:
-  - "**/*.{ts,tsx,js,mjs,py,go,rs,java,kt,cs,rb,php}"
+  - "**/*.{ts,tsx,js,mjs,py,go,rs,java,kt,cs,rb,php,jsx,cjs,mts,cts,cpp,cc,cxx,hpp,h,c,ps1,psm1,swift,scala}"
 ---
 # String Formatting
 
@@ -21,7 +21,7 @@ language surveyed the difference is nanoseconds per call. It only matters
 inside a hot loop, and there the loop itself is the thing to fix.
 
 Per-language verdicts, and why PowerShell does not inherit the C# result,
-are in `docs/reference/string-formatting.md`.
+are in `~/.claude/docs/reference/string-formatting.md`.
 
 ## Accumulation in a loop
 

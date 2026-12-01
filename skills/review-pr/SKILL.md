@@ -56,23 +56,30 @@ that PR.
 The checkpoint is only trustworthy once you know which PR you are
 reviewing, so this check runs after Phase 1 has resolved the PR.
 
-Compute the code-review checkpoint name as that skill does
-(`/tmp/code-review-findings-<repo8>-<sha8>.md`, where `repo8` is
-`printf %s "$repo_root" | shasum | cut -c1-8` and `sha8` is the first 8
-chars of `head_sha`), then check whether `/tmp/review-pr-findings.md`
-exists.
+Compute two paths:
+
+- The review-pr findings file, keyed per PR:
+  `/tmp/review-pr-{number}-findings.md`.
+- The code-review checkpoint, named as that skill names it:
+  `/tmp/code-review-findings-<repo8>-<sha8>.md`, where `repo8` is
+  `printf %s "$repo_root" | shasum | cut -c1-8` and `sha8` is the first 8
+  chars of the **local** `git rev-parse HEAD` (not of `head_sha`; the
+  local checkout may differ from the PR head). That file's header `key`
+  field, not its name, ties it to this PR head (see Phase 3).
+
+Then check whether the findings file exists.
 
 **If it exists**, read its header and compare every identifier —
 `owner`, `repo`, `number`, and `head_sha` — to the values from Phase 1.
 
 - **All four match:** print
-  `Resuming: Phase 3 findings loaded from /tmp/review-pr-findings.md`,
+  `Resuming: Phase 3 findings loaded from /tmp/review-pr-{number}-findings.md`,
   skip Phases 2 and 3, and use the file's findings as the input to
   Phase 4.
-- **Any identifier differs:** the file belongs to another PR or to an
-  older head of this one. Print
+- **Any identifier differs:** the file belongs to another repo or to an
+  older head of this PR. Print
   `Discarding stale checkpoint (was {owner}/{repo}#{number}@{head_sha})`,
-  delete it, and also delete the keyed code-review checkpoint if
+  delete it, and also delete the code-review checkpoint path above if
   present (it was written by the same stale run). Continue to Phase 2.
 
 **If it does not exist:** continue to Phase 2 as normal.
@@ -117,7 +124,11 @@ Read `~/.claude/skills/code-review/SKILL.md` and execute the full
 parallel review defined there, using the PR diff and changed files as
 the scope (equivalent to passing the commit range as $ARGUMENTS).
 Tell that skill the scope is a **diff**, so its pre-existing-issue
-filter applies.
+filter applies. Pass `checkpoint-key=pr-{number}-{head_sha8}` in the
+skill arguments (`head_sha8` is the first 8 chars of `head_sha`) so its
+checkpoint is tied to this PR head. That skill strips the token before
+using the rest as scope and treats a checkpoint with a different key as
+stale.
 
 Three modifications apply when running from this skill:
 
@@ -140,7 +151,7 @@ Three modifications apply when running from this skill:
 ## Save findings checkpoint (after Phase 3 completes)
 
 Before anchoring, save all findings plus the PR identifiers to
-`/tmp/review-pr-findings.md`. This allows a resumed run (Phase 0) to
+`/tmp/review-pr-{number}-findings.md`. This allows a resumed run (Phase 0) to
 skip Phases 2–3 without re-running the code review.
 
 ```
@@ -250,7 +261,8 @@ Severity labels: `Critical`, `Warning`.
 ### Cleanup
 
 After the API call returns `PENDING`, delete
-`/tmp/review-pr-findings.md`, the keyed code-review checkpoint,
+`/tmp/review-pr-{number}-findings.md`, the code-review checkpoint
+(`/tmp/code-review-findings-<repo8>-<sha8>.md`, local HEAD8),
 `/tmp/review-pr-{owner}-{repo}-{number}-{head_sha}-files.json`, and
 `/tmp/review-pr-{owner}-{repo}-{number}-{head_sha}-payload.json`. A
 checkpoint that outlives its run is the next run's contamination.
@@ -288,10 +300,14 @@ Approve, or Request changes.
 - If `gh` is not authenticated, stop and tell the user to run
   `gh auth login`.
 - On a transient `gh`/network failure (5xx, connection refused, read
-  timeout), retry per `~/.claude/rules/retry-idempotency.md` (max 3
-  attempts, exponential backoff) before aborting. Do **not** retry on
-  4xx (404 missing PR, 403 auth) except 429 — honor `Retry-After`.
-  A 422 on the reviews call means validation failure: either a comment
+  timeout), Read `~/.claude/rules/retry-idempotency.md` and follow it.
+  The reviews `POST` is not idempotent, so before **each** retry of it,
+  run `gh api repos/{owner}/{repo}/pulls/{number}/reviews --paginate
+  --jq '[.[] | select(.state=="PENDING")] | map({id, user: .user.login})'`
+  and compare to the caller's login (`gh api user --jq .login`). A PENDING
+  review by the caller means the failed attempt landed: treat it as
+  success, use that review's `id`, and do not POST again.
+- A 422 on the reviews call means validation failure: either a comment
   line could not be anchored (fix the payload) or the user already has a
   PENDING review on this PR (list reviews, tell the user; do not retry
   verbatim). The PENDING-review cause is unverified against the GitHub

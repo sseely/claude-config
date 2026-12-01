@@ -30,6 +30,8 @@ Return changed files with a one-line summary of what changed; call out any Windo
 - Windows Communication Foundation transport security confirmed unchanged
 - Legacy code patterns maintained unless modernization is explicitly requested
 
+Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
+
 ## Required Rules
 - `~/.claude/rules/security.md` — input validation, injection prevention, secrets handling
 - `~/.claude/rules/code-principles.md` — SOLID, defensive coding, no magic literals
@@ -37,4 +39,4 @@ Return changed files with a one-line summary of what changed; call out any Windo
 - `~/.claude/rules/architecture.md` — migration patterns for modernizing legacy systems
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

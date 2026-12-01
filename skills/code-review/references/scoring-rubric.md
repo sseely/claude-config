@@ -37,8 +37,9 @@ Give scoring agents these numeric rules verbatim — do not paraphrase:
 
 Frequency is the wrong axis for security findings: an exploitable
 condition is low-frequency in normal traffic almost by definition, and
-`~/.claude/rules/pr-workflow.md` requires security vulnerabilities to be
-fixed regardless of where they sit. So, for any finding from Agent 2
+`~/.claude/rules/pr-workflow.md` says: "security vulnerabilities (injection,
+auth bypass, secrets exposure) must be fixed regardless of line count". So,
+for any finding from Agent 2
 (Security) or that describes missing auth/authz, injection, SSRF, XSS,
 secret exposure, or weak crypto:
 

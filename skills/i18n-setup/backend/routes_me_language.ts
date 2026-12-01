@@ -20,7 +20,7 @@ export async function handlePatchLanguage(
     return Response.json({ error: 'Invalid language code' }, { status: 400 });
   }
 
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     await db.query(
       `UPDATE users SET preferred_language = $2, updated_at = NOW() WHERE id = $1`,

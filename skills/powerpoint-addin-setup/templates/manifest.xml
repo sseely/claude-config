@@ -86,7 +86,7 @@
         <DesktopFormFactor>
 
           <!-- Ribbon button — opens the task pane -->
-          <ExtensionPoint xsi:type="PresentationCommandSurface">
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
             <OfficeTab id="TabHome">
               <!-- ADAPT: update Group id to match your add-in name (no spaces) -->
               <Group id="XXXXXXXX.Group">

@@ -46,7 +46,7 @@ repo itself. "Drift" here means three concrete, checkable signals:
    `.agent-notes/fleet-signals.md`. Any file that fails to parse is drift.
    `hooks/quality-gate.sh` appends each run's pass count to `.agent-notes/fleet-signals.md`'s
    `Frontmatter Pass/Total` column (row format: `| Date | Rules Lines |
-   Frontmatter Pass/Total | Hook Tests Pass |`).
+   Frontmatter Pass/Total | Hook Tests Pass | Inventory Check |`).
 2. **Inventory divergence.** A generated fleet inventory is checked against
    source via `scripts/gen-fleet-inventory.py --check` (per decision FD-7),
    which `hooks/quality-gate.sh` runs on every invocation.

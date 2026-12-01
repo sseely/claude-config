@@ -31,7 +31,8 @@ Model pinning (same unset semantics as agents above):
 
 | Model | Count |
 |---|---|
-| unset | 24 |
+| unset | 16 |
+| sonnet | 8 |
 
 Permission blast radius (`allowed-tools` pre-approves tools for the invoking turn only — it is a blast-radius signal, never a capability restriction; see FD-1):
 
@@ -89,27 +90,27 @@ Permission blast radius (`allowed-tools` pre-approves tools for the invoking tur
 
 | Path | Name | Model | Blast radius | Allowed-tools count |
 |---|---|---|---|---|
-| `skills/analytics-setup/SKILL.md` | analytics-setup | unset | broad (8+) | 8 |
-| `skills/auth-setup/SKILL.md` | auth-setup | unset | broad (8+) | 8 |
-| `skills/brand-knowvah/SKILL.md` | brand-knowvah | unset | moderate (4-7) | 7 |
+| `skills/analytics-setup/SKILL.md` | analytics-setup | sonnet | broad (8+) | 8 |
+| `skills/auth-setup/SKILL.md` | auth-setup | sonnet | broad (8+) | 8 |
+| `skills/brand-knowvah/SKILL.md` | brand-knowvah | sonnet | moderate (4-7) | 7 |
 | `skills/changelog-generator/SKILL.md` | changelog-generator | unset | none | 0 |
 | `skills/code-review/SKILL.md` | code-review | unset | none | 0 |
 | `skills/commit/SKILL.md` | commit | unset | narrow (1-3) | 1 |
-| `skills/compliance-setup/SKILL.md` | compliance-setup | unset | moderate (4-7) | 7 |
+| `skills/compliance-setup/SKILL.md` | compliance-setup | sonnet | moderate (4-7) | 7 |
 | `skills/explore/SKILL.md` | explore | unset | none | 0 |
 | `skills/file-organizer/SKILL.md` | file-organizer | unset | none | 0 |
 | `skills/fix/SKILL.md` | fix | unset | none | 0 |
-| `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 9 |
-| `skills/i18n-setup/SKILL.md` | i18n-setup | unset | broad (8+) | 8 |
+| `skills/forge-app/SKILL.md` | forge-app | unset | broad (8+) | 8 |
+| `skills/i18n-setup/SKILL.md` | i18n-setup | sonnet | broad (8+) | 8 |
 | `skills/issue-queue/SKILL.md` | issue-queue | unset | none | 0 |
-| `skills/payments-setup/SKILL.md` | payments-setup | unset | broad (8+) | 8 |
-| `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 10 |
-| `skills/powerpoint-addin-setup/SKILL.md` | powerpoint-addin-setup | unset | broad (8+) | 8 |
+| `skills/payments-setup/SKILL.md` | payments-setup | sonnet | broad (8+) | 8 |
+| `skills/plan-mission/SKILL.md` | plan-mission | unset | broad (8+) | 9 |
+| `skills/powerpoint-addin-setup/SKILL.md` | powerpoint-addin-setup | sonnet | broad (8+) | 8 |
 | `skills/project-bootstrap/SKILL.md` | project-bootstrap | unset | broad (8+) | 8 |
 | `skills/review-pr/SKILL.md` | review-pr | unset | none | 0 |
 | `skills/sandbox/SKILL.md` | sandbox | unset | moderate (4-7) | 4 |
-| `skills/self-improve/SKILL.md` | self-improve | unset | broad (8+) | 10 |
-| `skills/testing-setup/SKILL.md` | testing-setup | unset | broad (8+) | 8 |
+| `skills/self-improve/SKILL.md` | self-improve | unset | broad (8+) | 9 |
+| `skills/testing-setup/SKILL.md` | testing-setup | sonnet | broad (8+) | 8 |
 | `skills/upgrade-deps/SKILL.md` | upgrade-deps | unset | none | 0 |
 | `skills/video-downloader/SKILL.md` | video-downloader | unset | none | 0 |
 | `skills/webapp-testing/SKILL.md` | webapp-testing | unset | none | 0 |

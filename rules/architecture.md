@@ -21,8 +21,9 @@ is far more dangerous than one that touches 30 files internally.
 ## Architecture Decision Records (ADRs)
 
 Write an ADR when a decision affects multiple services/teams, changes a
-data model or API contract, adds a dependency, is expensive to reverse,
-or contradicts an existing pattern. Format: `docs/reference/architecture.md`.
+data model or API contract, adds a new runtime service/framework
+dependency, is expensive to reverse,
+or contradicts an existing pattern. Format: `~/.claude/docs/reference/architecture.md`.
 
 ## Fitness functions
 
@@ -48,20 +49,11 @@ staged rollout (dark launch or feature flag) where possible.
 ## Backwards compatibility and migrations
 
 Choose the migration pattern and write the rollback path before the
-forward path. Taxonomy and patterns: `docs/reference/architecture.md`.
+forward path. Taxonomy and patterns: `~/.claude/docs/reference/architecture.md`.
 
 ## Evolutionary architecture
 
-- **Encapsulate variation** — put the thing most likely to change behind
-  an interface. Don't expose implementation details across module
-  boundaries.
-- **Limit coupling** — measure coupling by the number of callers that
-  must change when a component changes. High coupling is a liability.
-- **Prefer composition over inheritance** — inheritance creates tight
-  coupling to parent behavior. Composition is reversible.
-- **Conway's Law is real** — if two teams own a component jointly, it
-  will develop a seam between their ownership boundaries. Design for
-  that seam explicitly.
+Hide what is likeliest to change behind an interface, limit coupling, prefer composition over inheritance, and design explicitly for team-ownership seams (Conway's Law): `~/.claude/docs/reference/architecture.md`.
 
 ## When to escalate
 

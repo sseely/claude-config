@@ -19,6 +19,7 @@ constraint adherence -- never string-equality against a golden response.
 
 INVOCATION MECHANISM: each case runs
     claude -p --system-prompt <agent body> --model <resolved model>
+           [--effort <frontmatter effort>]
            --permission-mode plan --output-format json
            --strict-mcp-config --tools "" --setting-sources ""
            <case input>
@@ -60,8 +61,8 @@ REQUIRED_CASE_FIELDS = ("id", "agent", "category", "input", "pass_criterion", "g
 VALID_CATEGORIES = {"format", "adherence", "accuracy", "refusal"}
 VALID_GRADINGS = {"deterministic", "judgment"}
 
-# agent name -> (frontmatter model, system-prompt body)
-AgentIndex = dict[str, tuple[str | None, str]]
+# agent name -> (frontmatter model, frontmatter effort, system-prompt body)
+AgentIndex = dict[str, tuple[str | None, str | None, str]]
 
 
 class CaseError(Exception):
@@ -118,23 +119,26 @@ def discover_cases(cases_dir: Path) -> list[dict]:
     return cases
 
 
-def parse_agent_frontmatter(md_path: Path) -> tuple[str | None, str | None, str]:
-    """Return (name, model, body) for an agent markdown file.
+def parse_agent_frontmatter(
+    md_path: Path,
+) -> tuple[str | None, str | None, str | None, str]:
+    """Return (name, model, effort, body) for an agent markdown file.
 
     `body` is the file content after the closing `---`, with a leading
     blank line stripped. Frontmatter is parsed line-by-line (key: value);
-    good enough for this repo's single-line `name:`/`model:` fields --
-    no YAML parser needed (system python3 has no pyyaml).
+    good enough for this repo's single-line `name:`/`model:`/`effort:`
+    fields -- no YAML parser needed (system python3 has no pyyaml).
+    `effort` is None when the agent declares none (P3-104).
     """
     text = md_path.read_text(encoding="utf-8")
     if not text.startswith("---"):
-        return None, None, text
+        return None, None, None, text
     end = text.find("\n---", 3)
     if end == -1:
-        return None, None, text
+        return None, None, None, text
     frontmatter = text[3:end]
     body = text[end + 4 :].lstrip("\n")
-    name = model = None
+    name = model = effort = None
     for line in frontmatter.splitlines():
         if ":" not in line:
             continue
@@ -145,17 +149,19 @@ def parse_agent_frontmatter(md_path: Path) -> tuple[str | None, str | None, str]
             name = value
         elif key == "model":
             model = value
-    return name, model, body
+        elif key == "effort":
+            effort = value
+    return name, model, effort, body
 
 
 def build_agent_index(agents_dir: Path) -> AgentIndex:
-    """Map agent name -> (model, system-prompt body) for every agent .md
-    file under agents_dir (recursive)."""
+    """Map agent name -> (model, effort, system-prompt body) for every agent
+    .md file under agents_dir (recursive)."""
     index: AgentIndex = {}
     for path in agents_dir.rglob("*.md"):
-        name, model, body = parse_agent_frontmatter(path)
+        name, model, effort, body = parse_agent_frontmatter(path)
         if name:
-            index[name] = (model, body)
+            index[name] = (model, effort, body)
     return index
 
 
@@ -167,7 +173,13 @@ def resolve_model(frontmatter_model: str | None) -> str:
     return frontmatter_model
 
 
-def _build_claude_cmd(system_prompt: str, model: str, case_input: str) -> list[str]:
+def _build_claude_cmd(
+    system_prompt: str, model: str, case_input: str, effort: str | None = None
+) -> list[str]:
+    """Build the headless argv. `effort` (the agent's frontmatter `effort:`)
+    becomes `--effort <level>`; None adds no flag so the CLI default applies
+    (P3-104: without this, `effort: high` agents ran at the default)."""
+    effort_args = ["--effort", effort] if effort else []
     return [
         "claude",
         "-p",
@@ -175,6 +187,7 @@ def _build_claude_cmd(system_prompt: str, model: str, case_input: str) -> list[s
         system_prompt,
         "--model",
         model,
+        *effort_args,
         "--permission-mode",
         "plan",
         "--output-format",
@@ -258,7 +271,11 @@ def _parse_claude_stdout(proc: subprocess.CompletedProcess[str]) -> dict:
 
 
 def invoke_agent(
-    system_prompt: str, model: str, case_input: str, timeout_s: int
+    system_prompt: str,
+    model: str,
+    case_input: str,
+    timeout_s: int,
+    effort: str | None = None,
 ) -> dict:
     """Run one headless `claude -p` invocation and return a normalized
     result dict: {"ok": bool, "text": str, "duration_ms": int, "detail": str}.
@@ -267,7 +284,7 @@ def invoke_agent(
     JSON output, or an `is_error` response -- in every such case `detail`
     carries enough to diagnose without re-running.
     """
-    cmd = _build_claude_cmd(system_prompt, model, case_input)
+    cmd = _build_claude_cmd(system_prompt, model, case_input, effort)
     failure, proc = _run_claude_subprocess(cmd, timeout_s)
     if failure is not None:
         return failure
@@ -357,9 +374,9 @@ def _resolve_and_invoke(
             f"no agent markdown file found with name {agent_name!r} under agents/",
             0,
         )
-    frontmatter_model, system_prompt = agent_index[case["agent"]]
+    frontmatter_model, effort, system_prompt = agent_index[case["agent"]]
     model = resolve_model(frontmatter_model)
-    invocation = invoke_agent(system_prompt, model, case["input"], timeout_s)
+    invocation = invoke_agent(system_prompt, model, case["input"], timeout_s, effort)
     return invocation, "", invocation["duration_ms"]
 
 

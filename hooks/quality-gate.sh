@@ -192,7 +192,7 @@ fi
 # ~/.claude fleet self-check gates.
 # Anchored on this script's own location (not $PROJECT_DIR/cwd) so they
 # always check the real ~/.claude tree, matching code-review-tasks.md's
-# `[ "$(cat ~/.claude/rules/*.md | wc -l)" -le 2020 ]` check regardless of
+# `[ "$(cat ~/.claude/rules/*.md | wc -l)" -le 1218 ]` check regardless of
 # which project directory quality-gate.sh was invoked against. Guarded by
 # an exact-path comparison against $CLAUDE_DIR (F010) — the previous guard,
 # `[[ -d "$CLAUDE_DIR/rules" ]]`, was a tautology (always true, since
@@ -201,7 +201,7 @@ fi
 if [[ "$(cd "$PROJECT_DIR" && pwd)" == "$CLAUDE_DIR" ]]; then
     RULES_LINES="$(cat "$CLAUDE_DIR"/rules/*.md | wc -l | tr -d ' ')"
     export RULES_LINES CLAUDE_DIR
-    run_gate "rules-line-cap" '[ "$(cat "$CLAUDE_DIR"/rules/*.md | wc -l)" -le 2020 ]'
+    run_gate "rules-line-cap" '[ "$(cat "$CLAUDE_DIR"/rules/*.md | wc -l)" -le 1218 ]'
 
     # Gate: every agents/**/*.md and skills/*/SKILL.md must pass
     # check-frontmatter.py (invoked exactly as the PostToolUse hook is).

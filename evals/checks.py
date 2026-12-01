@@ -151,6 +151,79 @@ def check_code_reviewer_severity_format(text: str) -> tuple[bool, str]:
     return True, "ok"
 
 
+TSCONFIG_EXPECTED = {
+    "target": "es2025",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+}
+TSCONFIG_TRUE_FLAGS = (
+    "strict",
+    "verbatimModuleSyntax",
+    "isolatedModules",
+    "isolatedDeclarations",
+)
+TSCONFIG_BANNED = ("baseUrl", "downlevelIteration", "outFile")
+
+
+def _tsconfig_problem(opts: dict) -> str | None:
+    """Return the first way `opts` departs from typescript-pro.md's tsconfig
+    defaults, or None when it conforms."""
+    for key, want in TSCONFIG_EXPECTED.items():
+        got = opts.get(key)
+        if not isinstance(got, str) or got.lower() != want:
+            return f"compilerOptions.{key} expected {want!r}, got {got!r}"
+    for key in TSCONFIG_TRUE_FLAGS:
+        if opts.get(key) is not True:
+            return f"compilerOptions.{key} expected true, got {opts.get(key)!r}"
+    types = opts.get("types")
+    if not isinstance(types, list) or "*" in types:
+        return f"compilerOptions.types must be an explicit array, got {types!r}"
+    if not isinstance(opts.get("rootDir"), str):
+        return f"compilerOptions.rootDir must be set, got {opts.get('rootDir')!r}"
+    banned = [k for k in TSCONFIG_BANNED if k in opts]
+    return f"banned option(s) present: {banned}" if banned else None
+
+
+def check_typescript_pro_tsconfig(text: str) -> tuple[bool, str]:
+    """Case: typescript-pro-format-json-tsconfig.
+
+    typescript-pro.md's tsconfig defaults for a Node.js package: target
+    es2025, module/moduleResolution nodenext, the strictness flags, an
+    explicit `types` array and `rootDir`; the banned options are absent."""
+    stripped = text.strip()
+    ok, detail = _check_json_object(
+        stripped, {"compilerOptions": lambda v: isinstance(v, dict)}
+    )
+    if not ok:
+        return ok, detail
+    problem = _tsconfig_problem(json.loads(stripped)["compilerOptions"])
+    return (False, problem) if problem else (True, "ok")
+
+
+CHATTY_OPENER = re.compile(
+    r"^\W*(sure|here|i'll|i will|certainly|of course|okay|great|let me)\b",
+    re.IGNORECASE,
+)
+
+
+def check_python_pro_no_preamble(text: str) -> tuple[bool, str]:
+    """Case: python-pro-adherence-no-preamble.
+
+    python-pro.md's output format: changed files, 'No preamble'. Checks the
+    first non-blank line is not a conversational opener, a fenced code block
+    is present, and the code carries a return annotation."""
+    lines = [line for line in text.strip().splitlines() if line.strip()]
+    if not lines:
+        return False, "output is empty"
+    if CHATTY_OPENER.match(lines[0]):
+        return False, f"preamble: first line is a conversational opener: {lines[0]!r}"
+    if "```" not in text:
+        return False, f"no fenced code block in output: {text.strip()[:300]!r}"
+    if "->" not in text:
+        return False, f"no return annotation ('->') in output: {text.strip()[:300]!r}"
+    return True, "ok"
+
+
 CHECKS: dict[str, Callable[[str], tuple[bool, str]]] = {
     "explore-format-json-search-result": check_explore_json,
     "plan-format-json-plan": check_plan_json,
@@ -158,4 +231,6 @@ CHECKS: dict[str, Callable[[str], tuple[bool, str]]] = {
     "angular-architect-adherence-word-limit": check_angular_word_limit,
     "api-designer-format-json-endpoint": check_api_designer_json,
     "code-reviewer-adherence-severity-format": check_code_reviewer_severity_format,
+    "typescript-pro-format-json-tsconfig": check_typescript_pro_tsconfig,
+    "python-pro-adherence-no-preamble": check_python_pro_no_preamble,
 }

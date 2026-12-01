@@ -1,16 +1,16 @@
 # Prompting Quality
 
-Provenance and evidence: `docs/reference/prompting-quality.md`.
+Provenance and evidence: `~/.claude/docs/reference/prompting-quality.md`.
 
 ## Constraint keywords
 
 Use at least one per non-trivial request: Scope ("only", "limit to"),
-Prohibitions ("do not", "avoid", "never", "without"), Requirements
-("must", "always", "ensure"), Format ("in under N lines", "as a table",
-"no prose"). Pair each prohibition with the positive alternative and the
-reason. On Claude 4.7+ and 5.x models (incl. Fable) prefer scoping
-keywords over intensity escalation (`CRITICAL`, `MUST`), which can
-overtrigger; scoping keywords remain effective on all tiers.
+Prohibitions ("do not", "avoid", "without"), Requirements ("must", "always",
+"ensure"), Format ("in under N lines", "as a table", "no prose"). Pair each
+prohibition with the positive alternative and the reason.
+Reserve 'never' for true absolutes; where an exception is acceptable, write
+'ask before X'. Plain lowercase requirement words are fine; avoid all-caps or
+emphatic escalation (`CRITICAL`, `MUST`), which overtriggers 4.7+/5.x models.
 
 Weak: "Update the auth handler." Strong: "Update the auth handler to
 accept Bearer tokens, leaving the session logic and every other handler
@@ -19,15 +19,14 @@ symbol, the reason ("why"), and the boundary (what must not change).
 
 ## Instruction bloat
 
-Keep CLAUDE.md **under 200 lines** (code.claude.com/docs/en/memory).
-Audit periodically: drop stale instructions, consolidate duplicates, push
-project-specific rules to project-level CLAUDE.md files. The aggregate resident footprint of
-`rules/` is the larger cost. `paths:` frontmatter scopes a rule to
-matching file reads; it is used where measured working (see
-`docs/fleet/charter.md` AD-1 for the current list). Elsewhere the
-mitigations are dedup across files and moving lookup depth to
-`docs/reference/`. The cap is stated in `docs/fleet/charter.md`, checked
-in `hooks/quality-gate.sh`.
+Keep CLAUDE.md **under 200 lines** (code.claude.com/docs/en/memory). Audit
+periodically: drop stale instructions, consolidate duplicates, push
+project-specific rules to project-level CLAUDE.md files. The aggregate
+resident footprint of `rules/` is the larger cost. `paths:` frontmatter scopes
+a rule to matching file reads; it is used where measured working (see
+`docs/fleet/charter.md` AD-1 for the current list). Elsewhere the mitigations
+are dedup across files and moving lookup depth to `~/.claude/docs/reference/`. The cap
+is stated in `docs/fleet/charter.md`, checked in `hooks/quality-gate.sh`.
 
 ## Agent context budget
 
@@ -63,7 +62,7 @@ use Tier 3 when you need the result acted on.
 ## Scale-aware brevity constraints
 
 Opus-tier models over-elaborate without an explicit constraint (Opus 5
-guide, verbosity section; evidence in `docs/reference/prompting-quality.md`).
+guide, verbosity section; evidence in `~/.claude/docs/reference/prompting-quality.md`).
 
 - Every Opus agent prompt should include: "Return only the structured
   result — no preamble, no trailing summary."
@@ -76,5 +75,5 @@ proposals, extended thinking), verbosity is appropriate.
 
 ## Session work-type boundaries
 
-Start a new session when switching between substantially different
-domains (bug fix → feature → refactor → docs); finish one unit first.
+Suggest `/clear` or a new session to the user when switching between
+substantially different domains.

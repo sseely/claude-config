@@ -38,8 +38,8 @@ or hook that verifies it) or **unverified intention** (no check exists yet).
   enforced by `hooks/check-complexity.py`, blocking on `Write`/`Edit`:
   500-line file cap, 30-NLOC function cap, cyclomatic complexity ≤10,
   ≤5 parameters (`rules/code-principles.md`).
-- `rules/` stays under its 2020-line cap — checked by `test $(cat rules/*.md
-  | wc -l) -le 2020`.
+- `rules/` stays under its 1218-line cap — checked by `test $(cat rules/*.md
+  | wc -l) -le 1218`.
 - No rule file adds `paths:` frontmatter except `rules/api-design.md`,
   `rules/diagrams.md`, `rules/observability.md`, `rules/retry-idempotency.md`
   and `rules/string-formatting.md` (diagrams.md piloted T16 green; the other

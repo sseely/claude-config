@@ -1,0 +1,5 @@
+{
+  "name": "code-review",
+  "description": "Pilot package of the user code-review skill for claude plugin eval (T38).",
+  "version": "0.0.1"
+}

@@ -116,6 +116,20 @@ export default defineConfig({
     // maxWorkers: 1,
     // isolate: false,
 
+    // ADAPT: uncomment ONLY if a run that passes every test still exits 1 with
+    // "TypeError: This socket has been closed." unhandled errors after
+    // `pool.end()`. workerd rejects an internal promise when pg-cloudflare
+    // closes its socket; no promise pg-cloudflare creates is the unhandled
+    // one (observed in the 2026-10 smoke run), so the error is filtered here by
+    // message + stack rather than fixed at the source. Needs vitest >= 4.0.0.
+    // The filter is narrow: any other unhandled error still fails the run.
+    // onUnhandledError(error): boolean | void {
+    //   const fromPgCloudflare = error.stack?.includes('pg-cloudflare') ?? false;
+    //   if (fromPgCloudflare && error.message.includes('This socket has been closed')) {
+    //     return false;
+    //   }
+    // },
+
     coverage: {
       // v8 requires node:inspector, which workerd does not support.
       // Istanbul instruments at transform time — use it instead.

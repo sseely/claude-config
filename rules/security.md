@@ -43,6 +43,12 @@ from outside the process.
 - Never pass user input to shell commands (command injection)
 - Validate and sanitize URLs before server-side fetches (SSRF)
 
+## Dependency adoption
+
+- Vet before adding: maintenance activity, licence, known advisories
+- Pin versions and commit lockfiles
+- Prefer the platform or stdlib over a new package
+
 ## Environment variables
 
 - Naming: ALL_CAPS_SNAKE_CASE, prefixed by service/feature domain
@@ -52,4 +58,4 @@ from outside the process.
 - Never log a secret's raw value, even in debug mode — log only presence
   (`AUTH_JWT_SECRET: set`).
 
-Detail: `docs/reference/environment.md`.
+Detail: `~/.claude/docs/reference/environment.md`.

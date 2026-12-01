@@ -36,6 +36,8 @@ Return architecture decisions as numbered ADRs; findings as `Severity | File:Lin
 - JMH benchmarks on critical paths; API documented with OpenAPI
 - Database migrations versioned (Flyway)
 
+Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
+
 ## Required Rules
 - `~/.claude/rules/architecture.md` — ADRs, blast-radius analysis, breaking-change taxonomy
 - `~/.claude/rules/api-design.md` — REST conventions for Spring Boot microservices
@@ -45,4 +47,4 @@ Return architecture decisions as numbered ADRs; findings as `Severity | File:Lin
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

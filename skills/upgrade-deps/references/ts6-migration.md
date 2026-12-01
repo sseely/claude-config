@@ -61,21 +61,8 @@ If no TS5 patterns are found, skip this and proceed normally.
 
 Regardless of whether TS5 patterns were found, if the project does
 not already run `tsgo --noEmit` or `--stableTypeOrdering` in CI,
-add a **Suggestion** to the final report:
+add a **Suggestion** to the final report (Phase 7 "Suggestions" slot):
 
 > Consider adding `npx tsgo --noEmit` as a non-blocking CI job and
 > `--stableTypeOrdering` to your test script to detect TS7
 > incompatibilities before they become hard errors.
-
-### Monorepo conflict resolution
-
-If a workspace layout is detected (presence of `pnpm-workspace.yaml`, `lerna.json`,
-`nx.json`, or `workspaces` field in root `package.json`):
-
-1. Check for incompatible shared dependency versions across packages:
-   `pnpm ls --recursive --json 2>/dev/null | jq '[.[] | {name, version}]'` or equivalent
-2. If two packages require incompatible versions of the same dependency:
-   - Pin the shared dependency at the root `package.json` with a version satisfying both
-   - Document the pin in the PR description: "Pinned <package>@<version> at root to resolve
-     cross-workspace conflict between <pkg-a>@<req-a> and <pkg-b>@<req-b>"
-3. If no compatible version exists, flag the conflict and stop — do not auto-resolve

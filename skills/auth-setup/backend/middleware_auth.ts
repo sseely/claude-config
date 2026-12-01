@@ -33,7 +33,7 @@ export async function requireAuth(request: Request, env: Env): Promise<User | nu
     const userId = await getSessionUserId(env, token);
     if (!userId) return null;
 
-    const db = await createDbClient(env);
+    const db = createDbClient(env);
     try {
       const { rows } = await db.query<User>(
         `SELECT id, linkedin_id, google_id, microsoft_id,
@@ -49,7 +49,7 @@ export async function requireAuth(request: Request, env: Env): Promise<User | nu
     }
   } catch (err) {
     requestLogger(logger, request).error('requireAuth failed', {
-      err: err instanceof Error ? err.message : String(err),
+      error: err instanceof Error ? err.message : String(err),
     });
     return null;
   }

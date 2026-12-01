@@ -17,12 +17,6 @@ Before building, identify what defines "done":
 Two equal failure modes: trimming a required item because it "looks
 unused," and inventing an unrequested one because it "might help."
 
-## SOLID
-
-Single Responsibility, Open/Closed (extend by adding code), Liskov
-Substitution, Interface Segregation (narrow interfaces), Dependency
-Inversion (depend on abstractions): `docs/reference/code-principles.md`.
-
 ## Defensive code
 
 Don't write guards for states that genuinely cannot occur — but
@@ -59,12 +53,13 @@ Flag `XMLHttpRequest`, `require('http')`, or unnecessary HTTP libraries
 when native fetch would work (runtime table: reference doc).
 
 Dead code: see `pr-workflow.md` — Pre-existing violations section.
+
 ## Complexity limits (hook-enforced)
 
 These are not advisory. `hooks/check-complexity.py` runs as a
 `PostToolUse` hook on every `Write`/`Edit` and **blocks** the write when
 a threshold is exceeded (500-line files, 30 NLOC functions, CCN 10,
-5 params) — not restated here. Write to the limits from the start rather
+5 params). Write to the limits from the start rather
 than discovering them by being blocked.
 
 Skipped: test, fixture, mock, vendor, build dirs. Function-level checks
@@ -75,11 +70,13 @@ For ported code we do not own, add a path/glob to `hooks/complexity-ignore`
 ## Naming
 
 - Folder layout: `src/{api,services,repository,models,lib,workers,config}`,
-  `test/helpers/`. Deviations documented in the project's CLAUDE.md.
-- Symbol case: camelCase (functions/variables), PascalCase
-  (classes/interfaces), UPPER_SNAKE_CASE (module-level constants).
+  `test/helpers/`. Greenfield: use this layout. Existing projects: match the
+  existing layout.
+- Symbol case: use the language's idiomatic case. JS/TS: camelCase
+  (functions/variables), PascalCase (classes/interfaces), UPPER_SNAKE_CASE
+  (module-level constants).
 - DB naming: indexes `idx_<table>_<columns>`, foreign keys
   `fk_<table>_<ref>`; tables/columns snake_case.
 
 Detail (file-naming table, test colocation):
-`docs/reference/naming-conventions.md`.
+`~/.claude/docs/reference/naming-conventions.md`.

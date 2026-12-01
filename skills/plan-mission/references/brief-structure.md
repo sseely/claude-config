@@ -4,6 +4,20 @@ Full directory layout, generation steps, and document hygiene rules
 for Phase 7 of `skills/plan-mission/SKILL.md`. Linked from SKILL.md —
 read this when you reach Phase 7.
 
+## Brief contract
+
+- **Location:** `plans/<name>/` under the project root; `README.md` there is
+  the entry point (the path the planner reports and the executor is given).
+- **Tracked or ignored:** per SKILL.md Phase 7: `plans/` and `.claude/` are
+  gitignored unless the project already tracks them (`git ls-files plans
+  .claude`); tracked paths stay as they are.
+- **A blocked unattended run:** leaves no brief, because the tree, baseline and
+  branch checks run before Phase 7. It keeps `.plan-mission-progress.md` so a
+  later run can resume. A `parked` run deletes that file too.
+- **What an executor needs mounted:** the brief directory `plans/<name>/` and
+  `~/.claude/docs/reference/` (the rules' `~/.claude/docs/reference/...` pointers and
+  `autonomous-execution.md` resolve there).
+
 ## Directory structure
 
 ```
@@ -41,7 +55,7 @@ overview docs.
    - Quality gate commands (from Phase 1)
    - Table of batches with status checkboxes
    - Links to every other doc in the plan
-   - An instruction to read `docs/reference/autonomous-execution.md`
+   - An instruction to read `~/.claude/docs/reference/autonomous-execution.md`
      at mission start — `rules/autonomous-execution.md` is now a stub
    This is what the executor re-reads after compaction. Keep it
    under 200 lines — it must fit comfortably in context alongside
@@ -101,7 +115,7 @@ overview docs.
    Write to `.claude/settings.autonomous.json` (NOT the active
    settings.json — the user toggles it on via
    `~/.claude/hooks/autonomous-toggle.sh`).
-9. Ensure `plans/` and `.claude/` are in `.gitignore`.
+9. Apply SKILL.md Phase 7's .gitignore rule.
 
 ## Document hygiene
 

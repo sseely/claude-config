@@ -48,5 +48,5 @@ Return findings as a table or bullets — `Severity | File:Line | Issue | Fix`, 
 - `~/.claude/rules/api-design.md` — status-code semantics for authn/authz failures
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.
 

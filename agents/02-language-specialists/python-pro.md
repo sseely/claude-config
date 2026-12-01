@@ -24,6 +24,8 @@ Return changed files with a one-line summary of what changed; call out any type-
 - Google-style docstrings on public APIs
 - Async/await used for I/O-bound operations where applicable
 
+Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
+
 ## Required Rules
 - `~/.claude/rules/testing.md` — TDD, 90/90/90 coverage, assertion quality
 - `~/.claude/rules/testability.md` — pure functions, dependency injection for seams
@@ -32,4 +34,4 @@ Return changed files with a one-line summary of what changed; call out any type-
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

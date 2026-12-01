@@ -11,9 +11,9 @@ description: >
 disable-model-invocation: false
 ---
 
-Model routing: Sonnet for implementation and verification; Opus only for explicit architectural decisions.
-
 # Upgrade Dependencies
+
+Model routing: Sonnet for implementation and verification; Opus only for explicit architectural decisions.
 
 Audit and upgrade all dependencies for the current project.
 
@@ -76,6 +76,17 @@ indicators. Build a roster of detected languages.
 If multiple manifests are found, build the full roster — all detected
 languages get an agent, one agent per language, each with a write-set
 disjoint from the others (see `parallelism.md`).
+
+If a workspace layout is detected (`pnpm-workspace.yaml`, `lerna.json`,
+`nx.json`, or a `workspaces` field in the root `package.json`), check for
+incompatible shared dependency versions across packages
+(`pnpm ls --recursive --json 2>/dev/null | jq '[.[] | {name, version}]'`
+or equivalent). If two packages need incompatible versions of one
+dependency, pin it at the root `package.json` with a version satisfying
+both and record it in the PR description ("Pinned <package>@<version> at
+root to resolve cross-workspace conflict between <pkg-a>@<req-a> and
+<pkg-b>@<req-b>"). If no compatible version exists, flag the conflict and
+stop; do not auto-resolve.
 
 | Signal | Agent |
 |--------|-------|
@@ -204,7 +215,9 @@ Tell the user:
 
 Then delete `.upgrade-deps-progress.md` (the mission brief carries the
 state; a leftover file would make the next run resume an abandoned path),
-tell the user it was deleted, and stop — plan-mission takes over.
+and delete the empty branch from Phase 0.5 (no manifest was touched):
+`git switch - && git branch -D <branch>`; skip this if no branch was made.
+Tell the user both were deleted, and stop — plan-mission takes over.
 
 On success (direct-execution path), mark `- [x] phase-3-scope-evaluation` in `.upgrade-deps-progress.md`.
 
@@ -335,7 +348,7 @@ Focus on:
   - Do tests cover the changed behavior?
   - Any new magic strings/literals introduced by version changes?
   - Any `any` casts or type suppressions added to silence upgrade errors?
-  - Lockfile updated and committed?
+  - Lockfile regenerated and consistent with the manifest (uncommitted is expected)
 
 Output: APPROVE or a list of required changes with file:line.
 Mark each finding as NEW or RECURRING (appeared in a prior iteration).
@@ -365,6 +378,8 @@ Report:
 - Security issues resolved (list)
 - Iterations needed for review approval
 - Any packages intentionally left at current version and why
+- Suggestions: the Phase 1B CI suggestion (`tsgo --noEmit`,
+  `--stableTypeOrdering`) when it applied
 
 Suggest one logical commit per ecosystem or major-version group (per
 `rules/commits.md` and `rules/pr-workflow.md`), e.g.:

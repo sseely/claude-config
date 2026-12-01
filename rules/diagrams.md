@@ -3,11 +3,12 @@ paths:
   - "**/*.puml"
   - "**/*.md"
 ---
+<!-- Code review: paths **/*.md loads on any note read; lost after compaction. Revisit if diagrams drawn in chat ignore this rule. -->
 
 # Diagrams
 
 PlantUML is the default for every generated diagram — fenced ```` ```plantuml ````
-blocks in Markdown, `.puml` files standalone. Never use ASCII art or prose
+blocks in Markdown, `.puml` files standalone. Do not use ASCII art or prose
 where a diagram type fits.
 
 Two exceptions only:
@@ -18,4 +19,4 @@ Two exceptions only:
 
 Full rubric (diagram type by question), tie-breakers, and quality bar
 (label every edge, cap ~15 nodes, current-or-proposed not both):
-`docs/reference/diagrams.md`.
+`~/.claude/docs/reference/diagrams.md`.

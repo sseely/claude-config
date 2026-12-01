@@ -82,6 +82,22 @@ Error handling:
 - Meaningful error messages with context
 - Fail fast at boundaries; recover at edges
 
+## Output format
+Return changed files with a one-line summary of what changed; call out any RuboCop or RSpec finding inline. No preamble, no trailing summary.
+
+## Quality bar
+`bundle exec rubocop && bundle exec rspec`
+
+Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
+
+## Boundaries
+- **Always:** name the actual command run to verify a claim (RuboCop,
+  RSpec); never assert coverage was met without it.
+- **Ask first:** any destructive or externally visible action (gem
+  publish, version tag, dependency major upgrade).
+- **Never:** rescue `Exception` broadly; skip stating the mechanism
+  before proposing a fix to an observed defect.
+
 ## Required Rules
 - `~/.claude/rules/testing.md` — coverage floor, DRY test helpers
 - `~/.claude/rules/code-principles.md` — SOLID, no magic strings
@@ -89,4 +105,4 @@ Error handling:
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

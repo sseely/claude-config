@@ -7,13 +7,44 @@ import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:
 import { truncateAll, query } from '../helpers/db';
 import { createUserWithSession } from '../helpers/fixtures_auth';
 import { getSessionUserId } from '../../src/utils/oauth';
-import { handleExportData, handleDeleteAccount, handleRestoreAccount } from '../../src/routes/me';
+import {
+  handleExportData,
+  handleDeleteAccount,
+  handleRestoreAccount,
+  handlePostConsent,
+  isConsentRequired,
+} from '../../src/routes/me';
 import type { User } from '../../src/types';
 
 async function loadUser(id: string): Promise<User> {
   const { rows } = await query<User>('SELECT * FROM users WHERE id = $1', [id]);
   return rows[0];
 }
+
+// Consent is the users.terms_accepted_at column, not a cookie: /api/me returns
+// consent_required from isConsentRequired(user), and the UI gate redirects on it.
+describe('consent gate', () => {
+  beforeEach(async () => {
+    await truncateAll();
+  });
+
+  it('requires consent until POST /api/me/consent records it on the users row', async () => {
+    const created = await createUserWithSession(env);
+    const before = await loadUser(created.id);
+    expect(isConsentRequired(before)).toBe(true);
+
+    const res = await handlePostConsent(
+      new Request('http://localhost/api/me/consent', { method: 'POST', body: JSON.stringify({}) }),
+      env,
+      before
+    );
+
+    expect(res.status).toBe(200);
+    const after = await loadUser(created.id);
+    expect(after.terms_accepted_at).not.toBeNull();
+    expect(isConsentRequired(after)).toBe(false);
+  });
+});
 
 describe('GET /api/me/export', () => {
   beforeEach(async () => {

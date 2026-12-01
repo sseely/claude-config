@@ -23,8 +23,9 @@ second is local and read-only (see "No new fetch budget" below):
    for the metrics, gates, and cadences each one names as already defined.
    For each named signal, check `.agent-notes/` for evidence it has actually
    been measured — a note, a gate result, a recorded value — within the last
-   self-improve cycle (since the prior run's `.agent-notes/self-improve-
-   phase1-B.md`, or since repo history began if this is the first run). A
+   self-improve cycle (since the newest dated Agent B note,
+   `.agent-notes/self-improve-<date>-phase1-B.md`, or since repo history began
+   if none exists). A
    signal `monitoring.md` defines but that has no corresponding
    `.agent-notes/` evidence of measurement is drift. `monitoring.md` already
    labels several of its own gaps "unverified intention" (e.g. MEASURE 1.2's

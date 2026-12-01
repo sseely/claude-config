@@ -6,8 +6,9 @@ Claude-managed; do not duplicate content between them.
 
 ## Before Starting Any Task
 
-Read `.agent-notes/` in the working directory; do not re-investigate what
-is already known. State what you found and how it affects your approach.
+Read `.agent-notes/`; treat each entry as a claim and check it against
+current source before acting on it. Mark superseded notes; delete those whose
+reason no longer holds. State what you found and how it affects your approach.
 
 ## During Task Execution
 
@@ -33,6 +34,5 @@ Entry template (factual only; no opinions or speculation):
 ```
 
 After the task: review this session's notes; if none, confirm no novel
-discoveries. Do not write task-specific context, temporary state, or
-anything derivable from source/docs or `git log`; detail:
-`docs/reference/memory.md`.
+discoveries. Do not write task-specific context, temporary state, or anything
+derivable from source/docs or `git log`; detail: `~/.claude/docs/reference/memory.md`.

@@ -1,27 +1,26 @@
 ---
 name: auth-setup
-description: Scaffold OAuth authentication (LinkedIn, Google, Microsoft) into a Cloudflare Workers + Neon PostgreSQL + React/Vite project using KV-backed sessions and HMAC-signed stateless OAuth state.
+description: Scaffold OAuth authentication (LinkedIn, Google, Microsoft) into a Cloudflare Workers + Neon PostgreSQL + React/Vite project using KV-backed sessions and HMAC-signed OAuth state.
 user-invocable: true
 disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, WebSearch
+model: sonnet
 ---
-
-Model routing: Sonnet for implementation steps; WebFetch verification steps need no routing.
 
 # /auth-setup
 
 Scaffold OAuth authentication (LinkedIn, Google, Microsoft) into a
 Cloudflare Workers + Neon PostgreSQL + React/Vite project. Uses KV-backed
-sessions and HMAC-signed stateless OAuth state.
+sessions and HMAC-signed OAuth state.
 
 ---
 
 ## Step 0 — Resume check
 
 Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
-check now for progress file `.auth-setup-progress.md`. On resume, skip Step 1 and jump
-to the first unchecked step. If no progress file exists, continue to
-Step 1. Follow the protocol's step execution policy for every step.
+check now for progress file `.auth-setup-progress.md`. On resume, skip Step 1
+(inputs); jump to the first unchecked id. If no progress file exists, continue
+to Step 1. Follow the protocol's step execution policy for every step.
 
 ---
 
@@ -50,7 +49,7 @@ working directory before doing any implementation work:
 
 ```
 # Auth Setup Progress
-repo_root: <output of git rev-parse --show-toplevel>
+repo_root: <git rev-parse --show-toplevel, else pwd>
 started: <ISO 8601 timestamp>
 collected_inputs: true
 
@@ -120,22 +119,22 @@ Template files:
 
 ## Step 3 — Database migration
 
-Apply `migrations/001_users_auth.sql` adapted to the chosen providers:
+Write `src/db/migrations/NNN_users_auth.sql` (`NNN` = the next free 3-digit
+prefix, per the progress protocol's Migrations section) from
+`migrations/001_users_auth.sql`, adapted to the chosen providers:
 
 - Remove the `UNIQUE` column and `CREATE INDEX` for each unused provider.
 - Remove `linkedin_access_token` if the user said No in step 1 Q2.
 - Add any project-specific columns the user mentioned.
 
-Run the migration against Neon:
-
-```bash
-psql "$DATABASE_URL" -f migrations/001_users_auth.sql
-```
-
 If the users table already exists, convert the `CREATE TABLE IF NOT EXISTS`
 block into `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` statements for each
 missing column, plus `CREATE UNIQUE INDEX IF NOT EXISTS` / `CREATE INDEX IF
 NOT EXISTS` for each missing index.
+
+Never apply it to a remote database (any `$DATABASE_URL` that is not the
+local test database, e.g. Neon) without explicit user approval. The test
+harness (`test/globalSetup.ts`) applies `src/db/migrations/` to the test DB.
 
 ---
 
@@ -426,51 +425,23 @@ auth-setup copies it). Then write `test/routes/auth.test.ts` and
 `../helpers/db` and `createUserWithSession` from `../helpers/fixtures_auth`.
 Update the relative import paths to match where each file lands, and set the
 test's `PROVIDER` to a kept provider (the PKCE cases need one with
-`pkce: true`; drop them if none). Cover, at minimum:
+`pkce: true`; drop them if none). Cover every case in `references/test-cases.md`.
 
-- **Happy path**: `GET /api/me` with a valid session cookie — assert 200 and
-  the expected user fields.
-- **401**: `GET /api/me` with no session cookie — assert 401.
-- **Tampered OAuth state**: `GET /auth/<provider>/callback` with a tampered
-  `state` query param — assert 400 `Invalid callback`.
-- **State binding**: a valid signed state with no `oauth_state` cookie, a
-  cookie nonce that differs from the state's, and a state older than
-  `STATE_EXPIRY_MS` — each 400 with no token exchange; a matching cookie
-  passes the gate and reaches the exchange; flow cookies cleared.
-- **Init + units**: init sets `oauth_state` and its state verifies against
-  that nonce; PKCE sends an S256 challenge; `generateState`/`verifyState`
-  round-trip; `exchangeCode` sends `code_verifier`.
+## Step 15 — Verify (gating; no live credentials needed)
 
-## Step 15 — Verify
+1. `npx tsc --noEmit` — fix any type errors before proceeding.
+2. `npx vitest run test/routes/auth.test.ts test/middleware/auth.test.ts` —
+   all pass. If Step 14b was skipped, list this under `Not run:` with why.
 
-0. Run `npx tsc --noEmit` — fix any type errors before proceeding.
-1. Run the dev server: `npm run dev` (or `npx wrangler dev`)
-2. Navigate to `/login` — confirm the correct provider buttons appear.
-3. Click a provider button — confirm redirect to the OAuth consent screen.
-4. Complete the OAuth flow — confirm redirect to the default post-login path.
-5. Call `GET /api/me` — confirm user fields are returned.
-6. Click sign out — confirm redirect to `/` and session cookie is cleared.
-7. Attempt to access a protected route without a session — confirm redirect
-   to `/login?returnTo=<path>`.
+Record each result for the summary. Mark `- [x] verify` when tsc passes and
+vitest passes (or is listed under `Not run:` because Step 14b was skipped).
 
----
+## Manual checks after secrets are set
 
-## Operational Readiness
-
-**SLIs to define before going live:**
-- Login success rate: % of OAuth callback attempts that result in a valid session (target: >99%)
-- Session validation latency p95: time for `requireAuth` to resolve from KV (target: <50ms)
-- OAuth callback error rate: % of `/auth/<provider>/callback` requests that return an error (target: <0.1%)
-- OAuth state verify-failure rate: % of callbacks rejected by the state gate (`oauth state rejected` warn logs, by `reason`) (target: <0.5%)
-- KV error rate: % of `SESSION_STORE` get/put calls that throw (target: <0.1%)
-
-**Key failure modes:**
-- KV/session store unavailable → all authenticated requests fail; detected by session validation error rate spike; mitigation: circuit-breaker to a read-only degraded state, surface a login-unavailable page rather than a 500
-- OAuth provider outage → login flow broken; detected by OAuth callback error rate exceeding 1%; mitigation: show "Login temporarily unavailable, try again shortly" — do not expose provider error details to the user
-- `APP_SECRET` missing or rotated → every in-flight OAuth state fails `bad_mac` (rotation) or init throws (missing); detected by the state verify-failure rate spiking post-deploy; mitigation: validate `APP_SECRET` presence at startup; after a rotation, users simply retry login
-- State cookie dropped → callbacks fail `missing_cookie`; detected by that reason dominating verify failures; mitigation: check SameSite/Secure handling (e.g. a non-HTTPS proxy in front of the Worker) and that the callback host matches the init host
-
-**Rollback classification:** Reversible — auth config changes (secrets, KV bindings, provider toggles) can be reverted; session data is not migrated by auth-setup, so no data migration is required to roll back.
+The live-flow checks are listed under this heading in
+`references/test-cases.md`. They need the live credentials, KV namespace and
+redirect URIs from Step 14, so they do not gate this skill. Until the user
+runs them, list them under `Not run:` in the summary.
 
 ---
 
@@ -483,11 +454,16 @@ After completing all steps, output:
 
 Providers configured: <list>
 Store LinkedIn token: <yes/no>
-Migration applied: migrations/001_users_auth.sql
+Migration written: src/db/migrations/<NNN>_users_auth.sql (remote apply: <not applied / applied with approval>)
 Routes registered: /auth/<provider>, /auth/<provider>/callback, /auth/logout, /api/me
 Frontend: LoginPage, AuthContext, OAuthProviderIcons
+Checks run: <each Step 15 gating check → pass/fail>
+Not run: <each skipped check and the manual checks, with why> | none
 
 Next steps:
+- Apply the migration to the remote database once you approve it
+- Run the manual checks after secrets are set
+- Review ~/.claude/skills/auth-setup/references/operational-readiness.md (SLIs, rollback)
 - Add KV namespace ID to wrangler.toml
 - Set APP_SECRET, client ID + secret for each provider via wrangler secret put
 - Register redirect URIs in each provider's OAuth app console

@@ -28,9 +28,17 @@ When a user requests file organization help:
    - app bundles (`*.app`)
    - sandbox and system directories
 
-2. **Analyze Current State**
+2. **Check for an Earlier Run, then Analyze Current State**
 
-   Review the target directory:
+   If `<target>/.file-organizer-log.md` exists, an earlier run was made.
+   Show its last 10 lines and the count of logged moves, and offer:
+   - **Resume**: skip every source already logged as moved; plan only what
+     is left.
+   - **Undo**: reverse the log bottom-up (move each destination back to its
+     source, never overwriting), then stop.
+   - **Fresh**: ignore the log and keep appending to it.
+
+   Wait for the user's choice. Then review the target directory:
    ```bash
    ls -la [target_directory]                       # structure
    du -sh [target_directory]/* | sort -rh | head -20  # largest

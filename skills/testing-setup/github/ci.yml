@@ -1,4 +1,6 @@
 # GitHub Actions CI — runs on every PR and push to main.
+# Owned by testing-setup: it is the only skill that writes this file (including
+# the i18n-audit job). Other skills add their own workflow files instead.
 # ADAPT: update the postgres env vars (POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD)
 #        to match your docker-compose.yml and DATABASE_URL.
 # ADAPT: remove the stripe-mock service block if not using payments-setup.
@@ -50,6 +52,13 @@ jobs:
           node-version: 24
           cache: npm
 
+      # npm >= 12 is required: Node 24's bundled npm 11 crashes resolving
+      # vitest 5 + @cloudflare/vitest-plugin ("Cannot read properties of null
+      # (reading 'edgesOut')") and ignores allowScripts. Pinned 2026-11-30 from
+      # `npm view npm version`; keep >= 12 and bump deliberately.
+      - name: Install npm 12
+        run: npm install -g npm@12.2.3
+
       - name: Install dependencies
         run: npm ci
 
@@ -91,6 +100,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: ui/package-lock.json
+
+      # npm >= 12, same as the test job.
+      - name: Install npm 12
+        run: npm install -g npm@12.2.3
 
       - name: Install UI dependencies
         run: npm ci

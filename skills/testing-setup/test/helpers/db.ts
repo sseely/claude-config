@@ -77,7 +77,9 @@ export async function createUser(
      RETURNING id, email`,
     [
       overrides.linkedin_id ?? `li-${unique}`,
-      overrides.email       ?? `test-${unique}@example.com`,
+      // `.test` TLD, not a domain a project might use for admins:
+      // payments-setup's admin trigger marks its admin domain as is_admin.
+      overrides.email       ?? `test-${unique}@users.test`,
       overrides.name        ?? 'Test User',
     ]
   );

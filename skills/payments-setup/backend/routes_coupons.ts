@@ -8,7 +8,7 @@ import { Env } from '../types';
 import { requireAuth } from '../middleware/auth';
 import { VALID_PACK_SIZES, MAX_COUPON_COUNT } from '../constants';
 import { generateCouponCode } from '../utils/code-generation';
-import { createLogger, requestLogger } from '../logger';
+import { createLogger, requestLogger, idForLog } from '../logger';
 
 const logger = createLogger('payments');
 
@@ -109,19 +109,23 @@ export async function handleCreateCoupons(request: Request, env: Env): Promise<R
     return Response.json({ error: validationError }, { status: 400 });
   }
 
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     const code = await generateUniqueCouponCode(db);
     const { rows: inserted } = await db.query(
       `INSERT INTO coupon_codes (code, pack_size, max_uses, email)
        VALUES ($1, $2, $3, $4)
-       RETURNING code, pack_size, max_uses, email, expires_at`,
+       RETURNING id, code, pack_size, max_uses, email, expires_at`,
       [code, pack_size, max_uses, email ?? null]
     );
+    const { id, ...coupon } = inserted[0] as { id: string } & Record<string, unknown>;
 
-    requestLogger(logger, request).info('coupon created', { code, pack_size, max_uses, has_email: email != null });
+    // Never log the code: it is a bearer credential. Log the row id prefix.
+    requestLogger(logger, request).info('coupon created', {
+      coupon_id: idForLog(id), pack_size, max_uses, has_email: email != null,
+    });
 
-    return Response.json(inserted[0], { status: 201 });
+    return Response.json(coupon, { status: 201 });
   } finally {
     await db.end();
   }
@@ -145,7 +149,7 @@ export async function handleListCoupons(request: Request, env: Env): Promise<Res
   );
   const offset = Math.max(parseInt(url.searchParams.get('offset') ?? '', 10) || 0, 0);
 
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     const { rows } = await db.query(
       `SELECT c.id, c.code, c.pack_size, c.max_uses, c.email, c.expires_at, c.created_at,
@@ -173,7 +177,7 @@ export async function handleGetCoupon(request: Request, env: Env, id: string): P
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   if (!user.is_admin) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     const { rows: couponRows } = await db.query(
       `SELECT id, code, pack_size, max_uses, email, expires_at, created_at
@@ -230,7 +234,7 @@ export async function handleIssueCoupons(request: Request, env: Env): Promise<Re
     }
   }
 
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     const code = await generateUniqueCouponCode(db);
     const defaultExpiry =
@@ -238,15 +242,18 @@ export async function handleIssueCoupons(request: Request, env: Env): Promise<Re
     const { rows: inserted } = await db.query(
       `INSERT INTO coupon_codes (code, pack_size, max_uses, email, expires_at)
        VALUES ($1, $2, $3, $4, $5)
-       RETURNING code, pack_size, max_uses, email, expires_at`,
+       RETURNING id, code, pack_size, max_uses, email, expires_at`,
       [code, pack_size, max_uses, email ?? null, defaultExpiry]
     );
+    const { id, ...coupon } = inserted[0] as { id: string } & Record<string, unknown>;
 
+    // Never log the code: it is a bearer credential. Log the row id prefix.
     requestLogger(logger, request).info('coupon issued', {
-      code, pack_size, max_uses, has_email: email != null, issuedBy: user.id,
+      coupon_id: idForLog(id), pack_size, max_uses, has_email: email != null,
+      user_id: idForLog(user.id),
     });
 
-    return Response.json(inserted[0], { status: 201 });
+    return Response.json(coupon, { status: 201 });
   } finally {
     await db.end();
   }
@@ -277,7 +284,7 @@ export async function handleRedeemCoupon(
   const code = (typeof body.code === 'string' ? body.code : '').trim().toUpperCase();
   if (!code) return Response.json({ error: 'code is required' }, { status: 400 });
 
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     await db.query('BEGIN');
 
@@ -343,7 +350,10 @@ export async function handleRedeemCoupon(
 
       await db.query('COMMIT');
 
-      requestLogger(logger, request).info('coupon redeemed', { code, userId: user.id, packSize: coupon.pack_size });
+      // Never log the code: it is a bearer credential. Log the row id prefix.
+      requestLogger(logger, request).info('coupon redeemed', {
+        coupon_id: idForLog(coupon.id), user_id: idForLog(user.id), pack_size: coupon.pack_size,
+      });
 
       return Response.json({
         redeemed:        true,

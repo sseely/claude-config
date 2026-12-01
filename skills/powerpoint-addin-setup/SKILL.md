@@ -4,9 +4,8 @@ description: Scaffold a PowerPoint Office Add-in (task pane and optional content
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, WebSearch
 disable-model-invocation: true
+model: sonnet
 ---
-
-Model routing: Sonnet for implementation steps; WebFetch verification steps need no routing.
 
 # /powerpoint-addin-setup
 
@@ -22,9 +21,10 @@ server and build output.
 ## Step 0 — Resume check
 
 Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
-check now for progress file `.powerpoint-addin-setup-progress.md`. On resume, skip Steps 1–2 and jump
-to the first unchecked step. If no progress file exists, continue to
-Step 1. Follow the protocol's step execution policy for every step.
+check now for progress file `.powerpoint-addin-setup-progress.md`. On resume,
+skip Step 1 (inputs); jump to the first unchecked id. If no progress file
+exists, continue to Step 1. Follow the protocol's step execution policy for
+every step.
 
 
 ---
@@ -51,7 +51,7 @@ working directory before doing any further work:
 
 ```
 # PowerPoint-Addin-Setup Progress
-repo_root: <output of git rev-parse --show-toplevel>
+repo_root: <git rev-parse --show-toplevel, else pwd>
 started: <ISO 8601 timestamp>
 collected_inputs: true
 
@@ -298,15 +298,31 @@ Mark `- [x] wire-wef-sync`.
 
 ## Step 12 — Verify
 
-**Failure policy: if `npx tsc --noEmit` fails, stop immediately and report the
-full error output. Do not continue. The user must resolve type errors and
+**Failure policy: if a gating check fails, stop immediately and report the
+full error output. Do not continue. The user must resolve the failure and
 re-run (Step 0 will resume from this step).**
 
-0. `npx tsc --noEmit` — fix type errors before proceeding.
-1. `npm run dev` starts on `https://localhost:<port>` (not http).
-2. After sideloading, the ribbon button opens the task pane ("Task pane
+This skill ships no test files, so the gate is the type check, the manifest
+validation and the build. Run from the repo root (adjust `ui/` if the Vite
+project lives elsewhere):
+
+0. `npx tsc --noEmit` (in `ui/`) — fix type errors before proceeding.
+1. `npx office-addin-manifest validate ui/addin/manifest.xml` — must print
+   `The manifest is valid.` (checked 2026-11-30 with `office-addin-manifest`
+   3.0.1; it reports through Microsoft's acceptance-test service, so it needs
+   network access). A failure lists the rejected elements: fix the manifest
+   and re-run; do not drop the check. Known: the validator rejects the
+   `PresentationContent` extension point (Q6 = Both). If that is the only
+   error, report it to the user as an open decision, do not silently remove
+   the content surface.
+2. `npm run build` (in `ui/`) succeeds with every entry point in the output.
+
+Manual checks (the user runs them; they need PowerPoint and do not gate
+`verify`, so list them under `Not run:` in the summary):
+
+3. `npm run dev` starts on `https://localhost:<port>` (not http).
+4. After sideloading, the ribbon button opens the task pane ("Task pane
    loaded."); the content surface (if used) shows "Content surface loaded."
-3. `npm run build` succeeds with both entry points in the output.
 
 Mark `- [x] verify`.
 
@@ -316,13 +332,14 @@ Mark `- [x] verify`.
 
 **SLIs:** sideload success rate (task pane reaches "Task pane loaded", target
 >99%); dev-cert trust failures per dev-server start (target 0%); manifest
-passes the current schema at generation (target 100%).
+passes `office-addin-manifest validate` at generation (Step 12, target 100%).
 
 **Failure modes:**
-- Dev cert untrusted/expired → blank pane; Step 12 verify fails; the user
+- Dev cert untrusted/expired → blank pane; the Step 12 sideload check (item 4) fails; the user
   re-runs the Step 3 install (agent never does).
 - Manifest schema drift → sideload rejected; Step 1b check fails before
-  generation; re-fetch the schema, pin a known-good manifest.
+  generation and Step 12 validate fails after it; re-fetch the schema, pin a
+  known-good manifest.
 - Stale `wef` sync → old manifest/ribbon button missing; sync on every
   dev-server start, not just first setup.
 
@@ -347,6 +364,10 @@ Files written (paths under ui/; content-surface files only if applicable):
   src/addin/{taskpane,content}/App.tsx     — placeholder UI
   vite.config.ts                           — HTTPS + add-in entry points
   onebox.sh                                — dev startup with wef manifest sync
+
+Checks run: npx tsc --noEmit, npx office-addin-manifest validate
+ui/addin/manifest.xml, npm run build
+Not run: dev-server and sideload checks (Step 12 items 3-4; need PowerPoint)
 
 One-time manual step (user runs it; done if cert verify passed):
   npx office-addin-dev-certs install       — installs trusted localhost cert

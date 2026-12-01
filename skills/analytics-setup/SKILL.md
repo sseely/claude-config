@@ -4,9 +4,8 @@ description: Plan and instrument PostHog analytics into a Cloudflare Workers + N
 user-invocable: true
 disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, WebSearch
+model: sonnet
 ---
-
-Model routing: Sonnet for implementation steps; WebFetch verification steps need no routing.
 
 # /analytics-setup
 
@@ -22,9 +21,11 @@ it for review, then implements it.
 ## Step 0 — Resume check
 
 Read `~/.claude/skills/_shared/progress-protocol.md` and run its resume
-check now for progress file `.analytics-setup-progress.md`. On resume, skip Step 1 and jump
-to the first unchecked step. Also reuse the approved event plan if one is recorded. If no progress file exists, continue to
-Step 1. Follow the protocol's step execution policy for every step.
+check now for progress file `.analytics-setup-progress.md`. On resume, skip
+Step 1 (inputs); jump to the first unchecked id. Also reuse the approved event
+plan if one is recorded. If no progress file exists, continue to Step 1.
+Follow the protocol's step execution policy for every step, and write every
+file with Write or Edit, never a shell heredoc.
 
 ---
 
@@ -52,7 +53,7 @@ working directory before doing any implementation work:
 
 ```
 # Analytics Setup Progress
-repo_root: <output of git rev-parse --show-toplevel>
+repo_root: <git rev-parse --show-toplevel, else pwd>
 started: <ISO 8601 timestamp>
 collected_inputs: true
 
@@ -112,6 +113,10 @@ it to understand the current vocabulary.
 ---
 
 ## Step 3 — Produce the event plan
+
+**Model override:** this step is judgment, not implementation. Run it on the
+strongest model available (`/model opus`), then return to the Sonnet default
+for Step 4 onward.
 
 Using the product understanding from step 2 and the answers from step 1,
 produce a structured event plan. Present this for review **before writing any
@@ -195,12 +200,16 @@ If the capture endpoint path or payload keys have changed, adapt
 
 ## Step 5 — Install PostHog
 
-```bash
-# Frontend only — backend uses fetch directly, no SDK needed
-npm install posthog-js@1.438.7
-```
+Check `ui/package.json` first; skip if already installed. Otherwise pick `<V>`
+= the latest `npm view posthog-js version`, record it in the progress file
+`## Inputs` (and the decision journal when running under a mission), and pin
+it exactly. Run the install in `ui/`, not the repo root; the backend uses
+fetch directly and needs no SDK:
 
-Check `ui/package.json` first; skip if already installed.
+```bash
+# Checked 2026-11-30: <V> = 1.456.2
+cd ui && npm install --save-exact posthog-js@<V>
+```
 
 ---
 
@@ -243,14 +252,13 @@ call must be a key in `AnalyticsEvent`. No raw string literals at call sites.
 Write `ui/src/contexts/AnalyticsContext.tsx` from `frontend/AnalyticsContext.tsx`,
 adapting:
 
-- If `compliance-setup` was **not** run (step 1 Q1 = No): replace the
-  Termly consent block with a direct `init()` call in `useEffect`.
 - If `compliance-setup` **was** run: keep the Termly consent gate as-is. The
   `consent` handler opts out and resets PostHog on withdrawal via
   `shared/consent_sync.ts` — copy that file (and its test) to the shared dir
-  and fix the import path in the context.
-- Replace the no-Termly block with `applyConsent(true);` (not `init()`), so
-  `capture`/`identify` are enabled.
+  and fix the import path in the context. The Termly poll gives up after
+  `TERMLY_POLL_MAX_ATTEMPTS` (50) tries; keep that cap.
+- If `compliance-setup` was **not** run (step 1 Q1 = No): replace the Termly
+  block with `applyConsent(true);` so `capture`/`identify` are enabled.
 
 Then write `ui/src/lib/analytics_bridge.ts` from `frontend/analytics_bridge.ts`
 (and its test) — write the test first. The provider registers `capture` with
@@ -325,7 +333,7 @@ Rules:
   Worker shutdown cutting off the fetch.
 - Never `await` the call — fire and forget.
 - If the event is on a webhook (e.g. Stripe), `ctx` may not be available;
-  the `.catch(() => {})` in the service handles this safely.
+  omit it, accepting that the fetch can be cut off when the Worker returns.
 
 ---
 
@@ -337,16 +345,18 @@ client, services) cannot call hooks, so they import `trackEvent` from the
 analytics bridge (`ui/src/lib/analytics_bridge.ts`). It is a no-op until
 `AnalyticsProvider` mounts and after consent withdrawal.
 
-**API error tracking** — add to the fetch wrapper (a plain module):
+**API error tracking** — add to the fetch wrapper (a plain module). Send the
+pathname only: a query string or fragment can carry tokens or PII, and this
+event goes to a third party.
 
 ```typescript
-import { trackEvent } from './analytics_bridge';
+import { pathnameOf, trackEvent } from './analytics_bridge';
 
 // In the error branch of the fetch wrapper:
 if (!res.ok) {
   trackEvent(AnalyticsEvent.API_ERROR, {
     status: res.status,
-    path:   url,
+    path:   pathnameOf(url), // pathname only, never the raw url
     method: init?.method ?? 'GET',
   });
 }
@@ -394,46 +404,33 @@ build time, not a secret.
 
 `backend/services_analytics.test.ts` already covers `captureEvent` itself
 (no-consent no-op, missing-key no-op, the `res.ok` warn branch, and the
-network-rejection warn branch) — copy it to
-`src/services/analytics.test.ts` using testing-setup's Vitest helpers (precondition: `testing-setup` has run;
+network-rejection warn branch) — copy it to `src/services/analytics.test.ts`
+using testing-setup's Vitest helpers (precondition: `testing-setup` has run;
 if `vitest.config` is absent, run it first or skip this copy and say so).
-Adapt only the `Env` import path.
-
-Write at minimum, in addition:
-- **Event emission test**: call the core action API — assert the backend analytics event is queued/sent.
-- **No-consent test**: if compliance-setup is in place, assert events do NOT fire when consent is absent.
-- **Identify test**: call login endpoint — assert `identify()` fires with the user ID.
-- **Bridge and consent tests**: copy `analytics_bridge.test.ts` and
-  `consent_sync.test.ts` (pure, no DB helpers needed).
+Adapt only the `Env` import path. Also write the tests listed in
+`references/test-cases.md` (read it now; the identify test needs jsdom).
 
 ## Step 14 — Verify
 
-0. Run `npx tsc --noEmit` — fix any type errors before proceeding.
-1. Open the app locally and perform the core action (create → start → complete
-   an item). Check PostHog Live Events — confirm events arrive with the
-   expected properties.
-2. Sign in → confirm `identify()` call appears in PostHog with the user ID.
+The gating verify is `npx tsc --noEmit` plus
+`npx vitest run <the analytics test files written above>`; fix every failure
+before finishing. A test file that cannot run (e.g. the identify test without
+jsdom) goes under `Not run:` with the reason.
+
+## Manual checks after secrets are set
+
+These need live PostHog credentials; they are not part of the gating verify.
+
+1. Perform the core action (create → start → complete an item) locally; confirm
+   the events arrive in PostHog Live Events with the expected properties.
+2. Sign in → confirm `identify()` appears in PostHog with the user ID.
 3. Navigate between routes → confirm `$pageview` fires on each change.
-4. Trigger an API error (e.g. call a protected route without a session) →
-   confirm `api_error` appears.
-5. If compliance-setup is in place, confirm that events do NOT fire before
+4. Trigger an API error (e.g. a protected route without a session) → confirm
+   `api_error` appears with a pathname and no query string.
+5. If compliance-setup is in place, confirm events do NOT fire before
    analytics consent is given in the Termly banner.
 
----
-
-## Operational Readiness
-
-**SLI examples:**
-- Event ingestion rate: PostHog events captured per minute
-- Identify call success rate: % of `identify()` calls that return 2xx
-- Page/screen event error rate: % of analytics calls that fail or time out
-
-**Key failure modes:**
-- PostHog capture blocked by ad blocker → detected by near-zero event rate in PostHog dashboard; mitigation: use PostHog reverse proxy
-- Consent gate misconfigured → analytics fires before consent; detected by comparing event timestamps to consent_granted events; mitigation: audit consent gate logic
-- Missing `identify()` calls → anonymous events not tied to users; detected by high anonymous event % in PostHog; mitigation: check auth middleware ordering
-
-**Rollback classification:** Reversible — removing PostHog calls and reverting event handlers restores prior state with no data migration needed.
+SLIs, failure modes and rollback: `references/operational-readiness.md`.
 
 ---
 
@@ -450,7 +447,10 @@ Write at minimum, in addition:
 
 identify(): called on login/session restore, traits: { <list> }
 $pageview:  PageViewTracker, fires on every route change
-api_error:  api.ts fetch wrapper via trackEvent, status ≥ 400
+api_error:  api.ts fetch wrapper via trackEvent, status ≥ 400, pathname only
+
+Checks run: <tsc --noEmit, vitest run <files> → result>
+Not run:    <skipped test files or manual checks, with reason | none>
 
 Infrastructure:
   src/services/analytics.ts      — backend captureEvent (fire-and-forget)
