@@ -5,7 +5,9 @@
   ],
   "env": {
     "CLAUDE_CODE_RETRY_WATCHDOG": "1",
-    "CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS": "1800000"
+    "CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS": "1800000",
+    "CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS": "60000",
+    "CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES": "1"
   },
   "permissions": {
     "allow": [
@@ -75,7 +77,7 @@
       "Bash(diff:*)",
       "Bash(openssl:*)",
       "Bash(command -v:*)",
-      "Bash(curl -s https://raw.githubusercontent.com/**:*)",
+      "Bash(curl -s https://raw.githubusercontent.com/*)",
       "Bash(~/.claude/hooks/quality-gate.sh:*)",
       "Read(./**)",
       "Edit(./**)",
@@ -92,8 +94,8 @@
       "mcp__serena__safe_delete_symbol",
       "mcp__serena__rename_symbol",
       "mcp__serena__find_referencing_symbols",
-      "Bash(python3 scripts/*:*)",
-      "Bash(python3 hooks/*:*)",
+      "Bash(python3 scripts/*)",
+      "Bash(python3 hooks/*)",
       "Bash(scripts/scaffold-smoke.sh:*)",
       "Bash(git rm:*)",
       "Bash(claude -p:*)",
@@ -183,6 +185,10 @@
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/check-frontmatter.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/edit-counter.py"
           }
         ]
       }
