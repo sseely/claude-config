@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS sbom_requests (
   requested_at        TIMESTAMPTZ DEFAULT NOW(),
   delivered_at        TIMESTAMPTZ,
   download_urls       JSONB,          -- { "spdx": "https://...", "cyclonedx": "https://..." }
-  download_expires_at TIMESTAMPTZ
+  download_expires_at TIMESTAMPTZ,
+  attempt_count       INTEGER     NOT NULL DEFAULT 0, -- failed delivery attempts (cap: 3)
+  next_attempt_at     TIMESTAMPTZ     -- earliest retry (Retry-After); NULL = next tick
 );
 
 CREATE INDEX IF NOT EXISTS idx_sbom_requests_user

@@ -23,7 +23,7 @@ export async function handleSubmitFeedback(
   const pollId = typeof body.poll_id === 'string' ? body.poll_id : null;
   const comment = typeof body.comment === 'string' ? body.comment : null;
 
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   try {
     await db.query(
       `INSERT INTO user_feedback (user_id, poll_id, rating, comment)

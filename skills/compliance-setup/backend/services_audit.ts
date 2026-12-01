@@ -4,7 +4,7 @@
 
 import { createDbClient } from '../db/client';
 import { Env } from '../types';
-import { createLogger } from '../logger';
+import { createLogger, idForLog } from '../logger';
 
 const logger = createLogger('compliance');
 
@@ -43,7 +43,7 @@ export async function logAuditEvent(
   ctx: ExecutionContext,
   params: AuditEventParams
 ): Promise<void> {
-  const db = await createDbClient(env);
+  const db = createDbClient(env);
   const metadata = params.metadata ? JSON.stringify(params.metadata) : null;
   try {
     await db.query(
@@ -55,7 +55,7 @@ export async function logAuditEvent(
   } catch (err) {
     // Log but never throw — audit logging must not break the request
     const error = err instanceof Error ? err.message : String(err);
-    logger.error('audit log write failed', { action: params.action, targetId: params.targetId, error });
+    logger.error('audit log write failed', { action: params.action, target_id: idForLog(params.targetId), error });
   } finally {
     await db.end();
   }

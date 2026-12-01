@@ -15,11 +15,10 @@ async function loadUser(id: string): Promise<User> {
   return rows[0];
 }
 
-// ADAPT: user_feedback.poll_id references your session/item table (migration
-// NNN_user_feedback.sql). Insert a row there with whatever columns it requires.
+// ADAPT: the poll_id FK in NNN_user_feedback.sql is optional. If you enabled
+// it, insert a row in your session/item table here and return its id.
 async function createPoll(): Promise<string> {
-  const { rows } = await query<{ id: string }>('INSERT INTO polls DEFAULT VALUES RETURNING id');
-  return rows[0].id;
+  return crypto.randomUUID();
 }
 
 function post(body: string): Request {
