@@ -9,31 +9,32 @@ paths resolve against `IQ_REPO_DIR`. Invalid values exit 64 at startup: `REVIEW`
 other than on/off, a duration timeout(1) cannot read, `CUTOFF_HOUR` outside
 0-23, a relative `QUEUE_DIR`, an `EXEC_ALLOWED_UNTRACKED` that is not a valid
 ERE. Binding source:
-`plans/issue-queue-shared-driver/decisions.md` (Contract: config.sh).
-P = plantuml-engine, D = dot-engine, E = elk-engine.
+[docs/issue-queue/decisions.md](../../../docs/issue-queue/decisions.md) (D3, D10, D12).
+P = plantuml-engine, D = dot-engine, E = elk-engine. Each project's own values
+live in its `config.sh` and README.
 
 ## Variables
 
-| Variable | Type | Default | Env override | P / D / E |
-|---|---|---|---|---|
-| `WORK_BRANCH` | string, required | none | `MISSION_BRANCH` | `feature/parity-queue` / `chore/issue-queue` / `chore/issue-queue` |
-| `QUEUE_DIR` | abs path or empty (= in place) | empty | `MISSION_QUEUE_DIR` | empty / `.../dot-engine-queue` / `.../elk-engine-queue` |
-| `CUTOFF_HOUR` | 0-23 | 2 | `MISSION_CUTOFF_HOUR` (`MISSION_CUTOFF_EPOCH` tests only) | 2 / 22 / 2 |
-| `PLAN_MODEL` | alias | opus | `MISSION_PLAN_MODEL` | default in all |
-| `EXEC_MODEL` | alias | fable | `MISSION_EXEC_MODEL` | default in all |
-| `REVIEW_MODEL` | alias | `$EXEC_MODEL` | `MISSION_REVIEW_MODEL` | default in all |
-| `PLAN_TIMEOUT` | timeout(1) duration | 2h | `MISSION_PLAN_TIMEOUT` | default in all |
-| `EXEC_TIMEOUT` | timeout(1) duration | 12h | `MISSION_EXEC_TIMEOUT` | E sets `24h`; P, D default |
-| `REVIEW_TIMEOUT` | timeout(1) duration | 4h | `MISSION_REVIEW_TIMEOUT` | default in all |
-| `REVIEW` | on \| off | on | `MISSION_REVIEW` | on in all |
-| `SETTINGS_FILE` | repo-relative, optional | empty (no `--settings`) | none | empty / `.claude/queue-settings.json` / same as D |
-| `POLICY_FILES` | array, repo-relative | `()` (no policy flag) | none | `()` / `(.claude/queue-policy.md)` / `(.claude/queue-policy.md .claude/queue-rulings.md)` |
-| `WORKTREE_LINKS` | array of repo-relative names | `()` | none | not set / `(node_modules)` / `(node_modules .tools)` |
-| `EXEC_ALLOWED_UNTRACKED` | ERE on porcelain paths; `{mission}` becomes the brief name | empty (brief dir only) | none | `^\.agent-notes/[^/]+\.md$` / empty / `^\.agent-notes/{mission}-planning\.md$` |
-| `EXEC_PROMPT_EXTRA` | string appended to the exec prompt | empty | none | P write boundary + FILING_RULES / D halt criteria / E AD-13 + JVM text |
-| `RULING_ISSUE_LABELS` | string used in prompts | `needs-ruling` | none | `parity and needs-ruling` / default / default |
-| `REQUIRED_FILES` | array, repo-relative | `()` | none | not set / settings, policy / D's plus rulings, triage md |
-| `EXTRA_EXIT_MEANINGS` | array of `code:text` | `()` | none | `(11:"the next issue is one of a cluster, see the driver output")` / none / none |
+| Variable | Type | Default | Env override |
+|---|---|---|---|
+| `WORK_BRANCH` | string, required | none | `MISSION_BRANCH` |
+| `QUEUE_DIR` | abs path or empty (= in place) | empty | `MISSION_QUEUE_DIR` |
+| `CUTOFF_HOUR` | 0-23 | 2 | `MISSION_CUTOFF_HOUR` (`MISSION_CUTOFF_EPOCH` tests only) |
+| `PLAN_MODEL` | alias | opus | `MISSION_PLAN_MODEL` |
+| `EXEC_MODEL` | alias | fable | `MISSION_EXEC_MODEL` |
+| `REVIEW_MODEL` | alias | `$EXEC_MODEL` | `MISSION_REVIEW_MODEL` |
+| `PLAN_TIMEOUT` | timeout(1) duration | 2h | `MISSION_PLAN_TIMEOUT` |
+| `EXEC_TIMEOUT` | timeout(1) duration | 12h | `MISSION_EXEC_TIMEOUT` |
+| `REVIEW_TIMEOUT` | timeout(1) duration | 4h | `MISSION_REVIEW_TIMEOUT` |
+| `REVIEW` | on \| off | on | `MISSION_REVIEW` |
+| `SETTINGS_FILE` | repo-relative, optional | empty (no `--settings`) | none |
+| `POLICY_FILES` | array, repo-relative | `()` (no policy flag) | none |
+| `WORKTREE_LINKS` | array of repo-relative names | `()` | none |
+| `EXEC_ALLOWED_UNTRACKED` | ERE on porcelain paths; `{mission}` becomes the brief name | empty (brief dir only) | none |
+| `EXEC_PROMPT_EXTRA` | string appended to the exec prompt | empty | none |
+| `RULING_ISSUE_LABELS` | string used in prompts | `needs-ruling` | none |
+| `REQUIRED_FILES` | array, repo-relative | `()` | none |
+| `EXTRA_EXIT_MEANINGS` | array of `code:text` | `()` | none |
 
 `EXEC_ALLOWED_UNTRACKED` is anchored at the start of the path: the driver drops a
 leading `^` and matches it right after the porcelain `?? ` marker, so
@@ -79,7 +80,7 @@ a `ready`, the next pass exits 2 instead of planning it again.
 | Code | Meaning |
 |---|---|
 | 0 | done / one issue finished / a brief just written without `--execute` |
-| 2 | blocked (includes hook protocol violations, a missing tool or REQUIRED_FILES entry, gh failing to list `queue:planned`, label lag) |
+| 2 | blocked (includes hook protocol violations, a missing tool or REQUIRED_FILES entry, gh failing to list `queue:planned`, label lag), a parked named issue (the planner said `blocked`, or the driver's issue-body gate refused it; see SKILL.md, "Issue-body gate") |
 | 3 | no outcome line from a planning session |
 | 4 | mission halted or failed verification (includes review halt) |
 | 5 | plan usage limit |
@@ -138,7 +139,7 @@ Full table in [hook-contract.md](hook-contract.md#runbook).
 
 | Failure mode | Detection | Remedy |
 |---|---|---|
-| Shared bug | misbehaviour after cutover | rollback checklist in hook-contract.md |
+| Shared bug | misbehaviour after cutover | restore the project's pre-cutover driver from its backup (see hook-contract.md, Runbook) |
 | Hook protocol violation | exit 2 `pick-issue said '…'` / `printed more than one line` / `hook <name> is not executable` | fix stdout grammar, `chmod +x` |
 | Label lag / gh outage | exit 2 `… (label lag)` or `(gh issue list failed …)`, `could not list the queue:planned issues` | rerun once gh answers |
 | Landed, relabel failed | exit 4, halt comment `landed as <sha>, but relabelling … failed` | relabel by hand, delete `refs/mission-base/<N>` |

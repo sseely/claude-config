@@ -5,8 +5,8 @@ description: >
   session. Launches the project's mission driver in the background (fresh
   claude -p sessions plan and execute queue:ready issues), verifies what
   landed, and reports what needs the maintainer. Project specifics live in
-  .claude/issue-queue-custom/README.md. Use on "resume", "run the queue",
-  "work the issues", or to check on a queue run.
+  .claude/issue-queue-custom/README.md. Use on "resume the queue", "run the
+  queue", "work the issues", or to check on a queue run.
 ---
 
 # Issue queue
@@ -27,8 +27,7 @@ verifies what landed, and reports. The maintainer signs, pushes and merges.
   edits or branch switches in `~/.claude` cannot reach a running queue.
 - **Per-project pointer script:** `<repo>/.claude/mission-driver.sh` keeps its
   name, sets `MISSION_REPO_DIR` to its repository and `exec`s the shared
-  driver. Launch commands and `pgrep mission-driver` work as before. All
-  three projects (plantuml-engine, elk-engine, dot-engine) run on it.
+  driver. Launch commands and `pgrep mission-driver` work as before.
 - **`config.sh`:** `<repo>/.claude/issue-queue-custom/config.sh` holds the
   project's settings (queue checkout, branch, labels, cutoff, models, review
   switch). Reference: [references/config.md](references/config.md).
@@ -56,7 +55,7 @@ verifies what landed, and reports. The maintainer signs, pushes and merges.
 4. Project scripts live in `.claude/issue-queue-custom/scripts/` when the
    README mentions them.
 
-A bare "resume" means: check the state and start the queue without asking
+"Resume the queue" means: check the state and start the queue without asking
 again, unless the README says the queue is held. Any other instruction in the
 same message takes precedence.
 
@@ -67,14 +66,15 @@ same message takes precedence.
    repository or its queue worktree is ours: wait for it, never start a second.
    Others share CPU and the plan's usage limit; say so. The README names any
    queue that must not run at the same time.
-2. **Load:** `uptime`. Above about 12, say so and ask before launching.
+2. **Load:** `uptime`. Above the README's load threshold (default 12), say so
+   and ask before launching.
    Timing-capped gates and surveys fake timeouts under load.
 3. **Tree:** `git status -sb` in the queue checkout must be clean. Do not clean
    it without asking.
 4. **Leftovers:** `git for-each-ref refs/mission-base`. An entry means a
-   mission halted or died part way; read its issue. A planner blocked at
-   Phase 8 parks its brief in `.claude/plan-drafts/<name>/`, and
-   `.plan-mission-progress.md` says how to restore it.
+   mission halted or died part way; read its issue. A planner blocked
+   unattended leaves no brief, only `.plan-mission-progress.md`: see the
+   [Brief contract](../plan-mission/references/brief-structure.md#brief-contract).
 5. **What will run:** `gh issue list --label queue:ready`, `--label
    queue:planned` and `--label needs-ruling`. An issue with "Blocked by #N"
    waits until #N is closed or `queue:on-branch`. Rulings don't block the
@@ -107,8 +107,8 @@ Don't poll while it runs; the harness wakes this session when the driver exits.
 `pgrep mission-driver` still finds a running queue: the pointer script and the
 shared driver keep that name.
 If the maintainer asks for progress, read the last lines of the driver's output
-file, then `.claude/mission-logs/morning-report.md`, then the last `assistant`
-text in the newest `.claude/mission-logs/*-exec.jsonl` (via `jq`).
+file, then `$LOG_DIR/morning-report.md`, then the last `assistant`
+text in the newest `$LOG_DIR/*-exec.jsonl` (via `jq`).
 
 ## When it exits
 
@@ -119,6 +119,8 @@ change a row's meaning.
 |---|---|---|
 | 0 | queue done, one issue finished, or (without `--execute`) a brief just written | verify, then report; ask whether to execute a new brief |
 | 2 | blocked: dirty tree, another driver, a parked named issue, label lag or gh failing (`… (label lag)`), a non-executable hook or pick-issue protocol error, a missing tool or REQUIRED_FILES entry | show the reason; don't clean the tree without asking |
+| 2 | planner said blocked | read the plan log's `PLAN-MISSION` line; report it |
+| 2 | issue-body gate refused a named `#N` (see "Issue-body gate"): the driver log says `refused #N: …` and the issue holds a comment starting `queue: body edited after queue:ready` or `queue: queue:ready not applied by <login>`, now labelled `needs-ruling` | tell the maintainer; once they have reviewed the body, they re-apply `queue:ready`; never relabel it yourself |
 | 3 | planner gave no outcome line | read the plan log's last result; report |
 | 4 | a mission halted or failed verification, including a review halt | read the issue's halt comment (`Review stage: ...` for a review halt) and the exec or review log's last result; state the cause in one or two sentences; don't relaunch without the maintainer |
 | 5 | plan usage limit | say when to rerun |
@@ -128,6 +130,32 @@ change a row's meaning.
 | 64 | usage error, bad config value, bash < 4 | fix the command line or `config.sh` |
 | 78 | not on the plan login | stop; the maintainer fixes auth |
 | 143 | the driver was stopped by a signal | say so; a mission stopped mid-session resumes or halts on the next run |
+
+## Issue-body gate
+
+The issue body becomes the planner's feature description, so the driver checks
+it first (`verify_issue_body` in `scripts/lib/plan.sh`; D6). It passes only
+when the newest `queue:ready` label event was made by `PLAN_GH_LOGIN` (the plan
+login) and no other login edited the body after it. Any gh or GraphQL failure,
+missing field or unparseable timestamp refuses (fails closed).
+
+- **Where it runs:** a picked `#N`, in `plan_once`, before any planner session;
+  for source `next`, the planner's own pick, in `handle_ready`, before
+  execution.
+- **On refusal:** the log gets `refused #N: …`, the issue gets a comment
+  starting `queue: body edited after queue:ready` or `queue: queue:ready not
+  applied by <login>`, and the label moves to `needs-ruling` (from
+  `queue:ready` for `#N`, from `queue:planned` for `next`). A named source
+  exits 2; source `next` carries on with the next issue.
+- **False refusal:** the maintainer re-applies `queue:ready` after reviewing
+  the body.
+- **Limits:**
+  - A plan-only `next` run (no `--execute`) exits before the check.
+  - For `#N`, an edit made between the check and the planner reading the issue
+    is not re-checked.
+  - Title edits and comments are outside the gate.
+  - GitHub exposes only the latest editor, so an edit by `PLAN_GH_LOGIN` made
+    after someone else's edit passes.
 
 ## Verify before reporting
 

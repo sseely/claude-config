@@ -2,8 +2,8 @@
 
 Project hooks customise the shared driver
 (`~/.claude/skills/issue-queue/scripts/mission-driver.sh`). Binding source:
-`plans/issue-queue-shared-driver/decisions.md` (D4, Contract: hooks). P =
-plantuml-engine, D = dot-engine, E = elk-engine.
+[docs/issue-queue/decisions.md](../../../docs/issue-queue/decisions.md) (D4).
+P = plantuml-engine, D = dot-engine, E = elk-engine.
 
 ## Hooks at a glance
 
@@ -145,7 +145,7 @@ A hook should return 5/78 unchanged so the driver passes them through.
 
 | Failure mode | Detection | Remedy |
 |---|---|---|
-| Shared driver bug breaks a project's queue | Driver output or smoke run misbehaves after cutover; `git -C ~/.claude log` shows the change; the report's `**Driver:**` line names the sha (`-dirty` = uncommitted edits ran) | Roll back with the checklist below |
+| Shared driver bug breaks a project's queue | Driver output or smoke run misbehaves after cutover; `git -C ~/.claude log` shows the change; the report's `**Driver:**` line names the sha (`-dirty` = uncommitted edits ran) | Restore the project's pre-cutover driver from `~/.claude/backups/issue-queue-2026-11/<repo>/` while no driver runs; the checklist is in `.agent-notes/issue-queue-global-2026-11.md` |
 | Hook protocol violation | Exit 2 with `pick-issue said '…'`, `pick-issue printed more than one line: …` or `pick-issue exited N: …` quoting the stdout, or `hook <name> is not executable` | Make `pick-issue` print exactly one grammar line and diagnostics to stderr; `chmod +x` the hook |
 | Label lag or gh outage | Exit 2 `… (label lag)`, `… (gh issue list failed during the wait)`, `could not list the queue:planned issues`, or `#N has a brief … but queue:planned does not list it` | Check `gh issue list --label queue:planned`; rerun once gh answers. Nothing to repair |
 | Landed but the relabel failed | Exit 4, halt comment `landed as <sha>, but relabelling queue:planned -> queue:on-branch failed` | `gh issue edit <N> --remove-label queue:planned --add-label queue:on-branch`, then `git update-ref -d refs/mission-base/<N>`; the commit is already on the branch |
@@ -160,27 +160,10 @@ A hook should return 5/78 unchanged so the driver passes them through.
 `kill <driver pid>` (TERM) stops it: the driver stops the running claude session
 too, removes the lock, writes the report (`exited 143: stopped by a signal`) and
 exits 143. A mission stopped mid-session leaves its `refs/mission-base/<N>`; the
-next run resumes or halts on it (see the leftovers below). While a hook runs,
+next run resumes or halts on it (see "Leftovers" in SKILL.md). While a hook runs,
 the driver acts on the TERM only once the hook returns (its stdout is being
 captured): stop a long hook's own child first (D: the `timeout … npx tsx`
 step).
-
-### Rollback checklist (shared driver -> a project's old driver)
-
-1. No live driver: `pgrep -fl mission-driver`, and `lsof -a -p <pid> -d cwd -Fn`
-   for each; never roll back under a running queue. No `<log dir>/driver.lock`
-   left behind (remove it only once no driver runs).
-2. The queue tree is clean: `git -C <queue tree> status --short`.
-3. Restore each file the backup's `MANIFEST` lists from
-   `~/.claude/backups/issue-queue-2026-11/<repo>/`, atomically (copy to a temp
-   name beside it, then `mv`); never restore `*.pre-deny-fix` files, which would
-   reopen the deny-list gap.
-4. Leftovers the old driver does not know: `<brief>/pre-review` tags (harmless),
-   `<log dir>/driver-snapshot/` (delete), `queue:subsumed`/`queue:umbrella`
-   labels (E). Check `git for-each-ref refs/mission-base` and the
-   `queue:planned`/`queue:on-branch` labels against the landed commits before
-   the first old-driver run.
-5. Run the old suites and a guarded smoke run, as in the cutover.
 
 ### Upgrading the shared driver
 
