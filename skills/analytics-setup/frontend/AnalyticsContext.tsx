@@ -9,6 +9,10 @@ import posthog from 'posthog-js';
 import { registerCapture } from './analytics_bridge';
 import { syncConsent } from '../../shared/consent_sync';
 
+// Termly embed poll: 50 attempts x 200ms = give up after ~10s.
+const TERMLY_POLL_MS = 200;
+const TERMLY_POLL_MAX_ATTEMPTS = 50;
+
 const POSTHOG_KEY  = import.meta.env['VITE_POSTHOG_API_KEY'] as string | undefined;
 const POSTHOG_HOST = (import.meta.env['VITE_POSTHOG_HOST'] as string | undefined)
   ?? 'https://us.i.posthog.com';
@@ -82,10 +86,15 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     if (checkAndSubscribe()) return;
 
     // compliance-setup's Termly embed script loads asynchronously, so
-    // `window.Termly` may not exist yet on mount — poll briefly until it does.
+    // `window.Termly` may not exist yet on mount — poll until it does, at most
+    // TERMLY_POLL_MAX_ATTEMPTS times (no consent signal means no analytics).
+    let attempts = 0;
     const pollId = window.setInterval(() => {
-      if (checkAndSubscribe()) window.clearInterval(pollId);
-    }, 200);
+      attempts += 1;
+      if (checkAndSubscribe() || attempts >= TERMLY_POLL_MAX_ATTEMPTS) {
+        window.clearInterval(pollId);
+      }
+    }, TERMLY_POLL_MS);
     return () => window.clearInterval(pollId);
   }, []);
 
