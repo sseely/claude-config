@@ -25,15 +25,9 @@ HOOKLIB = os.path.join(HOOKS_DIR, "_hooklib.py")
 REAL_LIZARD = os.path.join(HOOKS_DIR, ".venv", "bin", "lizard")
 LOG_FILE = os.path.join(os.path.dirname(HOOKS_DIR), "logs", "hook-events.jsonl")
 
-# Real hooks/complexity-ignore entries used to exercise is_unowned()'s exact
-# and prefix strategies against actual filesystem paths (F194) — no entry in
-# the real file currently contains a glob wildcard, so the glob strategy is
-# exercised separately against a synthetic copy (see check_ignore_glob_match).
-IGNORE_EXACT_MATCH = os.path.expanduser(
-    "~/git/knowvah/plantuml-ts/src/core/math/AsciiMath.ts"
-)
-IGNORE_PREFIX_MATCH = os.path.expanduser("~/git/plantuml/LICENSE")
-IGNORE_CWD = os.path.expanduser("~/git")
+# is_unowned()'s exact, prefix and glob strategies (F194) run against a
+# copied hooks/ dir with a synthetic complexity-ignore, never against real
+# paths under ~/git: those move when repos are reorganised (P3-05).
 
 Failures = list[tuple[str, str]]
 
@@ -142,22 +136,45 @@ def check_worsened_violation_blocks(failures: Failures) -> None:
         report(ok, "worsened-pre-existing-blocks", failures)
 
 
+def run_ignored(tmp: str, entry: str, target: str) -> tuple[int, str]:
+    """Run a hooks/ copy whose complexity-ignore holds `entry` on `target`,
+    a file over every limit, so only the exemption can make it pass."""
+    hooks_copy = os.path.join(tmp, "hooks")
+    os.makedirs(hooks_copy)
+    shutil.copy(HOOK, hooks_copy)
+    shutil.copy(HOOKLIB, hooks_copy)
+    Path(hooks_copy, "complexity-ignore").write_text(f"{entry}\n")
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    Path(target).write_text(big_function_src("vendored_fn", 60))
+    code, out, _err = run_hook(
+        hook_input(target),
+        cwd=tmp,
+        hook_path=os.path.join(hooks_copy, "check-complexity.py"),
+    )
+    return code, out
+
+
 def check_ignore_exact_match(failures: Failures) -> None:
-    if not os.path.isfile(IGNORE_EXACT_MATCH):
-        report(False, "is_unowned-exact-match", failures, "fixture path missing")
-        return
-    code, out, _err = run_hook(hook_input(IGNORE_EXACT_MATCH), cwd=IGNORE_CWD)
-    ok = code == 0 and out.strip() == ""
-    report(ok, "is_unowned-exact-match", failures)
+    with real_tempdir() as tmp:
+        target = os.path.join(os.path.realpath(tmp), "vendor", "exact.py")
+        code, out = run_ignored(tmp, target, target)
+        report(code == 0 and out.strip() == "", "is_unowned-exact-match", failures)
 
 
 def check_ignore_prefix_match(failures: Failures) -> None:
-    if not os.path.isfile(IGNORE_PREFIX_MATCH):
-        report(False, "is_unowned-prefix-match", failures, "fixture path missing")
-        return
-    code, out, _err = run_hook(hook_input(IGNORE_PREFIX_MATCH), cwd=IGNORE_CWD)
-    ok = code == 0 and out.strip() == ""
-    report(ok, "is_unowned-prefix-match", failures)
+    with real_tempdir() as tmp:
+        root = os.path.join(os.path.realpath(tmp), "vendor")
+        code, out = run_ignored(tmp, root, os.path.join(root, "deep", "p.py"))
+        report(code == 0 and out.strip() == "", "is_unowned-prefix-match", failures)
+
+
+def check_ignore_requires_entry(failures: Failures) -> None:
+    """Control for the two checks above: the same file, not listed, blocks."""
+    with real_tempdir() as tmp:
+        root = os.path.realpath(tmp)
+        other = os.path.join(root, "elsewhere")
+        code, out = run_ignored(tmp, other, os.path.join(root, "owned", "o.py"))
+        report(code == 0 and out.strip() != "", "is_unowned-unlisted-blocks", failures)
 
 
 def check_ignore_glob_match(failures: Failures) -> None:
@@ -360,6 +377,7 @@ def main() -> None:
         check_worsened_violation_blocks,
         check_ignore_exact_match,
         check_ignore_prefix_match,
+        check_ignore_requires_entry,
         check_ignore_glob_match,
         check_ignore_tilde_expansion,
         check_lizard_missing_fails_open,
