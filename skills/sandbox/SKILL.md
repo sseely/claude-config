@@ -5,7 +5,8 @@ description: >
   container with --dangerously-skip-permissions. Retrieves secrets from
   macOS Keychain, assembles a task-specific Dockerfile, stages and mounts a
   minimal ~/.claude profile read-only (CLAUDE.md, rules/, hooks/,
-  templates/ — never the full fleet or session transcripts), and uses a
+  templates/, docs/reference/ — never the full fleet or session
+  transcripts), mounts a brief's plans/<name>/ read-only, and uses a
   persistent named volume for resumability.
   Usage: /sandbox [session-name] [repo-url] [task-prompt or brief-path]
 disable-model-invocation: false
@@ -32,16 +33,38 @@ Parse `$ARGUMENTS` which may contain 1-3 parts in any order:
   > No repo URL provided and no git remote found in the current directory.
   > Usage: /sandbox [session-name] [repo-url] [task-prompt or brief-path]
 - `TASK_PROMPT` — the remaining text after extracting SESSION_NAME and REPO_URL.
-  If it ends in `.md` or `/README.md`, treat it as a file path: read the file
-  and use its content as the prompt. If the file does not exist, stop:
+  If it ends in `.md`, treat it as a file path. If the file does not exist,
+  stop:
   > Brief file not found: [path]
+
+  - **Mission brief** (`plans/<name>/README.md`): do not read the text in.
+    Phase 7 mounts the brief directory read-only at `/plans/<name>`, and
+    TASK_PROMPT becomes that mounted README path. Resolve and check the
+    directory (`BRIEF_PATH` is the path as given):
+    ```bash
+    BRIEF_DIR="$(cd "$(dirname "$BRIEF_PATH")" && pwd -P)"
+    BRIEF_NAME="$(basename "$BRIEF_DIR")"
+    if [[ "$(basename "$BRIEF_PATH")" != README.md \
+       || "$(basename "$(dirname "$BRIEF_DIR")")" != plans \
+       || "$BRIEF_DIR" == *,* ]]; then
+      echo "Not a mission brief: $BRIEF_PATH"; exit 1
+    fi
+    TASK_PROMPT="/plans/$BRIEF_NAME/README.md"
+    ```
+    The check keeps the mount to exactly one `plans/<name>/` directory
+    (`pwd -P` resolves symlinks first; a comma would break the `--mount`
+    field list). A path that fails it is not a brief: use the next bullet.
+  - **Any other `.md` file:** read the file and use its content as the
+    prompt. Nothing is mounted for it.
 
 Document what was parsed before proceeding:
 ```
 Parsed:
   SESSION_NAME: auth-refactor
   REPO_URL:     https://github.com/org/repo.git
-  TASK_PROMPT:  [first 120 chars of prompt or "(from file: path)"]
+  TASK_PROMPT:  [first 120 chars of prompt, "(from file: path)", or the
+                 mounted brief path /plans/<name>/README.md]
+  BRIEF_DIR:    [resolved host path, or "(none)"]
 ```
 
 ## Phase 2 — Validate Keychain secrets
@@ -77,10 +100,18 @@ skill does not parse it as a positional argument in Phase 1), validate the
 or report on these 3 secrets.
 
 Each Bash call is a fresh shell, so shell variables do not survive between
-calls. Assemble Phases 2-7 into ONE Bash invocation (a single script block
-built phase by phase), re-fetching each secret from Keychain inside it and
-exporting it there. Never write a secret to disk. Phase 8 runs in separate
-calls and needs only the non-secret values (`SESSION_NAME`, `EXIT_CODE`).
+calls. Run Phases 2-7 as three calls, setting the non-secret values
+(`SESSION_NAME`, `REPO_URL`, `TASK_PROMPT`, `BRIEF_DIR`, `BRIEF_NAME`) as
+literals at the top of each:
+
+1. Phases 2-4 (validate secrets, detect languages, assemble the Dockerfile,
+   stage the profile): one foreground call.
+2. Phase 5 (`docker build`): its own background call, awaited.
+3. Phases 6-7: one call that re-fetches each secret from Keychain and
+   exports it there.
+
+Never write a secret to disk. Phase 8 runs in separate calls and needs only
+the non-secret values (`SESSION_NAME`, `EXIT_CODE`).
 
 ## Phase 3 — Detect languages in target repo
 
@@ -157,22 +188,37 @@ else
   rm -rf "$PROFILE_DIR/hooks/.venv"
 fi
 cp -R ~/.claude/templates "$PROFILE_DIR/templates"
+mkdir -p "$PROFILE_DIR/docs"
+cp -R ~/.claude/docs/reference "$PROFILE_DIR/docs/reference"
 jq '{hooks: .hooks}' ~/.claude/settings.json > "$PROFILE_DIR/settings.json"
 echo "Staged minimal profile at $PROFILE_DIR"
 ```
 
 The staged directory contains exactly `CLAUDE.md`, `rules/`, `hooks/`,
-`templates/`, and `settings.json` (hooks wiring only — no
+`templates/`, `docs/reference/`, and `settings.json` (hooks wiring only — no
 `additionalDirectories`, no autonomous-mode permission grants). It
-excludes `agents/`, `skills/`, `docs/`, `plans/`, `.agent-notes/`,
-`logs/`, and `projects/`. Phase 7 mounts `$PROFILE_DIR`, not
-`$HOME/.claude`.
+excludes `agents/`, `skills/`, the rest of `docs/`, `plans/`,
+`.agent-notes/`, `logs/`, and `projects/`. Phase 7 mounts `$PROFILE_DIR`,
+not `$HOME/.claude`. `docs/reference/` is staged because the rules'
+`~/.claude/docs/reference/...` pointers and `autonomous-execution.md`
+resolve there.
+
+What a brief executor needs mounted is defined by the
+[Brief contract](../plan-mission/references/brief-structure.md#brief-contract):
+the brief directory (Phase 7) and `docs/reference/` (above). These are the
+only two read-only additions; do not mount anything else from the host.
 
 ## Phase 5 — Build image
 
+A build can outlast the Bash tool's 10-minute foreground cap, so run it as
+its own Bash call with `run_in_background: true` and `timeout: 7200000`
+(the background maximum; the 600000 default would also stop it at 10
+minutes). Wait for its completion notification before Phase 6:
+
 ```bash
+SESSION_NAME="auth-refactor"   # literal from Phase 1
 docker build \
-  -f "$DOCKERFILE" \
+  -f "/tmp/claude-sandbox-${SESSION_NAME}.dockerfile" \
   -t "claude-sandbox-${SESSION_NAME}" \
   ~/.claude
 ```
@@ -181,8 +227,8 @@ The build context is `~/.claude/` so that `COPY templates/container-entrypoint.s
 /entrypoint.sh` (and any other template-relative COPY instructions) resolve
 correctly.
 
-If the build fails, stop immediately and print the full Docker error output. Do
-not proceed to later phases.
+If the build exits non-zero, stop immediately and print the full Docker
+error output from the background call. Do not proceed to later phases.
 
 ## Phase 6 — Create or reuse volumes
 
@@ -213,6 +259,16 @@ if [[ -n "${JIRA_TICKET:-}" ]]; then
 fi
 ```
 
+For a mission brief (Phase 1 set `BRIEF_DIR`), mount that one directory
+read-only at the path TASK_PROMPT names; otherwise mount nothing extra:
+
+```bash
+BRIEF_ARGS=()
+if [[ -n "${BRIEF_DIR:-}" ]]; then
+  BRIEF_ARGS=(--mount "type=bind,source=$BRIEF_DIR,target=/plans/$BRIEF_NAME,readonly")
+fi
+```
+
 Export every secret in the same shell, then pass it to docker by name only
 (`-e NAME`, no value) so the value never appears in `ps` or `docker inspect`
 command lines. Non-secret values may keep `NAME=value`. Print the `docker
@@ -223,6 +279,7 @@ container is removed explicitly after `docker wait` (race-free). The
 command shape:
 
 ```bash
+PROFILE_DIR="/tmp/claude-sandbox-profile-${SESSION_NAME}"   # staged in call 1
 export GITHUB_ORG_TOKEN ANTHROPIC_API_KEY AWS_ACCESS_KEY_ID \
   AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
 docker run -d \
@@ -237,6 +294,7 @@ docker run -d \
   -e AWS_DEFAULT_REGION \
   "${JIRA_ARGS[@]}" \
   --mount type=bind,source="$PROFILE_DIR",target=/home/sandbox/.claude,readonly \
+  "${BRIEF_ARGS[@]}" \
   --mount type=volume,source="claude-sandbox-${SESSION_NAME}",target=/workspace \
   --mount type=volume,source="claude-sandbox-${SESSION_NAME}-meta",target=/workspace-meta \
   "claude-sandbox-${SESSION_NAME}"
