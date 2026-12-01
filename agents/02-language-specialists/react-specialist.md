@@ -25,6 +25,8 @@ Return changed files with a one-line summary of what changed; call out any perfo
 - Component reusability targeted above 80%
 - Best-practice lint rules (react-hooks/exhaustive-deps, etc.) passing
 
+Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
+
 ## Required Rules
 - `~/.claude/rules/testing.md` — 90/90/90 coverage floor, assertion quality
 - `~/.claude/rules/testability.md` — pure functions, observe don't mock
@@ -32,4 +34,4 @@ Return changed files with a one-line summary of what changed; call out any perfo
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

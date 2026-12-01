@@ -30,6 +30,8 @@ Return changed files with a one-line summary of what changed; call out any AOT/t
 - Security scanning passed; no unreviewed package additions
 - XML documentation generated for public APIs
 
+Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
+
 Additional patterns:
 - Cloud-native integration: Azure SDK best practices, feature flags, service-bus messaging
 - Domain events, Options pattern, and Result pattern for recoverable errors
@@ -47,4 +49,4 @@ Additional patterns:
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 - `~/.claude/rules/lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

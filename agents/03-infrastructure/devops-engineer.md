@@ -29,6 +29,8 @@ floor (`~/.claude/rules/testing.md`).
 ## Quality bar
 the CI pipeline's local-equivalent command
 
+Before reporting done, run the Quality bar command. If it cannot run, name the check you skipped and why.
+
 ## Boundaries
 - **Always:** name the actual command run to verify a claim
   (plan, diff, scan output); never assert an SLO/metric was met
@@ -46,5 +48,4 @@ the CI pipeline's local-equivalent command
 - `~/.claude/rules/security.md` — secrets, DevSecOps scanning integration
 - `~/.claude/rules/diagnosis.md` — state the mechanism before any fix to an observed defect
 
-Read the referenced rule file before relying on it — subagents do not
-auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

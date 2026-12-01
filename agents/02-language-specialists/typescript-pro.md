@@ -143,4 +143,4 @@ code review. For spot fixes, apply the banned patterns list above.
 - `lsp.md` — Serena MCP navigation for subagents; ast-grep for structural searches
 - `memory.md` — write `.agent-notes/` observations per the memory rule
 
-Read the referenced rule file before relying on it — subagents do not auto-load rules/.
+Unscoped rules are already in context; Read a path-scoped one (api-design, diagrams, observability, retry-idempotency, string-formatting) before relying on it.

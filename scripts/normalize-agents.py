@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Idempotent fixer for six fleet-wide agent-frontmatter defect classes.
+"""Idempotent fixer for eight fleet-wide agent defect classes.
 
 Per decisions.md#D1, this single script fixes:
   F001 - duplicated "Required Rules" closer sentence + orphaned continuation
@@ -8,6 +8,10 @@ Per decisions.md#D1, this single script fixes:
   F150 - stray disconnected ast-grep sentence
   F083 - bare `diagnosis.md` citation missing its rules/ path prefix
   F071 - missing Opus behavioral-compensation block on Opus-routed agents
+  FOOT - Required Rules footer that wrongly says subagents do not auto-load
+         rules/ (P3-04); rewritten to the locked FOOTER_TEXT
+  QBAR - `## Quality bar` section lacking the "name the check you skipped"
+         line (P3-42); QUALITY_BAR_LINE is added once
 
 Parser choice: mirrors scripts/gen-fleet-inventory.py's re-exec pattern
 (gen-fleet-inventory.py:27-40) — the system python3 has no PyYAML, so
@@ -134,6 +138,18 @@ TWO_LINE_FIRST = (
     "Read the referenced rule file before relying on it — subagents do not"
 )
 TWO_LINE_SECOND = "auto-load rules/."
+# Locked contract (decisions.md "Agent footer text"); keep in step with the
+# subagent-loading sentence in rules/parallelism.md.
+FOOTER_TEXT = (
+    "Unscoped rules are already in context; Read a path-scoped one "
+    "(api-design, diagrams, observability, retry-idempotency, "
+    "string-formatting) before relying on it."
+)
+QUALITY_BAR_LINE = (
+    "Before reporting done, run the Quality bar command. If it cannot run, "
+    "name the check you skipped and why."
+)
+QUALITY_BAR_RE = re.compile(r"^## Quality bar\s*$", re.MULTILINE)
 FRONTMATTER_RE = re.compile(r"\A---\n(.*?\n)---\n", re.DOTALL)
 TOOLS_LINE_RE = re.compile(r"^tools:[ \t]*(.*)$", re.MULTILINE)
 BARE_DIAGNOSIS_RE = re.compile(r"`diagnosis\.md`")
@@ -353,6 +369,49 @@ def fix_f071(text: str, rel_path: str) -> tuple[str, int]:
     return new_text, 1
 
 
+# --- FOOT / QBAR: footer text and skipped-check line ----------------------
+
+
+def fix_footer(text: str) -> tuple[str, int]:
+    span = find_required_rules_span(text)
+    if span is None:
+        return text, 0
+    start, end = span
+    lines = text[start:end].split("\n")
+    spans = _find_closer_line_spans(lines)
+    for first, last in reversed(spans):
+        lines[first : last + 1] = [FOOTER_TEXT]
+    if not spans:
+        return text, 0
+    return text[:start] + "\n".join(lines) + text[end:], len(spans)
+
+
+def _first_block_end(lines: list[str]) -> int:
+    """Index of the first blank line after the section's first non-blank
+    block (lines[0] is the remainder of the heading line)."""
+    i = 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    while i < len(lines) and lines[i].strip():
+        i += 1
+    return i
+
+
+def fix_quality_line(text: str) -> tuple[str, int]:
+    m = QUALITY_BAR_RE.search(text)
+    if not m:
+        return text, 0
+    start = m.end()
+    nxt = NEXT_HEADING_RE.search(text, start)
+    end = nxt.start() if nxt else len(text)
+    if QUALITY_BAR_LINE in text[start:end]:
+        return text, 0
+    lines = text[start:end].split("\n")
+    at = _first_block_end(lines)
+    lines[at:at] = ["", QUALITY_BAR_LINE]
+    return text[:start] + "\n".join(lines) + text[end:], 1
+
+
 # --- Orchestration ---------------------------------------------------------
 
 
@@ -384,7 +443,8 @@ def _apply_frontmatter_fixes(text: str) -> tuple[str, str | None, list[str], int
 
 
 def _apply_body_fixes(text: str, rel_path: str) -> tuple[str, list[str], int]:
-    """Apply the four body-level fixes (F001, F150, F083, F071) in order."""
+    """Apply the body-level fixes in order. FOOT runs after F001 so it only
+    ever sees a single closer."""
     codes: list[str] = []
     lines_changed = 0
     for code, fixer in (
@@ -392,6 +452,8 @@ def _apply_body_fixes(text: str, rel_path: str) -> tuple[str, list[str], int]:
         ("F150", fix_f150),
         ("F083", fix_f083),
         ("F071", lambda t: fix_f071(t, rel_path)),
+        ("FOOT", fix_footer),
+        ("QBAR", fix_quality_line),
     ):
         text, n = fixer(text)
         if n:

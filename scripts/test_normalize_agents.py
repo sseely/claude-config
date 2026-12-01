@@ -21,6 +21,21 @@ FRONTMATTER = "---\nname: {name}\ndescription: test fixture.\n{extra}---\n"
 
 DIAG_BULLET = "- `~/.claude/rules/diagnosis.md` — state the mechanism first"
 
+# Locked contract: decisions.md "Agent footer text" (T10).
+NEW_FOOTER = (
+    "Unscoped rules are already in context; Read a path-scoped one "
+    "(api-design, diagrams, observability, retry-idempotency, "
+    "string-formatting) before relying on it."
+)
+OLD_FOOTER = (
+    "Read the referenced rule file before relying on it — subagents do not "
+    "auto-load rules/."
+)
+QUALITY_LINE = (
+    "Before reporting done, run the Quality bar command. If it cannot run, "
+    "name the check you skipped and why."
+)
+
 F001_BODY = """
 Some body text.
 
@@ -55,8 +70,7 @@ Some body text.
   pipelines
 """ + DIAG_BULLET + """
 
-Read the referenced rule file before relying on it — subagents do not
-auto-load rules/.
+""" + NEW_FOOTER + """
 """
 
 
@@ -86,7 +100,7 @@ def case_f001_splice_repair() -> tuple[bool, str]:
         got = path.read_text()
         fm = FRONTMATTER.format(name="deployment-engineer", extra="")
         want = fm + F001_FIXED_BODY
-        closer_count = got.count("subagents do not")
+        closer_count = got.count(NEW_FOOTER) + got.count("subagents do not")
         ok = got == want and closer_count == 1
         return ok, "" if ok else f"got:\n{got!r}\nwant:\n{want!r}"
 
@@ -193,6 +207,95 @@ def case_f071_opus_compensation() -> tuple[bool, str]:
         return ok, "" if ok else f"got:\n{got!r}"
 
 
+def case_footer_one_line_rewritten() -> tuple[bool, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        body = (
+            "\nBody.\n\n## Required Rules\n"
+            "- `~/.claude/rules/security.md` — x\n\n" + OLD_FOOTER + "\n"
+        )
+        fm = FRONTMATTER.format(name="golang-pro", extra="")
+        path = _write(root, "agents/x/golang-pro.md", fm + body)
+        _run(root)
+        got = path.read_text()
+        want = fm + body.replace(OLD_FOOTER, NEW_FOOTER)
+        ok = got == want and "auto-load" not in got
+        return ok, "" if ok else f"got:\n{got!r}\nwant:\n{want!r}"
+
+
+def case_footer_two_line_rewritten() -> tuple[bool, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old = OLD_FOOTER.replace("do not auto", "do not\nauto")
+        body = (
+            "\nBody.\n\n## Required Rules\n"
+            "- `~/.claude/rules/security.md` — x\n\n" + old + "\n"
+        )
+        fm = FRONTMATTER.format(name="build-engineer", extra="")
+        path = _write(root, "agents/x/build-engineer.md", fm + body)
+        _run(root)
+        got = path.read_text()
+        want = fm + body.replace(old, NEW_FOOTER)
+        ok = got == want
+        return ok, "" if ok else f"got:\n{got!r}\nwant:\n{want!r}"
+
+
+QB_BODY = (
+    "\nBody.\n\n## Quality bar\n- gofmt clean\n- race detector clean\n\n"
+    "## Boundaries\n- stay in scope\n"
+)
+
+
+def case_quality_line_added_once() -> tuple[bool, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        fm = FRONTMATTER.format(name="golang-pro", extra="")
+        path = _write(root, "agents/x/golang-pro.md", fm + QB_BODY)
+        _run(root)
+        first = path.read_text()
+        want = fm + QB_BODY.replace(
+            "- race detector clean\n\n",
+            "- race detector clean\n\n" + QUALITY_LINE + "\n\n", 1,
+        )
+        second_out = _run(root)
+        second = path.read_text()
+        total = [ln for ln in second_out.splitlines() if ln.startswith("TOTAL")][0]
+        ok = (
+            first == want
+            and second == first
+            and second.count(QUALITY_LINE) == 1
+            and total.split("\t")[1] == "0"
+        )
+        return ok, "" if ok else f"first:\n{first!r}\nwant:\n{want!r}\n{second_out}"
+
+
+def case_quality_line_section_at_eof() -> tuple[bool, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        fm = FRONTMATTER.format(name="devops-engineer", extra="")
+        body = "\nBody.\n\n## Quality bar\n- pipeline local-equivalent\n"
+        path = _write(root, "agents/x/devops-engineer.md", fm + body)
+        _run(root)
+        got = path.read_text()
+        want = fm + body + "\n" + QUALITY_LINE + "\n"
+        ok = got == want
+        return ok, "" if ok else f"got:\n{got!r}\nwant:\n{want!r}"
+
+
+def case_quality_line_absent_without_section() -> tuple[bool, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        original = (
+            FRONTMATTER.format(name="plain", extra="")
+            + "\nBody.\n\n## Boundaries\n- stay in scope\n"
+        )
+        path = _write(root, "agents/x/plain.md", original)
+        _run(root)
+        got = path.read_text()
+        ok = got == original and QUALITY_LINE not in got
+        return ok, "" if ok else f"got:\n{got!r}"
+
+
 def case_idempotent_second_run() -> tuple[bool, str]:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -239,6 +342,11 @@ CASES = [
     ("F150 stray sentence removal", case_f150_stray_sentence),
     ("F083 bare diagnosis.md path", case_f083_bare_diagnosis),
     ("F071 Opus compensation block", case_f071_opus_compensation),
+    ("footer one-line rewritten", case_footer_one_line_rewritten),
+    ("footer two-line rewritten", case_footer_two_line_rewritten),
+    ("Quality-bar line added once", case_quality_line_added_once),
+    ("Quality-bar line, section at EOF", case_quality_line_section_at_eof),
+    ("no Quality bar, no line", case_quality_line_absent_without_section),
     ("idempotency (second run empty)", case_idempotent_second_run),
     ("already-correct file is a no-op", case_already_correct),
 ]
