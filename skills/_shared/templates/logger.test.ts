@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createLogger, requestLogger } from './logger';
+import { createLogger, idForLog, requestLogger } from './logger';
 
 const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 const TRACEPARENT = `00-${TRACE_ID}-00f067aa0ba902b7-01`;
@@ -58,6 +58,18 @@ describe('createLogger', () => {
   it('call fields override child fields', () => {
     createLogger('auth').child({ a: 1 }).info('m', { a: 2 });
     expect(parsed(console.log as never).a).toBe(2);
+  });
+});
+
+describe('idForLog', () => {
+  it('truncates an id to its first 8 characters', () => {
+    expect(idForLog('0123456789abcdef')).toBe('01234567');
+  });
+
+  it('returns an id of 8 characters or fewer unchanged', () => {
+    expect(idForLog('abc')).toBe('abc');
+    expect(idForLog('01234567')).toBe('01234567');
+    expect(idForLog('')).toBe('');
   });
 });
 

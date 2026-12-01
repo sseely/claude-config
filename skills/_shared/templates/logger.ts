@@ -2,7 +2,8 @@
 // ADAPT: none — copy to src/logger.ts; call `createLogger('<service>')` once
 // per module group, and `requestLogger(logger, request)` once per request.
 // Emits one JSON line per call: { level, msg, ts, service, ...fields }.
-// Never pass secrets, tokens, query strings, or raw PII as fields.
+// Never pass secrets, tokens, query strings, or raw PII as fields. Log ids as
+// `idForLog(id)`; field names are `user_id` and `error`.
 
 export type LogFields = Record<string, unknown>;
 export type LogMethod = (msg: string, fields?: LogFields) => void;
@@ -41,6 +42,17 @@ export function createLogger(service: string, base: LogFields = {}): Logger {
     error: (msg, fields) => emit('error', msg, fields),
     child: (fields) => createLogger(service, { ...base, ...fields }),
   };
+}
+
+const LOG_ID_LENGTH = 8;
+
+/**
+ * The sanctioned way to log an identifier (user, coupon row, target): the
+ * first 8 characters. Pass row ids only; a bearer credential such as a coupon
+ * code is never logged in any form, so never pass one here.
+ */
+export function idForLog(id: string): string {
+  return id.slice(0, LOG_ID_LENGTH);
 }
 
 function traceIdFor(request: Request): string {
