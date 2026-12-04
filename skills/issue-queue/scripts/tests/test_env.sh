@@ -319,7 +319,7 @@ precedence_checks() {
   printf '%s\n' 'WORK_BRANCH=cfgbranch' 'CUTOFF_HOUR=5' 'PLAN_MODEL=cfgplan' 'EXEC_TIMEOUT=7h' >"$CFGDIR/config.sh"
   check "precedence: env beats config" '[[ "$(with_env MISSION_BRANCH=envb MISSION_CUTOFF_HOUR=7 -- "echo \$WORK_BRANCH \$CUTOFF_HOUR")" == "envb 7" ]]'
   check "precedence: config beats default" '[[ "$(with_env -- "echo \$WORK_BRANCH \$CUTOFF_HOUR \$PLAN_MODEL \$EXEC_TIMEOUT")" == "cfgbranch 5 cfgplan 7h" ]]'
-  check "precedence: defaults" '[[ "$(with_env -- "echo \$EXEC_MODEL \$REVIEW_MODEL \$PLAN_TIMEOUT \$REVIEW_TIMEOUT \$REVIEW \$RULING_ISSUE_LABELS")" == "fable fable 2h 4h on needs-ruling" ]]'
+  check "precedence: defaults" '[[ "$(with_env -- "echo \$EXEC_MODEL \$REVIEW_MODEL \$PLAN_TIMEOUT \$REVIEW_TIMEOUT \$REVIEW \$RULING_ISSUE_LABELS")" == "opus opus 2h 4h on needs-ruling" ]]'
   check "precedence: review model follows the exec model" '[[ "$(with_env MISSION_EXEC_MODEL=m -- "echo \$REVIEW_MODEL")" == m ]]'
   check "precedence: inherited non-MISSION variables do not leak" '[[ "$(with_env PLAN_TIMEOUT=1m -- "echo \$PLAN_TIMEOUT")" == 2h ]]'
   check "precedence: array knobs default to empty under nounset" '[[ "$(with_env -- "echo \${#REQUIRED_FILES[@]} \${#POLICY_FILES[@]} \${#EXTRA_EXIT_MEANINGS[@]}")" == "0 0 0" ]]'

@@ -21,7 +21,7 @@ live in its `config.sh` and README.
 | `QUEUE_DIR` | abs path or empty (= in place) | empty | `MISSION_QUEUE_DIR` |
 | `CUTOFF_HOUR` | 0-23 | 2 | `MISSION_CUTOFF_HOUR` (`MISSION_CUTOFF_EPOCH` tests only) |
 | `PLAN_MODEL` | alias | opus | `MISSION_PLAN_MODEL` |
-| `EXEC_MODEL` | alias | fable | `MISSION_EXEC_MODEL` |
+| `EXEC_MODEL` | alias | opus | `MISSION_EXEC_MODEL` |
 | `REVIEW_MODEL` | alias | `$EXEC_MODEL` | `MISSION_REVIEW_MODEL` |
 | `PLAN_TIMEOUT` | timeout(1) duration | 2h | `MISSION_PLAN_TIMEOUT` |
 | `EXEC_TIMEOUT` | timeout(1) duration | 12h | `MISSION_EXEC_TIMEOUT` |
