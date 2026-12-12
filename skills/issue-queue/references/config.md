@@ -19,7 +19,7 @@ live in its `config.sh` and README.
 |---|---|---|---|
 | `WORK_BRANCH` | string, required | none | `MISSION_BRANCH` |
 | `QUEUE_DIR` | abs path or empty (= in place) | empty | `MISSION_QUEUE_DIR` |
-| `CUTOFF_HOUR` | 0-23 | 2 | `MISSION_CUTOFF_HOUR` (`MISSION_CUTOFF_EPOCH` tests only) |
+| `CUTOFF_HOUR` | 0-23; not used for a Saturday launch, which stops at Monday 02:00 | 2 | `MISSION_CUTOFF_HOUR` (`MISSION_CUTOFF_EPOCH` tests only) |
 | `PLAN_MODEL` | alias | opus | `MISSION_PLAN_MODEL` |
 | `EXEC_MODEL` | alias | opus | `MISSION_EXEC_MODEL` |
 | `REVIEW_MODEL` | alias | `$EXEC_MODEL` | `MISSION_REVIEW_MODEL` |

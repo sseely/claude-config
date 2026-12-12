@@ -103,6 +103,11 @@ the directory the README gives. Never run it in the foreground, never with
 
 The driver runs on the claude.ai plan login only, never API billing.
 
+**Cutoff:** no mission starts after the project's next `CUTOFF_HOUR`. A queue
+launched on a Saturday instead runs until 02:00 on Monday, in every project
+and whatever the README says. The driver sets this at launch and logs it as
+`no mission starts after …`; give the maintainer that time when you launch.
+
 Don't poll while it runs; the harness wakes this session when the driver exits.
 `pgrep mission-driver` still finds a running queue: the pointer script and the
 shared driver keep that name.

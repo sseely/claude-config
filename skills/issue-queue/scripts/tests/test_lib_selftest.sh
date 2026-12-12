@@ -85,6 +85,10 @@ fixture_cleanup
 fixture_repo inplace
 check "date: -v2H and -v22H answer for their hour" \
   '[[ "$(date -v2H -v0M -v0S +%s)" == 1002 && "$(date -v22H -v0M -v0S +%s)" == 1022 ]]'
+check "date: weekday is fixed unless scripted" \
+  '[[ "$(date +%u)" == 3 && "$(IQ_STUB_WEEKDAY=6 date +%u)" == 6 ]]'
+check "date: -v+2d answers the Monday constant only at 02:00" \
+  '[[ "$(date -v+2d -v2H -v0M -v0S +%s)" == 3000 && "$(date -v+2d -v22H -v0M -v0S +%s)" == 0 ]]'
 check "date: -v+1d answers next-day constant" '[[ "$(date -v+1d -v2H +%s)" == 2000 ]]'
 fixture_cleanup
 

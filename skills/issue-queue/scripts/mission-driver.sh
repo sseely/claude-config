@@ -64,7 +64,7 @@ main() {
   mkdir -p "$LOG_DIR"
   chmod 700 "$LOG_DIR" # session logs carry whatever the sessions read
   acquire_lock
-  IQ_CUTOFF_EPOCH="$(next_cutoff_epoch)"
+  set_cutoff
   export IQ_CUTOFF_EPOCH
   say "driver snapshot $IQ_DRIVER_DIR (~/.claude ${IQ_CLAUDE_SHA:-unknown})"
   say "queue tree $IQ_QUEUE_DIR, branch $IQ_WORK_BRANCH, source $IQ_SOURCE, execute $IQ_EXECUTE"

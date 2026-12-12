@@ -193,6 +193,34 @@ cutoff_checks() { # prefix cutoff-label minute-before-label
   check "$p next night stops at $c" '[[ $RC == 6 && "$(sessions)" == 2 ]]'
 }
 
+# A Saturday launch runs until Monday 02:00 (3000), whatever CUTOFF_HOUR says.
+# The Saturday branch makes no launch read, so every clock line is a gate.
+saturday_checks() { # prefix cutoff-label
+  local p="$1" c="$2"
+  reset_case 2999
+  EXTRA_ENV=(IQ_STUB_WEEKDAY=6)
+  run_driver '#108'
+  check "$p Saturday launch still starts just before Monday 02:00" '[[ $RC == 0 && "$(sessions)" == 1 ]]'
+  check "$p Saturday cutoff epoch is Monday's" '[[ "$(dumped IQ_CUTOFF_EPOCH)" == 3000 ]]'
+  reset_case 1000 2000 2999 3000
+  EXTRA_ENV=(IQ_STUB_WEEKDAY=6)
+  run_driver next --execute
+  check "$p Saturday launch passes both $c cutoffs, stops Monday" '[[ $RC == 6 && "$(sessions)" == 3 ]]'
+  check "$p Saturday report names Monday 02:00" 'grep -q "Monday 02:00 cutoff" "$LOGD/morning-report.md"'
+  check "$p Saturday log names Monday 02:00" '[[ "$OUT" == *"it is past Monday 02:00"* ]]'
+  local day
+  for day in 5 7; do
+    reset_case 500 1000
+    EXTRA_ENV=(IQ_STUB_WEEKDAY="$day")
+    run_driver next --execute
+    check "$p weekday $day keeps the $c cutoff" '[[ $RC == 6 && "$(sessions)" == 0 ]] && grep -q "stopped at the $c cutoff" "$LOGD/morning-report.md"'
+  done
+  reset_case
+  EXTRA_ENV=(IQ_STUB_WEEKDAY=6 MISSION_CUTOFF_EPOCH=1)
+  run_driver next --execute
+  check "$p MISSION_CUTOFF_EPOCH still wins on Saturday" '[[ $RC == 6 && "$(sessions)" == 0 ]]'
+}
+
 d_cutoff_epoch_seam() {
   reset_case
   EXTRA_ENV=(MISSION_CUTOFF_EPOCH=1)
@@ -399,6 +427,7 @@ lock_checks "P:"
 report_contract_checks
 signal_checks
 cutoff_checks "P:" 02:00 01:59
+saturday_checks "P:" 02:00
 repo_checks
 bash_checks
 usage_checks
@@ -414,6 +443,7 @@ CUTOFF_BASE=$CUTOFF_BASE_22
 lock_checks "D:"
 d_cutoff_epoch_seam
 cutoff_checks "D:" 22:00 21:59
+saturday_checks "D:" 22:00
 required_files_checks
 reset_case
 run_driver next

@@ -31,7 +31,10 @@
 #                  (apiKeySource from the claude.keysource file, default none)
 #                  and a result event whose text is the scripted line (printf %b);
 #                  an empty line gives "no outcome here". Logs argv and cwd.
-#   date           `-v+1d` -> $IQ_STUB_NEXTDAY (default 2000); `-v<N>H` (any N)
+#   date           `+%u` -> $IQ_STUB_WEEKDAY (default 3, so no suite depends on
+#                  the day it runs; 6 is Saturday); `-v+2d` -> $IQ_STUB_MONDAY
+#                  (default 3000) when the hour is `-v2H`, else 0;
+#                  `-v+1d` -> $IQ_STUB_NEXTDAY (default 2000); `-v<N>H` (any N)
 #                  -> $((IQ_STUB_CUTOFF_BASE + N)), base default 1000; `+%s` ->
 #                  next line of the date script when one is set, else the real
 #                  clock; everything else is the real /bin/date.
@@ -180,6 +183,11 @@ _stubs_write_date() {
 NAME=date
 . "$(dirname "$0")/.iq_common"
 args="$*"
+if [[ "$args" == "+%u" ]]; then echo "${IQ_STUB_WEEKDAY:-3}"; exit 0; fi
+if [[ "$args" == *-v+2d* ]]; then
+  if [[ "$args" == *"-v2H -v0M -v0S +%s"* ]]; then echo "${IQ_STUB_MONDAY:-3000}"; else echo 0; fi
+  exit 0
+fi
 if [[ "$args" == *-v+1d* ]]; then echo "${IQ_STUB_NEXTDAY:-2000}"; exit 0; fi
 if [[ "$args" =~ -v([0-9]+)H ]]; then
   echo $(( ${IQ_STUB_CUTOFF_BASE:-1000} + 10#${BASH_REMATCH[1]} )); exit 0

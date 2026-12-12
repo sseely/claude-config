@@ -29,6 +29,8 @@
 #                            logs the report path, exits with the same code.
 #   past_cutoff              status 0 when now >= IQ_CUTOFF_EPOCH (one clock read).
 #   stop_at_cutoff           if past_cutoff: log and exit EXIT_CUTOFF.
+#   set_cutoff               set IQ_CUTOFF_EPOCH for this launch; on a Saturday
+#                            that is Monday 02:00, and CUTOFF_LABEL says so.
 #   next_cutoff_epoch        print the next CUTOFF_HOUR:00 (local) as epoch
 #                            seconds; MISSION_CUTOFF_EPOCH overrides (tests).
 #   acquire_lock             mkdir $LOCK_DIR; live holder (or an empty pid in a
@@ -70,6 +72,7 @@ IQ_ENV_LOADED=1
 readonly EXIT_OK=0 EXIT_BLOCKED=2 EXIT_NO_OUTCOME=3 EXIT_HALTED=4
 readonly EXIT_PLAN_LIMIT=5 EXIT_CUTOFF=6 EXIT_WAITING=10 EXIT_HOLD=11
 readonly EXIT_USAGE=64 EXIT_NOT_PLAN_LOGIN=78 EXIT_SIGNAL=143
+readonly SATURDAY=6 # as printed by date +%u
 
 readonly CUSTOM_REL=.claude/issue-queue-custom
 readonly LOG_REL=.claude/mission-logs
@@ -444,6 +447,18 @@ next_cutoff_epoch() {
     printf '%s\n' "$today"
   else
     date -v+1d -v"${CUTOFF_HOUR}"H -v0M -v0S +%s
+  fi
+}
+
+# A queue launched on a Saturday runs through Sunday, when the maintainer is off
+# and the plan quota is otherwise unused, so it ignores the project's
+# CUTOFF_HOUR. MISSION_CUTOFF_EPOCH still wins.
+set_cutoff() {
+  if [[ -z "${MISSION_CUTOFF_EPOCH:-}" && "$(date +%u)" == "$SATURDAY" ]]; then
+    CUTOFF_LABEL='Monday 02:00'
+    IQ_CUTOFF_EPOCH="$(date -v+2d -v2H -v0M -v0S +%s)"
+  else
+    IQ_CUTOFF_EPOCH="$(next_cutoff_epoch)"
   fi
 }
 
