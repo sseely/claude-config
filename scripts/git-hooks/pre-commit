@@ -36,6 +36,17 @@ has_staged() { # <ERE>
 
 has_staged '^(agents|skills|hooks|rules)/' || exit 0
 
+# Git exports GIT_DIR and friends to hooks (always from a linked worktree).
+# They override `git -C` and `git init`, so a test fixture that inherits them
+# commits to, and pushes from, this repo. Keep this after STAGED, which needs
+# GIT_INDEX_FILE, and before anything else runs.
+if ! GIT_ENV_NAMES="$(git rev-parse --local-env-vars)"; then
+    printf 'pre-commit blocked: cannot list git env vars; %s\n' "$BYPASS_HINT" >&2
+    exit 1
+fi
+# shellcheck disable=SC2086 # one name per word
+unset $GIT_ENV_NAMES
+
 # Collect staged frontmatter targets (agents/**/*.md, skills/*/SKILL.md).
 FM_FILES=""
 while IFS= read -r f; do

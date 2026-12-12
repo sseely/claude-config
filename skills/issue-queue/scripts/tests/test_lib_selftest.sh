@@ -110,4 +110,12 @@ check "IQ_TEST_LIB: stubs.sh loads from the given path" \
   '[[ "$(IQ_TEST_LIB="$L" bash -c "source \"\$IQ_TEST_LIB/stubs.sh\"; declare -F stub_script")" == "stub_script" ]]'
 rm -rf "$L"
 
+# AC8: no suite with git fixtures runs when git would ignore the fixture's path
+NOGIT="$(mktemp -d)/none"
+gout="$(GIT_DIR="$NOGIT" bash -c "source '$IQ_TEST_LIB/fixture.sh'" 2>&1)"; grc=$?
+check "fixture.sh refuses an inherited GIT_DIR" '[[ "$grc" == 2 && "$gout" == *"GIT_DIR is set"* ]]'
+gout="$(GIT_DIR="$NOGIT" node "$HERE/report-entry.test.mjs" 2>&1)"; grc=$?
+check "report-entry refuses an inherited GIT_DIR" '[[ "$grc" != 0 && "$gout" == *"GIT_DIR is set"* ]]'
+rm -rf "$(dirname "$NOGIT")"
+
 summary

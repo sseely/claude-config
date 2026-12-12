@@ -19,6 +19,8 @@ import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
+from _git_env_guard import refuse_inherited_git_env
+
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
 HOOK = os.path.join(HOOKS_DIR, "check-complexity.py")
 HOOKLIB = os.path.join(HOOKS_DIR, "_hooklib.py")
@@ -370,6 +372,7 @@ def check_end_to_end_probe(failures: Failures) -> None:
 
 
 def main() -> None:
+    refuse_inherited_git_env()
     failures: Failures = []
     checks = (
         check_new_function_over_limit_blocks,

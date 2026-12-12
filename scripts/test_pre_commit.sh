@@ -3,6 +3,16 @@
 # throwaway git repo (never the real one). Prints PASS/FAIL per case.
 set -uo pipefail
 
+# An inherited GIT_DIR (git sets it for hooks) beats `git -C`, so this suite
+# would commit to the caller's repo and push to its remote. Refuse instead.
+for _git_var in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR; do
+    if [[ -n "${!_git_var:-}" ]]; then
+        echo "refusing to run: $_git_var is set, so fixtures would hit a real repo" >&2
+        exit 2
+    fi
+done
+unset _git_var
+
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOOK_REL="scripts/git-hooks/pre-commit"
 FAILS=0
@@ -101,6 +111,32 @@ d="$(make_repo)"; rm -f "$d/hooks/.venv/bin/python"; echo '# x' > "$d/hooks/x.sh
 run_hook "$d"
 if [[ $RC -eq 1 && "$OUT" == *"hooks/setup-complexity.sh"* ]]; then pass "missing venv fails closed with hint"
 else fail "missing venv fails closed with hint" "rc=$RC out=$OUT"; fi
+
+# 8. Commits from a linked worktree export GIT_DIR to the hook. Tests the hook
+#    runs must not inherit it, or their git commands act on the real repo.
+d="$(make_repo)"; git -C "$d" config core.hooksPath scripts/git-hooks
+cat > "$d/hooks/test_env.py" <<'PY'
+import os, sys
+NAMES = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR")
+sys.exit(1 if any(n in os.environ for n in NAMES) else 0)
+PY
+git -C "$d" add hooks/test_env.py && git -C "$d" commit -q --no-verify -m env
+git -C "$d" worktree add -q "$d/wt" -b wt
+echo '# x' > "$d/wt/hooks/x.sh"; git -C "$d/wt" add hooks/x.sh
+OUT="$(git -C "$d/wt" commit -q -m linked 2>&1)"; RC=$?
+if [[ $RC -eq 0 && -e "$d/wt/.sentinel-test" ]]; then pass "worktree commit hides git env from tests"
+else fail "worktree commit hides git env from tests" "rc=$RC out=$OUT"; fi
+
+# 9. `git commit -a` stages into a temporary index; the hook must still see it.
+echo BAD >> "$d/agents/a.md"
+OUT="$(git -C "$d" commit -q -a -m bad 2>&1)"; RC=$?
+if [[ $RC -ne 0 && "$OUT" == *"agents/a.md"* ]]; then pass "commit -a is still checked"
+else fail "commit -a is still checked" "rc=$RC out=$OUT"; fi
+
+# 10. This suite refuses to run when it would act on the caller's repo.
+OUT="$(GIT_DIR="$d/.git" bash "${BASH_SOURCE[0]}" 2>&1)"; RC=$?
+if [[ $RC -eq 2 && "$OUT" == *"GIT_DIR is set"* ]]; then pass "suite refuses an inherited GIT_DIR"
+else fail "suite refuses an inherited GIT_DIR" "rc=$RC"; fi
 
 echo "$((CASES - FAILS))/$CASES passed"
 [[ $FAILS -eq 0 ]]

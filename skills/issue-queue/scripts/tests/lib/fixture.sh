@@ -25,6 +25,16 @@
 #      .tools, EXEC_TIMEOUT 24h, untracked ^\.agent-notes/{mission}-planning\.md$
 # Settings/policy/rulings files named by D/E are created empty in REPO.
 
+# An inherited GIT_DIR (git sets it for hooks) beats `git -C`, so these fixtures
+# would commit to the caller's repo and push to its remote. Refuse instead.
+for _git_var in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR; do
+  if [[ -n "${!_git_var:-}" ]]; then
+    echo "refusing to run: $_git_var is set, so fixtures would hit a real repo" >&2
+    return 2
+  fi
+done
+unset _git_var
+
 FIXTURE_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=stubs.sh

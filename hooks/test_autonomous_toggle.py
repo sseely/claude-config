@@ -6,6 +6,8 @@ import subprocess
 import sys
 import tempfile
 
+from _git_env_guard import refuse_inherited_git_env
+
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HOOKS_DIR, "autonomous-toggle.sh")
 
@@ -146,6 +148,7 @@ def case_live_autonomous_no_backup(sb: Sandbox) -> None:
 
 
 def test_all() -> None:
+    refuse_inherited_git_env()
     with tempfile.TemporaryDirectory() as root:
         sb = Sandbox(root)
         case_on_fresh(sb)

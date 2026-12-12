@@ -10,6 +10,12 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseReviewTasks } from '../report/review.mjs';
 
+// An inherited GIT_DIR (git sets it for hooks) beats cwd, so these fixtures
+// would commit to the caller's repo. Refuse instead.
+for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) {
+  if (process.env[name]) throw new Error(`refusing to run: ${name} is set, so fixtures would hit a real repo`);
+}
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, '..', 'mission-report.mjs');
 const BRANCH = 'chore/issue-queue';

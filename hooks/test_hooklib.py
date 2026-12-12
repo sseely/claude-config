@@ -194,6 +194,19 @@ def test_scrub() -> None:
               or "rewritten=0" in again.stdout, again.stdout)
 
 
+def test_git_fixtures_refuse_inherited_git_env() -> None:
+    for suite in ("test_check_complexity.py", "test_autonomous_toggle.py"):
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.run(
+                [sys.executable, str(HOOKS_DIR / suite)],
+                env={**os.environ, "GIT_DIR": f"{tmp}/none"},
+                capture_output=True, text=True, timeout=30,
+            )
+        check(f"{suite} refuses GIT_DIR",
+              proc.returncode == 2 and "GIT_DIR is set" in proc.stderr,
+              f"rc={proc.returncode} err={proc.stderr[:200]}")
+
+
 def test_all() -> None:
     FAILURES.clear()
     test_hooklib_py()
@@ -201,6 +214,7 @@ def test_all() -> None:
     test_subagent_allow_list()
     test_rotate_retention()
     test_scrub()
+    test_git_fixtures_refuse_inherited_git_env()
     for f in FAILURES:
         print(f"FAIL {f}", file=sys.stderr)
     print(f"test_hooklib: {len(FAILURES)} failure(s)")
