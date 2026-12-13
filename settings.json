@@ -269,6 +269,11 @@
             "type": "command",
             "command": "python3 ~/.claude/hooks/guard-bash.py",
             "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/gate-code-search.py",
+            "timeout": 10
           }
         ]
       },

@@ -47,6 +47,20 @@ ast-grep scan --rule rules/no-promise-all-settled.yaml
 ast-grep run -p 'foo($A)' -r 'bar($A)' --lang ts
 ```
 
+**Reliable form for a named call or definition.** A `-p` pattern must parse as
+the same node as the target, and prints nothing when it does not: `foo($$$)`
+finds no calls in C, and `function foo($$$) { $$$ }` misses TypeScript
+functions with a return type. Matching on node kind avoids both:
+
+```bash
+# Calls of foo, obj.foo and ptr->foo (python: kind call;
+# java: kind method_invocation, field name)
+ast-grep scan --report-style short --inline-rules '{id: foo, language: c, message: $M, rule: {pattern: $M, kind: call_expression, has: {field: function, regex: "(^|[.>])foo$"}}}' src
+
+# One definition in full
+ast-grep scan --report-style short --inline-rules '{id: foo, language: ts, message: $M, rule: {pattern: $M, kind: function_declaration, has: {field: name, regex: ^foo$}}}' src
+```
+
 Wildcards: `$VAR` matches a single node; `$$$ARGS` matches zero-or-more
 nodes.
 

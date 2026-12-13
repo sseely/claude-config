@@ -140,6 +140,7 @@ Shell scripts triggered by Claude Code lifecycle events.
 | `record-turn-start.sh` | `UserPromptSubmit` | Writes a Unix timestamp to `~/.claude/.runtime/claude-turn-start` |
 | `project-init.sh` | `UserPromptSubmit` | Initializes memory and Serena for the current project (idempotent, async) |
 | `guard-bash.py` | `PreToolUse` (matcher: `Bash`) | Blocks catastrophic Bash commands — recursive deletes aimed at a protected root |
+| `gate-code-search.py` | `PreToolUse` (matcher: `Bash`) | Sends a `grep` or `rg` for one named call, or for one definition read with `-A`, to a tested `ast-grep` command; blocks once, then allows the same search |
 | `nudge-search-tool.py` | `PreToolUse` (matcher: `Grep`) | Nudges toward LSP/Serena/ast-grep on symbol-shaped Grep calls; never blocks |
 | `check-complexity.py` | `PostToolUse` (matcher: `Write\|Edit`) | Blocks a Write/Edit that introduces or worsens a code-complexity violation |
 | `check-frontmatter.py` | `PostToolUse` (matcher: `Write\|Edit`) | Validates agent/skill YAML frontmatter after Write/Edit |

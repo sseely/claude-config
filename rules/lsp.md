@@ -6,11 +6,18 @@ Ruby, or PowerShell — use Serena or ast-grep there. These provide
 semantic navigation that is faster and more precise than text search.
 
 **Priority order for code search:**
-1. **LSP** — symbol is known; use go-to-definition, find-references, hover
-2. **ast-grep** — pattern is structural; use when shape matters, not
-   just text
-3. **Grep/Glob** — last resort: non-code content, unknown symbol name,
-   unsupported file type. Tables: `~/.claude/docs/reference/lsp.md`
+1. **LSP** — types, and every use of a known symbol. Load it with ToolSearch.
+2. **ast-grep** — definitions, calls, and code shapes:
+   ```sh
+   ast-grep outline src/a.ts                  # symbols in a file
+   ast-grep run -p 'foo($$$)' --lang ts src   # calls; $O.foo($$$) for methods
+   ```
+   No match may mean a wrong pattern (`foo($$$)` finds nothing in C): use the
+   rule form in `~/.claude/docs/reference/lsp.md` before trusting an empty result.
+3. **Grep/Glob** — text, docs, logs, several names at once, unknown names.
+
+`hooks/gate-code-search.py` blocks a Bash grep or rg for one call or definition once
+and gives the ast-grep command; run that.
 
 ## Diagnostics
 
