@@ -77,3 +77,9 @@
 - **Finding**: Plan-only `next` runs are unchecked; for `#N`, an edit between the check and the planner reading the issue is not re-checked; title edits and comments are outside it; GitHub exposes only the latest editor, so a `PLAN_GH_LOGIN` edit after someone else's passes. A false refusal is cleared by re-applying `queue:ready`.
 - **Impact**: A passed gate is not proof the body is unmodified.
 - **Confidence**: High
+
+## Observation: snapshot names in tests must not be possible pids (fixed 2026-12-18)
+- **Context**: Full `scripts/tests/run.sh` after changing the report's PR command
+- **Finding**: `prune_checks` in `scripts/tests/test_env.sh` named its fake snapshots `1001`..`1007`. `snapshot_prune` rightly keeps any snapshot whose name is a live pid, and four of those pids were macOS daemons, so "keeps the newest 5" and "removes the oldest" failed. The fixture now uses `999001`..`999007`, above the macOS pid ceiling (99998).
+- **Impact**: Any test that invents a pid-named directory or lock must use a number no process can have, or a pid the test started itself.
+- **Confidence**: High (`kill -0` on each pid after the failing run)

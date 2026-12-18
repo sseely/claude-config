@@ -310,15 +310,16 @@ snapshot_checks() {
 prune_checks() {
   local n d
   reset_case
+  # Names above the macOS pid ceiling (99998): a live pid is never pruned.
   for n in 1 2 3 4 5 6 7; do
-    d="$LOGD/driver-snapshot/100$n"
+    d="$LOGD/driver-snapshot/99900$n"
     mkdir -p "$d"; touch -t "2000010${n}0000" "$d"
   done
   run_driver next
   local running; running="$(dumped pid)"
   check "prune: keeps the newest 5" '[[ "$(ls "$LOGD/driver-snapshot" | wc -l | tr -d " ")" == 5 ]]'
-  check "prune: removes the oldest" '[[ ! -d "$LOGD/driver-snapshot/1001" && ! -d "$LOGD/driver-snapshot/1003" ]]'
-  check "prune: keeps the newer ones and the running snapshot" '[[ -d "$LOGD/driver-snapshot/1007" && -d "$LOGD/driver-snapshot/1004" && -d "$LOGD/driver-snapshot/$running" ]]'
+  check "prune: removes the oldest" '[[ ! -d "$LOGD/driver-snapshot/999001" && ! -d "$LOGD/driver-snapshot/999003" ]]'
+  check "prune: keeps the newer ones and the running snapshot" '[[ -d "$LOGD/driver-snapshot/999007" && -d "$LOGD/driver-snapshot/999004" && -d "$LOGD/driver-snapshot/$running" ]]'
   local root="$ROOT/prune"
   for n in 1 2 3 4 5 6 7; do mkdir -p "$root/s$n"; touch -t "2000010${n}0000" "$root/s$n"; done
   (source "$DRV/lib/env.sh" && snapshot_prune "$root" s1)
