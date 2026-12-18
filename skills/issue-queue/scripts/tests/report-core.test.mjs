@@ -72,8 +72,8 @@ test('signingAdvice first time vs later', () => {
   assert.match(first, /push -u origin chore\/issue-queue/);
   assert.match(first, /pr create --draft --base main --fill/);
   const later = signingAdvice({ halted: [], baseRef: 'o', pushed: true, workBranch: BRANCH });
-  assert.match(later, /\ngit push\n/);
-  assert.doesNotMatch(later, /pr create/);
+  assert.match(later, /\ngit push\ngh pr create --draft --base main --fill\n/);
+  assert.doesNotMatch(later, /pr edit/);
 });
 
 test('signingAdvice asks for gates through the injected prelude and extra commands', () => {
@@ -86,7 +86,8 @@ test('signingAdvice asks for gates through the injected prelude and extra comman
   assert.match(first, /gh pr create --draft --base main --title 'chore: issue queue \(2 missions, #7, #9\)' --body-file '\/l\/pr-body\.md'\nnpm run gate\n```$/);
   assert.doesNotMatch(first, /--fill/);
   const later = signingAdvice({ halted: [], baseRef: 'o', pushed: true, workBranch: BRANCH, pr: PR });
-  assert.match(later, /git push\ngh pr edit chore\/issue-queue --title '[^']+' --body-file '\/l\/pr-body\.md'\n/);
+  assert.match(later, /git push\ngh pr create --draft --base main --title '[^']+' --body-file '\/l\/pr-body\.md'\n/);
+  assert.doesNotMatch(later, /pr edit/);
 });
 
 test('referencedIssues collects Refs/Closes/Fixes/Subsumes footers, sorted and unique', () => {
@@ -167,7 +168,7 @@ test('renderReport shows unmeasured honestly and lists rulings, halts and refute
   assert.match(out, /Follow-ups:\*\*\n- #5 f/);
   assert.match(out, /## Sign and push\n\nDo not sign or push yet: #9 halted/);
   const clean = renderReport({ branch: BRANCH, status: 'ok', missions: [], halted: [], baseRef: 'b', pushed: true });
-  assert.match(clean, /## Sign and push\n\n```sh\ngit rebase --force-rebase -S b\ngit push\n```\n$/);
+  assert.match(clean, /## Sign and push\n\n```sh\ngit rebase --force-rebase -S b\ngit push\ngh pr create --draft --base main --fill\n```\n$/);
   assert.match(clean, /Unpushed missions and commits:\*\* 0/);
 });
 

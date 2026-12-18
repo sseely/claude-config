@@ -45,6 +45,7 @@ export function renderMission(mission) {
 /**
  * Signing rewrites shas, so it waits for running or halted work. `prelude` lines precede the commands,
  * `extraCommands` follow the core sign/push ones; `pr` ({title, bodyFile}) replaces `--fill`.
+ * Every hand-over opens a new PR, pushed branch or not: the advice never edits an existing one.
  */
 export function signingAdvice({
   running, halted = [], baseRef, pushed, workBranch, pr, prelude = [], extraCommands = [],
@@ -54,14 +55,12 @@ export function signingAdvice({
     return `Do not sign or push yet: ${halted.join(', ')} halted part way, and signing would move its base. Resolve it first.`;
   }
   const prArgs = pr ? `--title '${pr.title}' --body-file '${pr.bodyFile}'` : '--fill';
-  const push = pushed
-    ? ['git push', ...(pr ? [`gh pr edit ${workBranch} ${prArgs}`] : [])]
-    : [`git push -u origin ${workBranch}`, `gh pr create --draft --base main ${prArgs}`];
   return [
     ...prelude,
     '```sh',
     `git rebase --force-rebase -S ${baseRef}`,
-    ...push,
+    pushed ? 'git push' : `git push -u origin ${workBranch}`,
+    `gh pr create --draft --base main ${prArgs}`,
     ...extraCommands,
     '```',
   ].join('\n');
