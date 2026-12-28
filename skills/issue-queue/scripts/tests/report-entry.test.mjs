@@ -225,6 +225,40 @@ test('unparseable gh output with rulingsExcludeLabels reads "not checked"', () =
   assert.match(run(fx), /Rulings waiting on you:\*\*\n- not checked: gh issue list failed/);
 });
 
+const sub = (number, state = 'OPEN', repo = 'o/r') => ({ number, state, url: `https://github.com/${repo}/issues/${number}` });
+const landed = (number, title, nodes) => ({
+  number, title, url: `https://github.com/o/r/issues/${number}`, subIssues: { nodes, totalCount: nodes.length },
+});
+
+/** A fixture whose gh stub answers the queue:on-branch listing with these issues. */
+function landedFixture(issues) {
+  const fx = fixture();
+  writeFileSync(join(fx.root, 'landed.json'), JSON.stringify(issues));
+  writeFileSync(join(fx.bin, 'gh'), [
+    '#!/bin/sh', 'case "$*" in', `*queue:on-branch*subIssues*) cat '${join(fx.root, 'landed.json')}';;`, 'esac', '',
+  ].join('\n'), { mode: 0o755 });
+  return fx;
+}
+
+test('a landed epic lists its open sub-issues, minus closed ones and ones on the branch too', () => {
+  const report = run(landedFixture([
+    landed(30, 'epic one', [sub(31), sub(32, 'CLOSED'), sub(33), sub(34), sub(33, 'OPEN', 'o/other')]),
+    landed(33, 'landed child', []),
+    landed(40, 'epic done', [sub(41, 'CLOSED')]),
+  ]));
+  assert.match(report, /\*\*Landed epics with open sub-issues:\*\*\n- #30 epic one: 3 of 5 open: #31, #34, o\/other#33\n\n/);
+  assert.doesNotMatch(report, /#40 epic done/);
+});
+
+test('no landed epic with open sub-issues reads "none"; a failing or unreadable gh reads "not checked"', () => {
+  assert.match(run(landedFixture([landed(5, 'plain', [])])), /Landed epics with open sub-issues:\*\*\n- none/);
+  for (const body of ['exit 1', 'echo not-json', 'echo "[{}]"']) {
+    const fx = fixture();
+    writeFileSync(join(fx.bin, 'gh'), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    assert.match(run(fx), /Landed epics with open sub-issues:\*\*\n- not checked: gh issue list failed/);
+  }
+});
+
 test('MISSION_BRANCH selects the diffed branch', () => {
   const fx = fixture('feature/other');
   const report = run(fx, 'done', { MISSION_BRANCH: 'feature/other' });

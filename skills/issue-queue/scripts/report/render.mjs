@@ -72,14 +72,15 @@ function openSections(input) {
     { title: 'Rulings waiting on you', items: input.rulings ?? [] },
     { title: 'Briefs written, not finished', items: input.planned ?? [] },
     { title: 'Missions halted part way', items: input.halted ?? [] },
+    { title: 'Landed epics with open sub-issues', items: input.epicsLeft ?? [] },
     { title: 'Refuted review findings', items: input.refuted ?? [] },
     ...(input.extraOpen ?? []),
   ];
 }
 
 /**
- * The whole report. `input`: {branch, status, driver?, missions, rulings, planned, halted, refuted,
- * extraOpen, baseRef, pushed, pr?, prelude?, extraCommands?, running?}. Renderer options the shared
+ * The whole report. `input`: {branch, status, driver?, missions, rulings, planned, halted, epicsLeft,
+ * refuted, extraOpen, baseRef, pushed, pr?, prelude?, extraCommands?, running?}. Renderer options the shared
  * entry does not pass, kept for project tests that render pieces directly: `workBranch` (defaults to
  * `branch`) and `extraTail` (sections after the sign commands).
  */

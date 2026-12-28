@@ -14,7 +14,7 @@ import {
 } from './report/core.mjs';
 import { projectOf } from './report/project.mjs';
 import { parseReviewTasks } from './report/review.mjs';
-import { git, gh, issuesLabelled, jsonAt, lines, nameStatus, textAt } from './report/shell.mjs';
+import { git, gh, issuesLabelled, jsonAt, landedEpicsLeft, lines, nameStatus, textAt } from './report/shell.mjs';
 
 const BRIEF_PATH = /^plans\/([^/]+)\//;
 const TASK_FILE = /(^|\/)T[^/]*\.md$/;
@@ -30,6 +30,7 @@ const DEFAULT_LOG_DIR = join('.claude', 'mission-logs');
 // These name the same things as the bash libs (lib/labels.sh, lib/review.sh): keep them in step.
 const RULING_LABEL = 'needs-ruling';
 const PLANNED_LABEL = 'queue:planned';
+const ON_BRANCH_LABEL = 'queue:on-branch';
 const GH_FAILED = 'not checked: gh issue list failed';
 
 const env = (name) => process.env[name];
@@ -141,6 +142,7 @@ async function build(out, status, branch) {
     missions: found.map((f) => f.mission),
     rulings: labelled(RULING_LABEL, project.rulingsExcludeLabels),
     planned: labelled(PLANNED_LABEL),
+    epicsLeft: landedEpicsLeft(ON_BRANCH_LABEL) ?? [GH_FAILED],
     refuted: found.flatMap((f) => (f.review?.refuted ?? []).map((r) => `${f.brief}: ${r}`)),
     extraOpen: project.openSections({ git, gh, issuesLabelled }),
     prelude: project.signingPrelude,

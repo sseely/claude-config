@@ -89,6 +89,27 @@ one combined ticket to the maintainer before the queue plans them one by one.
 The README names the project's mechanism (tool, ticket label, body format).
 Open or relabel tickets only on the maintainer's word.
 
+A combined ticket is an Epic whose members are its sub-issues:
+`gh issue create --type Epic`, then `gh issue edit <member> --parent <ticket>`.
+An issue has one parent; if a member already has another, ask before moving it.
+
+## Epics
+
+Labels decide what runs; a type or a parent never does. Before launching, read
+the epics that are queued:
+`gh issue list --label queue:ready --type Epic --json number,title,subIssues`.
+
+- **An epic and its own sub-issue both `queue:ready`:** the same work could be
+  planned twice. Tell the maintainer, unless a "Blocked by" line or the README
+  settles the order.
+- **An epic that only groups work** (its sub-issues are separate missions):
+  never propose it for `queue:ready`; propose the sub-issues. If one is queued,
+  say so before launching.
+- **An epic that landed:** the driver relabels only the epic. The report's
+  "Landed epics with open sub-issues" lists the rest; a mission may resolve only
+  some, so check each against the diff and the brief before proposing to close
+  or requeue it.
+
 ## Launching
 
 Run the driver as a background Bash command (`run_in_background: true`) from
@@ -172,7 +193,8 @@ A mission's claims are not evidence. For each new commit:
 - Read every `needs-ruling` issue the mission filed and check its evidence
   yourself.
 - Check that new issues follow the filing rules: searched before filing, one
-  issue per mechanism, a "Blocked by" line where one applies.
+  issue per mechanism, a "Blocked by" line where one applies, a type, and a
+  parent when an open epic covers it.
 - Run the README's extra verification.
 
 ### Review stage
@@ -206,6 +228,7 @@ morning report and `gh issue list --label needs-ruling`:
   found. Rulings may be appended to the issue body as the maintainer's notes,
   so read the body as well as the comments;
 - combined tickets waiting for approval, with the members each subsumes;
+- sub-issues a landed epic left open, and which of them the mission resolved;
 - conformance lost (expect zero), tests that lost lines, new accepted
   divergences;
 - writes outside a mission's write-set, new dependencies, edits to locked

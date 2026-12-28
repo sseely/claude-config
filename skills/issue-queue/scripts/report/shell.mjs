@@ -1,5 +1,6 @@
 // The impure edge of the report entry: git and gh through spawnSync, so tests can shadow `gh` on PATH.
 import { spawnSync } from 'node:child_process';
+import { openSubIssueLines } from './epics.mjs';
 
 const EXTERNAL_TIMEOUT_MS = 30_000;
 // An upper bound, not an allocation: P's commits regenerate large survey JSON files.
@@ -63,6 +64,18 @@ export function issuesLabelled(label, excludeLabels = []) {
   const issues = listWithLabels(label);
   const carries = (issue) => (issue.labels ?? []).some((l) => excludeLabels.includes(l?.name));
   return issues?.filter((issue) => !carries(issue)).map(issueLine);
+}
+
+/** The sub-issues each landed epic leaves open; undefined when gh fails or answers something unreadable. */
+export function landedEpicsLeft(label) {
+  const out = gh('issue', 'list', '--label', label, '--state', 'open', '--limit', ISSUE_LIMIT,
+    '--json', 'number,title,url,subIssues');
+  if (out === undefined) return undefined;
+  try {
+    return openSubIssueLines(JSON.parse(out));
+  } catch {
+    return undefined;
+  }
 }
 
 /** `{status, path}` per file a commit changed (renames keep the new path; paths unquoted). */

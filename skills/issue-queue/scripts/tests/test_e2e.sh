@@ -30,7 +30,7 @@ check 'halt exits 4' '[[ $RC == 4 ]]'
 check 'untracked brief reached the session' 'grep -q "^?? plans/m1/" "$ROOT/exec.status"'
 check 'base ref survives a halt' '[[ "$(tree_git rev-parse refs/mission-base/$ISSUE)" == "$BASE" ]]'
 check 'exec prompt names the base and unsigned commit' 'argv | grep -q "on top of $BASE (git reset --soft $BASE, then one git -c commit.gpgsign=false commit)"'
-check 'nothing marked on-branch' '! gh_calls | grep -q queue:on-branch'
+check 'nothing marked on-branch' '! gh_calls | grep -q -- "--add-label queue:on-branch"'
 check 'halt reaches the issue' 'gh_calls | grep -q "Mission halted, needs review: halted a question"'
 check 'halted run still writes the report' '[[ -s "$R" ]] && grep -q "a mission halted" "$R"'
 
@@ -270,7 +270,7 @@ clock 1
 run "#$ISSUE" --execute
 check 'review halt exits 4' '[[ $RC == 4 && "$(claude_calls)" == 2 ]]'
 check 'review halt comments Review stage' 'gh_calls | grep -q "issue comment $ISSUE --body Review stage: halted needs a ruling"'
-check 'review halt: issue not relabelled' '! gh_calls | grep -q queue:on-branch'
+check 'review halt: issue not relabelled' '! gh_calls | grep -q -- "--add-label queue:on-branch"'
 check 'review halt keeps the base ref' '[[ "$(git -C "$REPO" rev-parse refs/mission-base/$ISSUE)" == "$BASE" ]]'
 check 'review halt records the REVIEW line' '[[ "$(tail -n 1 "$TASKS")" == "REVIEW: halted needs a ruling" ]]'
 
