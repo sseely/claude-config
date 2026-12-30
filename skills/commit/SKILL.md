@@ -36,5 +36,5 @@ EOF
 - Never use `--no-verify`
 - Never amend an existing commit — always create a new one
 - Never commit `.env`, credentials, or binary blobs
-- Keep the harness-default `Co-Authored-By:` trailer (`rules/commits.md`)
+- Keep the harness-default `Co-Authored-By:` trailer unless the repo says otherwise (`rules/commits.md`)
 - Body is required (`rules/commits.md`) when the change touches more than 3 files, is security-related, is breaking, or has a non-obvious design decision; wrap at 80 chars and explain why, not what

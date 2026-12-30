@@ -43,6 +43,10 @@ sub-issue list counts, not the checklist alone.
 - The brief lists every open sub-issue as resolved by this mission, or not,
   with the reason. The `ready` comment repeats that list.
 - Relabel only the source, never a sub-issue.
+- Create no issues and change no parents or types: only the maintainer opens
+  tickets. Fill the brief's `## GitHub issues` table from the source and its
+  sub-issues, with `Progress comments: driver`. If deliverables have no issue of
+  their own, propose them in the `ready` comment.
 
 ## Working on one branch
 

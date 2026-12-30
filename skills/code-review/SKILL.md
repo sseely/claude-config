@@ -381,6 +381,12 @@ Format:
 Omit any section that has no items. Do not include Positives in the
 task file — they require no action.
 
+Then, if the repository tracks work in issues
+(`~/.claude/docs/reference/issue-tracking.md`), offer to file the Critical and
+Warning items the user will not fix now: one issue per root cause, usually a
+Bug or a Task. Create them only after the user picks which. Do not offer this
+in findings-only mode.
+
 ## Cleanup
 
 After the task file is written, delete `$checkpoint`.

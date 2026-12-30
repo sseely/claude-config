@@ -106,7 +106,8 @@ Update `~/.claude/skills/self-improve/research-urls.md`: promote and re-verify f
 > Task file written to `~/.claude/code-review-tasks.md`.
 > URL registry updated at `~/.claude/skills/self-improve/research-urls.md`.
 > Run `/plan-mission implement the tasks in code-review-tasks.md`
-> to generate a mission brief for autonomous execution.
+> to generate a mission brief for autonomous execution. It also proposes
+> GitHub issues when the repository has issues turned on.
 
 If the total task count is fewer than 5, offer to implement directly instead of via a mission brief.
 

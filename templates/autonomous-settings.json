@@ -55,6 +55,7 @@
       "Bash(gh pr checks:*)",
       "Bash(gh issue view:*)",
       "Bash(gh issue list:*)",
+      "Bash(gh issue comment:*)",
       "Bash(gh run list:*)",
       "Bash(gh run view:*)",
       "Bash(gh repo view:*)",

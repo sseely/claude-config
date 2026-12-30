@@ -1,8 +1,8 @@
 # Commit Messages
 
-Follow Conventional Commits. All lines ≤80 chars. AI attribution is
-required: keep the harness-default `Co-Authored-By:` trailer on commits and
-the generated-with footer on PR bodies (disclosure norm). Never strip them.
+Follow Conventional Commits. All lines ≤80 chars. Unless the repo says
+otherwise, keep the harness-default AI attribution: the `Co-Authored-By:`
+trailer on commits and the generated-with footer on PR bodies.
 
 **Subject:** `<type>(<scope>): <description>` — lowercase, no period
 - Types: `feat`, `fix`, `chore`, `refactor`, `test`, `docs`,
