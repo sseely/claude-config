@@ -206,8 +206,9 @@ Evaluate complexity based on research findings:
 
 For mission-brief mode: pass the dependency-manager and
 security-auditor findings to `/plan-mission` as the feature
-description. The mission brief will structure the upgrade as
-batched tasks per language, with the review loop as the final batch.
+description, starting with `#<N>` if the upgrade was requested in a GitHub
+issue. `/plan-mission` proposes the tracking issues. The mission brief will
+structure the upgrade as batched tasks per language, with the review loop as the final batch.
 Tell the user:
 
 > "This upgrade is complex ([reason]). Generating a mission brief
@@ -387,6 +388,8 @@ Suggest one logical commit per ecosystem or major-version group (per
 chore(deps): bump <group> to <version>
 
 [why: breaking changes handled, CVEs fixed]
+
+[Refs: #<N>, if a GitHub issue asked for the upgrade]
 ```
 
 On success, mark `- [x] phase-7-summary` in `.upgrade-deps-progress.md`.

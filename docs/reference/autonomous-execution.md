@@ -41,7 +41,9 @@ load the entire plan directory into context at once.
    in README.md
 4. Read that batch's `overview.md`
 5. Announce: "Starting Batch N. Tasks: T1, T2, ..."
-6. Begin work
+6. If the README's `## GitHub issues` section says `Progress comments:
+   executor`, comment on each deliverable issue this batch starts
+7. Begin work
 
 ## After Every Compaction
 
@@ -60,7 +62,8 @@ disk is the source of truth.
 5. Wait for all agents to complete
 6. Run quality gates (see below)
 7. If gates pass: mark tasks `[x]` in both the batch
-   `overview.md` and the brief's `README.md`, commit
+   `overview.md` and the brief's `README.md`, commit. For each deliverable
+   issue whose last task this batch finished, post the finished comment
 8. If gates fail: fix issues, re-run gates, then proceed
 9. Compact before moving to the next batch: `/compact preserve
    decision journal, current batch number, and any unresolved
@@ -163,6 +166,8 @@ differently, log it.
   them (not per file, not per batch)
 - Commit message references the task ID: `feat(T3): add confirm
   endpoint`
+- When the task has a deliverable issue, add the footer `Refs: #N`. The pull
+  request body carries `Closes #N`
 - Do NOT commit work-in-progress. If a task isn't done, don't
   commit it.
 - If a quality gate fix requires changes to an already-committed
@@ -180,7 +185,14 @@ differently, log it.
 - Track progress in the mission brief's checkboxes; use TodoWrite only if the
   session exposes it
 - The mission brief's checkbox state is the canonical progress
-  record
+  record, and the only one used to resume
+- GitHub issues show progress to people, one per deliverable. Comment only when
+  the README says `Progress comments: executor`: with `driver`, the issue queue
+  comments and relabels; with `none` or no such line, there is nothing to post.
+  What to post, and what to do when `gh` fails:
+  `~/.claude/docs/reference/issue-tracking.md`
+- Log each comment in the decision journal, so that a restart after compaction
+  does not post it twice
 
 ## Session End
 
@@ -194,4 +206,7 @@ When all tasks are complete (or a stop condition is hit):
 3. Append a one-line stop summary to the final commit's body — `plans/`
    is gitignored, so the commit is the only durable record of why a
    mission stopped or completed.
-4. The notify-on-stop hook will chime
+4. With `Progress comments: executor`, comment on each deliverable issue that is
+   unfinished with the stop reason and what is needed to continue. List any
+   comment that could not be posted in the summary
+5. The notify-on-stop hook will chime

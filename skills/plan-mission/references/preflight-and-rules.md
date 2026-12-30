@@ -26,8 +26,25 @@ user to (1) fix first, or (2) record it as a known baseline in
 `decisions.md` with the exact failing test names so the executor's gate can
 tell old from new failures. Never proceed silently.
 
+### Creating the issues
+
+Interactive runs only, after the checklist passes and only for the tree the
+user approved in Phase 5. Follow
+`~/.claude/docs/reference/issue-tracking.md`:
+
+1. Skip any row that already has a number in `.plan-mission-progress.md`.
+2. Create the rest, parents first. After each one, write its number to the
+   progress file.
+3. Put the numbers in the brief's `## GitHub issues` table and in the task
+   specs.
+4. If `gh` fails, keep the progress file, list the issues not created, and let
+   the user choose to retry or to go ahead without them.
+
+### Hand-off
+
 In unattended mode, finish with the [Reporting](unattended-mode.md#reporting) line instead.
-Otherwise, print the path to the generated brief and tell the user:
+Otherwise, print the path to the generated brief, link the epic or issues, and
+tell the user:
 
 > Mission brief ready at `plans/[name]/README.md`.
 > To start autonomous execution:

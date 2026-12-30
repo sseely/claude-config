@@ -54,6 +54,10 @@ overview docs.
    - Constraints (stop/push-forward conditions from Phase 6)
    - Quality gate commands (from Phase 1)
    - Table of batches with status checkboxes
+   - `## GitHub issues`: the Phase 5 issue tree (issue, type, title, parent,
+     blocked by, tasks), and a line `Progress comments: executor | driver |
+     none`. Use `driver` for an unattended brief, `none` when the repository
+     does not use issues, otherwise `executor`. Phase 8 fills in new numbers
    - Links to every other doc in the plan
    - An instruction to read `~/.claude/docs/reference/autonomous-execution.md`
      at mission start — `rules/autonomous-execution.md` is now a stub
@@ -75,6 +79,7 @@ overview docs.
    - Context, task, write-set, read-set, architecture decisions
      relevant to this task, interface contracts, acceptance
      criteria (Given/When/Then from Phase 5), quality bar
+   - The deliverable issue the task belongs to, for its `Refs: #N` footer
    - **Observability requirements** — which SLIs this task must
      instrument, what trace spans to add, whether a dashboard
      panel needs updating. If none, write "N/A — no new
